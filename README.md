@@ -8,6 +8,8 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Projects:** one page per kind of work (for example "School papers", "Website", "Trading"), each with its own folder, colour, quick links and team of bots.
 - **Bots:** every session gets a floating 3D character with its own shape, colour, name and personality. Its mood shows its status: working, needs you, done, open or sleeping.
 - **Start work:** type a job, pick a project and press **Start bot**. It runs in the background in that project's folder.
+- **Hand over files:** drag files onto the job box (or click 📎). They're saved in the project's upload folder and the bot is told exactly which files to use.
+- **Quick tasks:** one-click task buttons per project for the jobs you give often. Set them in **Edit project**.
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 

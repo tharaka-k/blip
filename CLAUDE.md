@@ -2,8 +2,8 @@
 
 A general, installable local dashboard for Claude Code sessions ("bots"), grouped by project. See README.md for what users see. Keep it free of anything specific to one person: user data belongs in the settings file, never in the code.
 
-- `server.py`: Python standard library only (3.9+), listening on 127.0.0.1:8787. It reads `~/.claude/projects/*/*.jsonl` plus `claude agents --json --all`. POST actions: new, message, terminal, stop, logs, assign, bot-name, project-save, project-delete, project-terminal, open. GET: /api/bots, /api/suggest, /api/transcript.
-- Settings: `~/.config/blip/config.json` (`$BLIP_HOME`) with `projects`, `sessions` (session→project moves) and `bots` (custom names).
+- `server.py`: Python standard library only (3.9+), listening on 127.0.0.1:8787. It reads `~/.claude/projects/*/*.jsonl` plus `claude agents --json --all`. POST actions: upload (raw file body with X-Project and X-Filename headers; saved in the project's `uploadFolder`, never overwrites, never leaves the project folder), new, message, terminal, stop, logs, assign, bot-name, project-save, project-delete, project-terminal, open. GET: /api/bots, /api/suggest, /api/transcript.
+- Settings: `~/.config/blip/config.json` (`$BLIP_HOME`) with `projects` (including `links`, `uploadFolder`, `tasks`), `sessions` (session→project moves) and `bots` (custom names).
 - `index.html`: the whole UI. Bot characters are CSS-only (`avatar()`; shape, colour, rhythm and name are seeded from the session ID).
 - `blip` is the launcher and `install.sh` the installer (symlinks `blip` into ~/.local/bin).
 - Restart after changing server.py: `pkill -f '^python3 .*blip/server.py'` then `blip`. Don't use a pattern that also matches your own shell command.

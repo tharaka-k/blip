@@ -18,7 +18,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 PORT = int(os.environ.get("BLIP_PORT", "8787"))
 HOME = Path.home()
@@ -302,8 +302,13 @@ def act(action, data):
         folder.mkdir(parents=True, exist_ok=True)
         links = [{"label": str(l.get("label", ""))[:40], "target": str(l.get("target", ""))[:500]}
                  for l in data.get("links") or [] if l.get("label") and l.get("target")]
+        upload = (data.get("uploadFolder") or "inbox").strip().strip("/\\") or "inbox"
+        if ".." in Path(upload).parts or Path(upload).is_absolute():
+            raise ValueError("Upload folder must be a folder name inside the project, like inbox")
+        tasks = [str(t).strip()[:300] for t in data.get("tasks") or [] if str(t).strip()][:12]
         entry = {"name": name[:40], "icon": (data.get("icon") or "📁")[:4], "color": color,
-                 "folder": shorten(str(folder.resolve())), "about": (data.get("about") or "")[:120], "links": links}
+                 "folder": shorten(str(folder.resolve())), "about": (data.get("about") or "")[:120], "links": links,
+                 "uploadFolder": upload, "tasks": tasks}
         existing = next((p for p in cfg["projects"] if p["id"] == data.get("id")), None)
         if existing:
             existing.update(entry)
@@ -407,6 +412,48 @@ def act(action, data):
     raise ValueError("Unknown action")
 
 
+# ---------- uploads ----------
+MAX_UPLOAD = 300 * 1024 * 1024  # 300 MB per file
+
+
+def safe_filename(name):
+    name = Path(name.replace("\\", "/")).name
+    name = "".join(ch for ch in name if ch.isprintable() and ch not in '<>:"|?*').strip().lstrip(".")
+    return name[:180] or "file"
+
+
+def save_upload(project_id, filename, length, stream):
+    """Save one uploaded file into the project's upload folder and return where it went."""
+    if length <= 0 or length > MAX_UPLOAD:
+        raise ValueError("File is empty or larger than 300 MB")
+    p = next((p for p in projects_view(load_config()) if p["id"] == project_id), None)
+    if not p:
+        raise ValueError("Pick a project before uploading files")
+    root = Path(p["path"]).resolve()
+    folder = (root / (p.get("uploadFolder") or "inbox")).resolve()
+    if folder != root and root not in folder.parents:
+        raise ValueError("Upload folder must be inside the project folder")
+    folder.mkdir(parents=True, exist_ok=True)
+    name = safe_filename(filename)
+    target, n = folder / name, 2
+    while target.exists():  # never overwrite: add -2, -3, ...
+        target, n = folder / f"{Path(name).stem}-{n}{Path(name).suffix}", n + 1
+    tmp = target.with_name(target.name + ".part")
+    left = length
+    with open(tmp, "wb") as f:
+        while left > 0:
+            chunk = stream.read(min(1 << 20, left))
+            if not chunk:
+                break
+            f.write(chunk)
+            left -= len(chunk)
+    if left:
+        tmp.unlink(missing_ok=True)
+        raise ValueError("Upload was interrupted")
+    tmp.replace(target)
+    return {"name": target.name, "path": str(target.relative_to(root)), "size": length}
+
+
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -446,7 +493,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self._local_host() or self.headers.get("X-Blip") != "1":
             return self._send(403, {"error": "forbidden"})
         try:
-            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
+            length = int(self.headers.get("Content-Length") or 0)
+            if self.path == "/api/upload":
+                name = unquote(self.headers.get("X-Filename") or "file")
+                return self._send(200, {"ok": True, "output": save_upload(self.headers.get("X-Project"), name, length, self.rfile)})
+            data = json.loads(self.rfile.read(length) or "{}")
             self._send(200, {"ok": True, "output": act(self.path.removeprefix("/api/"), data)})
         except Exception as e:  # report every failure to the page
             self._send(400, {"ok": False, "error": str(e)})

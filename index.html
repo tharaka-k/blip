@@ -94,6 +94,25 @@
   .composer .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .field { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
   .composer .hint { color: var(--muted); font-size: 13px; margin-right: auto; }
+  .composer, #send { position: relative; transition: border-color .15s, background .15s; }
+  .dropping { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important; }
+  .dropping::after { content: "Drop files to upload"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600;
+                     color: var(--accent); background: rgb(14 15 19 / .75); border-radius: inherit; pointer-events: none; }
+  .quick { display: flex; gap: 8px; flex-wrap: wrap; }
+  .quick:empty { display: none; }
+  .quick button { background: color-mix(in srgb, var(--pc, var(--accent)) 12%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--pc, var(--accent)) 30%, var(--line));
+                  border-radius: 99px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
+  .quick button:hover { border-color: var(--pc, var(--accent)); }
+  .files { display: flex; gap: 8px; flex-wrap: wrap; }
+  .files:empty { display: none; }
+  .file { display: inline-flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+          padding: 5px 8px 5px 10px; font-size: 13px; max-width: 320px; position: relative; overflow: hidden; }
+  .file .fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .sz { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .file button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 2px; }
+  .file .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); }
+  .file.err { border-color: var(--needs); color: #ff9aaa; }
+  .attach { font-size: 16px; padding: 6px 10px; }
 
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
   .chip { padding: 4px 12px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--muted); }
@@ -196,7 +215,8 @@
   table.md th, table.md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
   table.md th { background: #0003; }
   pre.logs { background: #0008; padding: 12px; border-radius: 10px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
-  #drawer form { display: flex; gap: 8px; padding: 14px; border-top: 1px solid var(--line); }
+  #drawer form { display: flex; gap: 8px; padding: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; align-items: flex-end; }
+  #drawer form .files { flex-basis: 100%; }
   #drawer form textarea { flex: 1; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; resize: none; height: 64px; }
   #scrim { position: fixed; inset: 0; background: #0007; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
   #scrim.open { opacity: 1; pointer-events: auto; }
@@ -239,11 +259,15 @@
   </div>
   <div id="hero"></div>
   <form class="composer" id="composer">
+    <div class="quick" id="quick"></div>
     <textarea id="task"></textarea>
+    <div class="files" id="taskFiles"></div>
     <div class="row">
+      <button class="btn attach" type="button" id="taskAttach" title="Attach files (or drag them here)">📎</button>
+      <input type="file" id="taskFileInput" multiple hidden>
       <input class="field" id="name" placeholder="Session name (optional)" style="width:200px">
       <select class="field" id="newProject"></select>
-      <span class="hint">Runs in the background. Ctrl+Enter to start.</span>
+      <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
       <button class="btn primary" type="submit">Start bot</button>
     </div>
   </form>
@@ -264,6 +288,9 @@
   </div>
   <div id="msgs"></div>
   <form id="send">
+    <div class="files" id="sendFiles"></div>
+    <button class="btn attach" type="button" id="sendAttach" title="Attach files (or drag them here)">📎</button>
+    <input type="file" id="sendFileInput" multiple hidden>
     <textarea id="sendText"></textarea>
     <button class="btn primary" type="submit">Send</button>
   </form>
@@ -281,9 +308,13 @@
     <label>Folder<input name="folder" class="mono" placeholder="~/projects/my-work" list="knownFolders">
       <span class="hint">New bots for this project start here. It is created if it doesn't exist.</span></label>
     <datalist id="knownFolders"></datalist>
+    <label>Upload folder<input name="uploadFolder" class="mono" placeholder="inbox">
+      <span class="hint">Files you drop on this project are saved in this folder inside the project folder.</span></label>
     <label>Short description<input name="about" maxlength="120" placeholder="What this project is about"></label>
     <label><span>Quick links, one per line: <span class="mono">Label | https://… or ~/path/file</span></span>
       <textarea name="links" class="mono" placeholder="Website | https://example.com&#10;Plan | ~/projects/my-work/PLAN.md"></textarea></label>
+    <label><span>Quick tasks, one per line (shown as buttons above the job box)</span>
+      <textarea name="tasks" placeholder="Make a marking scheme for the attached paper&#10;Check the attached paper for mistakes"></textarea></label>
     <div class="bar">
       <button class="btn danger ghost" type="button" id="projDelete">Remove project</button>
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
@@ -440,6 +471,9 @@ function render() {
     $("#subtitle").textContent = projects.length ? "Pick a project, or start a bot" : "";
     $("#task").placeholder = "Give a new bot a job… pick its project on the right";
     $("#composer").style.display = projects.length ? "" : "none";
+    $("#composer").style.removeProperty("--pc");
+    setHTML($("#quick"), "");
+    updateHint();
     if (!projects.length) { renderWelcome(); return; }
     setHTML($("#hero"), "");
     const activeBots = bots.filter(b => active(b) && match(b));
@@ -454,6 +488,9 @@ function render() {
   $("#pagehead").style.display = "none";
   $("#composer").style.display = "";
   $("#task").placeholder = `New job for ${p.name}… the bot starts in ${short(p.path || p.folder)}`;
+  $("#composer").style.setProperty("--pc", p.color);
+  setHTML($("#quick"), (p.tasks || []).map(t => `<button type="button" data-quick="${esc(t)}">${esc(t.length > 60 ? t.slice(0, 57) + "…" : t)}</button>`).join(""));
+  updateHint();
   setHTML($("#hero"), hero(p, byP(p.id)));
   const list = byP(p.id).filter(match);
   const counts = { all: list.length };
@@ -619,6 +656,74 @@ async function doAction(a, id) {
   } catch (e) { toast(e.message, true); }
 }
 
+// ----- attachments: upload files into a project's upload folder -----
+const taskFiles = [], sendFiles = [];
+const fmtSize = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB";
+const uploadDir = p => `${short(p.path || p.folder)}/${p.uploadFolder || "inbox"}`;
+function updateHint() {
+  const p = proj($("#newProject").value);
+  $("#composerHint").textContent = p.id === "other" ? "Runs in the background. Ctrl+Enter to start."
+    : `Drop files here or click 📎 · they're saved in ${uploadDir(p)} · Ctrl+Enter to start`;
+}
+function renderFiles(list, el) {
+  el.innerHTML = list.map((f, i) => `<span class="file ${f.error ? "err" : ""}" title="${esc(f.error || f.fullPath || f.name)}">
+    📄 <span class="fn">${esc(f.name)}</span><span class="sz">${f.error ? "failed" : f.done ? fmtSize(f.size) : Math.round(f.progress * 100) + "%"}</span>
+    <button type="button" data-rm="${i}" title="Remove from this message (the file stays in the folder)">✕</button>
+    ${f.done || f.error ? "" : `<span class="bar" style="width:${(f.progress * 100).toFixed(0)}%"></span>`}</span>`).join("");
+}
+function uploadFiles(fileList, projectId, list, el) {
+  const p = proj(projectId);
+  if (p.id === "other") { toast("Pick a project first. Files are saved in the project's folder.", true); return; }
+  for (const file of fileList) {
+    const item = { name: file.name, size: file.size, progress: 0, done: false };
+    list.push(item); renderFiles(list, el);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload");
+    xhr.setRequestHeader("X-Blip", "1");
+    xhr.setRequestHeader("X-Project", p.id);
+    xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { item.progress = e.loaded / e.total; renderFiles(list, el); } };
+    xhr.onload = () => {
+      let j = {}; try { j = JSON.parse(xhr.responseText); } catch {}
+      if (j.ok) { Object.assign(item, j.output, { done: true, fullPath: `${p.path}/${j.output.path}` }); }
+      else { item.error = j.error || "Upload failed"; toast(`${file.name}: ${item.error}`, true); }
+      renderFiles(list, el);
+    };
+    xhr.onerror = () => { item.error = "Upload failed"; renderFiles(list, el); };
+    xhr.send(file);
+  }
+}
+function withFiles(text, list) {
+  const ok = list.filter(f => f.done);
+  if (!ok.length) return text;
+  return `${text}\n\nFiles for this task:\n${ok.map(f => `- ${f.fullPath}`).join("\n")}`;
+}
+function wireAttach({ area, button, input, list, el, project }) {
+  $(button).onclick = () => $(input).click();
+  $(input).onchange = e => { uploadFiles(e.target.files, project(), list, $(el)); e.target.value = ""; };
+  $(el).onclick = e => { const i = e.target.dataset.rm; if (i !== undefined) { list.splice(+i, 1); renderFiles(list, $(el)); } };
+  const zone = $(area);
+  let depth = 0;
+  zone.addEventListener("dragenter", e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); depth++; zone.classList.add("dropping"); } });
+  zone.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); });
+  zone.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; zone.classList.remove("dropping"); } });
+  zone.addEventListener("drop", e => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault(); depth = 0; zone.classList.remove("dropping");
+    uploadFiles(e.dataTransfer.files, project(), list, $(el));
+  });
+}
+wireAttach({ area: "#composer", button: "#taskAttach", input: "#taskFileInput", list: taskFiles, el: "#taskFiles", project: () => $("#newProject").value });
+wireAttach({ area: "#send", button: "#sendAttach", input: "#sendFileInput", list: sendFiles, el: "#sendFiles", project: () => bot(openId)?.project });
+$("#newProject").addEventListener("change", updateHint);
+// Dropping a file anywhere else should not open it in the browser.
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+$("#quick").addEventListener("click", e => {
+  const t = e.target.closest("[data-quick]"); if (!t) return;
+  const box = $("#task"); box.value = box.value.trim() ? `${box.value.trim()}\n${t.dataset.quick}` : t.dataset.quick; box.focus();
+});
+
 // ----- project editor -----
 let editingId = null;
 function openProjectEditor(id, preset = {}) {
@@ -632,6 +737,8 @@ function openProjectEditor(id, preset = {}) {
   f.folder.value = p?.folder || preset.folder || "";
   f.about.value = p?.about || "";
   f.links.value = (p?.links || []).map(l => `${l.label} | ${l.target}`).join("\n");
+  f.uploadFolder.value = p?.uploadFolder || "inbox";
+  f.tasks.value = (p?.tasks || []).join("\n");
   $("#projDelete").style.display = p ? "" : "none";
   $("#knownFolders").innerHTML = [...new Set(bots.map(b => short(b.cwd)).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join("");
   $("#projDlg").showModal();
@@ -645,7 +752,8 @@ $("#projForm").addEventListener("submit", async e => {
   const f = e.target;
   const links = f.links.value.split("\n").map(l => l.split("|").map(x => x.trim())).filter(([a, b]) => a && b).map(([label, target]) => ({ label, target }));
   try {
-    const id = await post("project-save", { id: editingId, name: f.name.value, icon: f.icon.value, color: f.color.value, folder: f.folder.value, about: f.about.value, links });
+    const id = await post("project-save", { id: editingId, name: f.name.value, icon: f.icon.value, color: f.color.value, folder: f.folder.value, about: f.about.value, links,
+      uploadFolder: f.uploadFolder.value, tasks: f.tasks.value.split("\n").map(t => t.trim()).filter(Boolean) });
     $("#projDlg").close(); suggestionsCache = null;
     toast(editingId ? "Project saved" : "Project created");
     await load(); location.hash = id;
@@ -701,8 +809,10 @@ $("#composer").addEventListener("submit", async e => {
   const btn = $("#composer .primary"); btn.disabled = true;
   const p = proj($("#newProject").value);
   try {
-    await post("new", { task: $("#task").value, name: $("#name").value, cwd: p.path || p.folder });
-    $("#task").value = ""; $("#name").value = "";
+    if (taskFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
+    if (!$("#task").value.trim() && taskFiles.length) throw new Error("Write what the bot should do with the files");
+    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder });
+    $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles"));
     toast(`New ${p.name} bot started`);
     if (current() !== p.id && current() !== "home") location.hash = p.id;
     setTimeout(load, 1500);
@@ -715,8 +825,9 @@ $("#send").addEventListener("submit", async e => {
   if (b?.state === "needs-you" && b.live?.kind === "background") return doAction("terminal", openId);
   const text = $("#sendText").value.trim(); if (!text || !openId) return;
   try {
-    await post("message", { sessionId: openId, text });
-    $("#sendText").value = ""; toast("Sent. The bot is working…");
+    if (sendFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
+    await post("message", { sessionId: openId, text: withFiles(text, sendFiles) });
+    $("#sendText").value = ""; sendFiles.length = 0; renderFiles(sendFiles, $("#sendFiles")); toast("Sent. The bot is working…");
     setTimeout(load, 1500);
   } catch (err) { toast(err.message, true); }
 });
