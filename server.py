@@ -26,7 +26,7 @@ SESSIONS_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", HOME / ".claude")) / "pr
 HERE = Path(__file__).resolve().parent
 CONFIG_DIR = Path(os.environ.get("BLIP_HOME", HOME / ".config" / "blip"))
 CONFIG_FILE = CONFIG_DIR / "config.json"
-CLAUDE = shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
+CLAUDE = os.environ.get("BLIP_CLAUDE") or shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
 
 _cache = {}  # transcript path -> (mtime, size, summary)

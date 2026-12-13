@@ -576,8 +576,12 @@ async function refreshDrawer(scroll) {
   $("#dMeta").textContent = `Your ${botTrait(b)} ${p.name} bot · ${b.title} · ${st.label}`;
   if (document.activeElement !== $("#dProject")) $("#dProject").value = b.project;
   const busy = b.state === "working" || b.live?.kind === "interactive" || (b.live?.kind === "background" && b.state !== "done");
-  $("#sendText").disabled = $("#send button").disabled = busy;
-  $("#sendText").placeholder = b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
+  const waiting = b.state === "needs-you" && b.live?.kind === "background";
+  $("#sendText").disabled = busy;
+  $("#send button").disabled = busy && !waiting;
+  $("#send button").textContent = waiting ? "Reply in terminal" : "Send";
+  $("#sendText").placeholder = waiting ? `${botName(b)} is waiting for your answer. Click "Reply in terminal" to answer it.` :
+    b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
     busy ? "Working… you can send the next message when it's done." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const { messages } = await (await fetch("/api/transcript?id=" + encodeURIComponent(openId))).json();
@@ -707,6 +711,8 @@ $("#composer").addEventListener("submit", async e => {
 });
 $("#send").addEventListener("submit", async e => {
   e.preventDefault();
+  const b = bot(openId);
+  if (b?.state === "needs-you" && b.live?.kind === "background") return doAction("terminal", openId);
   const text = $("#sendText").value.trim(); if (!text || !openId) return;
   try {
     await post("message", { sessionId: openId, text });

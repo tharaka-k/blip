@@ -11,26 +11,30 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
+![Blip home: projects and their bots](docs/home.png)
+
+| A project page | Chatting with a bot |
+|---|---|
+| ![Project page](docs/project.png) | ![Chat panel](docs/chat.png) |
+
 Everything runs on your own computer. Nothing is sent anywhere except what Claude Code itself does.
-
-## Requirements
-
-- Claude Code installed and signed in (the `claude` command works in a terminal)
-- Python 3.9 or newer. No other packages are needed.
-- Linux, macOS or Windows
 
 ## Install
 
+You need [Claude Code](https://claude.com/claude-code) (installed and signed in) and Python 3.9 or newer. No other packages.
+
 ```bash
-git clone <this repository> ~/blip      # or download and unzip it there
+git clone <this repository> ~/blip      # or unzip blip.zip into your home folder
 cd ~/blip
-./install.sh                                    # adds the `blip` command to ~/.local/bin
-blip                                            # starts the dashboard and opens http://localhost:8787
+./install.sh                             # adds the `blip` command
+blip                                     # opens http://localhost:8787
 ```
 
-**Windows:** run `python server.py --open` in the folder.
+**Windows:** double-click `blip.cmd`.
 
-On first start the dashboard lists the folders where you already use Claude. Click **Make it a project** on the ones you want, or **Create a project**.
+Step-by-step instructions for a new computer, with fixes for common problems, are in **[SETUP.md](SETUP.md)**.
+
+On first start Blip lists the folders where you already use Claude. Click **Make it a project** on the ones you want, or **Create a project**.
 
 ## Tips
 
@@ -48,6 +52,7 @@ Your projects, bot names and session moves are stored in `~/.config/blip/config.
 | `BLIP_PORT` | `8787` | Port for the dashboard |
 | `BLIP_HOME` | `~/.config/blip` | Where settings are kept |
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | Where Claude Code keeps its sessions |
+| `BLIP_CLAUDE` | the `claude` on your PATH | Use a different `claude` program (for testing) |
 
 ## How it works
 
@@ -76,3 +81,7 @@ Your projects, bot names and session moves are stored in `~/.config/blip/config.
 ## Name and trademarks
 
 Blip is an independent project. It is not made by, endorsed by or affiliated with Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, used here only to say what Blip works with.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
