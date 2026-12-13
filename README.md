@@ -1,0 +1,78 @@
+# Blip
+
+*A bot dashboard for Claude Code*
+
+Blip is a small dashboard for people who use [Claude Code](https://claude.com/claude-code) for many different kinds of work.
+It shows every Claude Code session as a little **bot**, sorted into your **projects**, so you can see what is running, what is finished and what needs you, and jump straight into any of them.
+
+- **Projects:** one page per kind of work (for example "School papers", "Website", "Trading"), each with its own folder, colour, quick links and team of bots.
+- **Bots:** every session gets a floating 3D character with its own shape, colour, name and personality. Its mood shows its status: working, needs you, done, open or sleeping.
+- **Start work:** type a job, pick a project and press **Start bot**. It runs in the background in that project's folder.
+- **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal.
+- **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
+
+Everything runs on your own computer. Nothing is sent anywhere except what Claude Code itself does.
+
+## Requirements
+
+- Claude Code installed and signed in (the `claude` command works in a terminal)
+- Python 3.9 or newer. No other packages are needed.
+- Linux, macOS or Windows
+
+## Install
+
+```bash
+git clone <this repository> ~/blip      # or download and unzip it there
+cd ~/blip
+./install.sh                                    # adds the `blip` command to ~/.local/bin
+blip                                            # starts the dashboard and opens http://localhost:8787
+```
+
+**Windows:** run `python server.py --open` in the folder.
+
+On first start the dashboard lists the folders where you already use Claude. Click **Make it a project** on the ones you want, or **Create a project**.
+
+## Tips
+
+- **Keep each kind of work in its own folder** and start Claude there. Claude then keeps that project's history and settings separate.
+- Put a `CLAUDE.md` file in each project folder that describes the project (style, rules, important files). Every bot in that project reads it, and the dashboard shows a **Project notes** button for it.
+- Sessions started in a folder that isn't a project appear under **Unsorted**. Open one and choose a project from the menu at the top of the chat panel to move it.
+- Click a bot's name in the chat panel to rename it.
+
+## Settings
+
+Your projects, bot names and session moves are stored in `~/.config/blip/config.json` (or `$BLIP_HOME/config.json`). You can edit everything from the dashboard. You don't need to touch the file.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BLIP_PORT` | `8787` | Port for the dashboard |
+| `BLIP_HOME` | `~/.config/blip` | Where settings are kept |
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | Where Claude Code keeps its sessions |
+
+## How it works
+
+`server.py` reads Claude Code's saved sessions (`~/.claude/projects/*/*.jsonl`) and the list of running sessions (`claude agents --json`). Its buttons run ordinary Claude Code commands:
+
+| Button | Command |
+|---|---|
+| Start bot | `claude --bg -n <name> -- <task>` in the project folder |
+| Send (chat) | `claude --bg --resume <session> -- <message>` |
+| Terminal | `claude attach <id>` or `claude --resume <session>` in a new terminal window |
+| Stop / Logs | `claude stop <id>` / `claude logs <id>` |
+
+## Security
+
+- The server only listens on `127.0.0.1`, so other devices can't reach it.
+- Actions need a special request header and a `localhost` address, so other websites you visit can't trigger them.
+- Quick links can only open web addresses or files inside your project folders.
+- Don't change it to listen on `0.0.0.0`. Anyone who can reach the page could start Claude sessions on your computer.
+
+## Limits
+
+- A session that is open in a terminal window can't take messages from the dashboard. Type in its terminal.
+- A bot that is still working can't take a new message until it's done. Open it in a terminal instead.
+- Opening sessions in a terminal is supported for GNOME Terminal, Konsole, Xfce Terminal, kitty, Alacritty, xterm, macOS Terminal and Windows `cmd`.
+
+## Name and trademarks
+
+Blip is an independent project. It is not made by, endorsed by or affiliated with Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic, used here only to say what Blip works with.

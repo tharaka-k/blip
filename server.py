@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Blip: a local web dashboard for Claude Code. It shows your sessions as little bots, grouped by project.
+
+Run:   python3 server.py            then open http://localhost:8787
+       python3 server.py --open     also opens the browser
+Only listens on 127.0.0.1. Uses only the Python standard library (3.9+).
+
+Settings live in ~/.config/blip/config.json (or $BLIP_HOME/config.json).
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+PORT = int(os.environ.get("BLIP_PORT", "8787"))
+HOME = Path.home()
+SESSIONS_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR", HOME / ".claude")) / "projects"
+HERE = Path(__file__).resolve().parent
+CONFIG_DIR = Path(os.environ.get("BLIP_HOME", HOME / ".config" / "blip"))
+CONFIG_FILE = CONFIG_DIR / "config.json"
+CLAUDE = shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
+IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
+
+_cache = {}  # transcript path -> (mtime, size, summary)
+
+
+# ---------- settings ----------
+def load_config():
+    if not CONFIG_FILE.exists():
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        CONFIG_FILE.write_text("{}")
+    try:
+        cfg = json.loads(CONFIG_FILE.read_text() or "{}")
+    except ValueError:
+        cfg = {}
+    for key, default in (("projects", []), ("sessions", {}), ("bots", {})):
+        cfg.setdefault(key, default)
+    return cfg
+
+
+def save_config(cfg):
+    tmp = CONFIG_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
+    tmp.replace(CONFIG_FILE)
+
+
+def resolve(folder):
+    return str(Path(os.path.expanduser(folder or "~")).resolve())
+
+
+def projects_view(cfg):
+    out = []
+    for p in cfg["projects"]:
+        q = dict(p)
+        q["path"] = resolve(p.get("folder"))
+        q["hasClaudeMd"] = (Path(q["path"]) / "CLAUDE.md").exists()
+        out.append(q)
+    return out
+
+
+def project_of(bot, cfg, projects):
+    pid = cfg["sessions"].get(bot["sessionId"])
+    if pid == "other" or any(p["id"] == pid for p in projects):
+        return pid
+    cwd, best = bot.get("cwd") or "", None
+    for p in projects:
+        if cwd == p["path"] or cwd.startswith(p["path"] + os.sep):
+            if not best or len(p["path"]) > len(best["path"]):
+                best = p
+    return best["id"] if best else "other"
+
+
+# ---------- reading saved sessions ----------
+def _text_of(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(b.get("text", "") for b in content or []
+                     if isinstance(b, dict) and b.get("type") == "text" and b.get("text"))
+
+
+def _is_noise(text):
+    t = text.strip()
+    return (not t) or t.startswith("<") or t.startswith("Caveat:")
+
+
+def summarize(path: Path):
+    st = path.stat()
+    hit = _cache.get(path)
+    if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+        return hit[2]
+    titles, cwd, first_user, last_user, last_reply, turns = {}, None, None, None, None, 0
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            t = d.get("type")
+            if t == "custom-title":
+                titles["custom"] = d.get("customTitle")
+            elif t == "agent-name":
+                titles["agent"] = d.get("agentName")
+            elif t == "ai-title":
+                titles["ai"] = d.get("aiTitle")
+            elif t == "summary":
+                titles.setdefault("summary", d.get("summary"))
+            elif t in ("user", "assistant") and not d.get("isSidechain"):
+                cwd = cwd or d.get("cwd")
+                text = _text_of((d.get("message") or {}).get("content"))
+                if _is_noise(text):
+                    continue
+                if t == "user":
+                    turns += 1
+                    first_user = first_user or text
+                    last_user = text
+                else:
+                    last_reply = text
+    summary = None
+    if first_user:
+        title = (titles.get("custom") or titles.get("agent") or titles.get("ai")
+                 or titles.get("summary") or first_user.splitlines()[0])
+        summary = {"sessionId": path.stem, "title": title.strip()[:80], "cwd": cwd or "",
+                   "updated": int(st.st_mtime * 1000), "turns": turns,
+                   "lastPrompt": (last_user or "")[:300], "lastReply": (last_reply or "")[:400]}
+    _cache[path] = (st.st_mtime, st.st_size, summary)
+    return summary
+
+
+def live_sessions():
+    try:
+        out = subprocess.run([CLAUDE, "agents", "--json", "--all"], cwd=HOME,
+                             capture_output=True, text=True, timeout=15).stdout
+        return {s["sessionId"]: s for s in json.loads(out or "[]") if s.get("sessionId")}
+    except Exception:
+        return {}
+
+
+def state_of(live):
+    if not live:
+        return "sleeping"
+    status = (live.get("status") or "").lower()
+    if status == "busy":
+        return "working"
+    if status in ("waiting", "needs_input", "blocked") or live.get("state") in ("waiting", "needs_input"):
+        return "needs-you"
+    if live.get("kind") == "background" and live.get("state") == "done":
+        return "done"
+    return "awake"
+
+
+def all_bots(cfg=None):
+    cfg = cfg or load_config()
+    projects = projects_view(cfg)
+    live = live_sessions()
+    bots = {}
+    if SESSIONS_DIR.exists():
+        for f in SESSIONS_DIR.glob("*/*.jsonl"):
+            try:
+                s = summarize(f)
+            except OSError:
+                continue
+            if s:
+                bots[s["sessionId"]] = dict(s)
+    for sid, l in live.items():
+        b = bots.setdefault(sid, {"sessionId": sid, "title": l.get("name") or sid[:8], "cwd": l.get("cwd", ""),
+                                  "updated": l.get("startedAt", 0), "turns": 0, "lastPrompt": "", "lastReply": ""})
+        if l.get("name"):
+            b["title"] = l["name"]
+        b["live"] = {k: l.get(k) for k in ("id", "kind", "status", "state", "pid")}
+    for b in bots.values():
+        b["state"] = state_of(b.get("live"))
+        b["project"] = project_of(b, cfg, projects)
+        b["botName"] = (cfg["bots"].get(b["sessionId"]) or {}).get("name")
+    return sorted(bots.values(), key=lambda b: b["updated"], reverse=True), projects
+
+
+def suggestions(cfg):
+    """Folders where the user already ran Claude, that no project covers yet."""
+    bots, projects = all_bots(cfg)
+    counts, last = {}, {}
+    for b in bots:
+        if b["project"] != "other" or not b["cwd"]:
+            continue
+        counts[b["cwd"]] = counts.get(b["cwd"], 0) + 1
+        last[b["cwd"]] = max(last.get(b["cwd"], 0), b["updated"])
+    return [{"path": p, "folder": shorten(p), "name": Path(p).name.replace("-", " ").replace("_", " ").title() or "Home",
+             "sessions": n, "updated": last[p], "isHome": p == str(HOME)}
+            for p, n in sorted(counts.items(), key=lambda kv: -kv[1]) if Path(p).is_dir()]
+
+
+def shorten(p):
+    h = str(HOME)
+    return "~" + p[len(h):] if p == h or p.startswith(h + os.sep) else p
+
+
+def transcript(sid, limit=60):
+    if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", sid or ""):
+        return []
+    files = list(SESSIONS_DIR.glob(f"*/{sid}.jsonl"))
+    if not files:
+        return []
+    msgs = []
+    with open(files[0], encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if d.get("type") not in ("user", "assistant") or d.get("isSidechain"):
+                continue
+            text = _text_of((d.get("message") or {}).get("content"))
+            if _is_noise(text):
+                continue
+            role = d["type"]
+            if msgs and msgs[-1]["role"] == role == "assistant":
+                msgs[-1]["text"] += "\n\n" + text
+            else:
+                msgs.append({"role": role, "text": text, "time": d.get("timestamp")})
+    return msgs[-limit:]
+
+
+# ---------- opening things on the desktop ----------
+def open_terminal(cwd, args):
+    cmd = [CLAUDE, *args]
+    if IS_MAC:
+        line = f"cd {shlex.quote(str(cwd))} && {' '.join(shlex.quote(a) for a in cmd)}"
+        script = f'tell application "Terminal" to do script {json.dumps(line)}'
+        subprocess.Popen(["osascript", "-e", script, "-e", 'tell application "Terminal" to activate'])
+        return
+    if IS_WIN:
+        subprocess.Popen(["cmd", "/c", "start", "Claude", "cmd", "/k", *cmd], cwd=cwd)
+        return
+    for term, build in (
+        ("gnome-terminal", lambda t: [t, f"--working-directory={cwd}", "--", *cmd]),
+        ("konsole", lambda t: [t, "--workdir", str(cwd), "-e", *cmd]),
+        ("xfce4-terminal", lambda t: [t, f"--working-directory={cwd}", "-x", *cmd]),
+        ("kitty", lambda t: [t, "--directory", str(cwd), *cmd]),
+        ("alacritty", lambda t: [t, "--working-directory", str(cwd), "-e", *cmd]),
+        ("x-terminal-emulator", lambda t: [t, "-e", *cmd]),
+        ("xterm", lambda t: [t, "-e", *cmd]),
+    ):
+        path = shutil.which(term)
+        if path:
+            subprocess.Popen(build(path), cwd=cwd, start_new_session=True)
+            return
+    raise ValueError("No terminal app found. Run this in a terminal: cd " + str(cwd) + " && " + " ".join(cmd))
+
+
+def open_path(target):
+    if IS_MAC:
+        subprocess.Popen(["open", target])
+    elif IS_WIN:
+        os.startfile(target)  # noqa: available on Windows only
+    else:
+        subprocess.Popen(["xdg-open", target], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ---------- actions ----------
+def safe_dir(p):
+    p = Path(os.path.expanduser(p or "~")).resolve()
+    if not p.is_dir():
+        raise ValueError(f"Folder does not exist: {p}")
+    return p
+
+
+def run(cmd, cwd):
+    r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=60)
+    out = (r.stdout + r.stderr).strip()
+    if r.returncode != 0:
+        raise ValueError(out or f"Command failed ({r.returncode})")
+    return out
+
+
+def slugify(name, taken):
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
+    slug, i = base, 2
+    while slug in taken or slug == "other":
+        slug, i = f"{base}-{i}", i + 1
+    return slug
+
+
+def act(action, data):
+    cfg = load_config()
+
+    if action == "project-save":
+        name = (data.get("name") or "").strip()
+        if not name:
+            raise ValueError("Give the project a name")
+        color = data.get("color") or "#5b8def"
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise ValueError("Colour must look like #5b8def")
+        folder = Path(os.path.expanduser((data.get("folder") or "").strip() or "~"))
+        folder.mkdir(parents=True, exist_ok=True)
+        links = [{"label": str(l.get("label", ""))[:40], "target": str(l.get("target", ""))[:500]}
+                 for l in data.get("links") or [] if l.get("label") and l.get("target")]
+        entry = {"name": name[:40], "icon": (data.get("icon") or "📁")[:4], "color": color,
+                 "folder": shorten(str(folder.resolve())), "about": (data.get("about") or "")[:120], "links": links}
+        existing = next((p for p in cfg["projects"] if p["id"] == data.get("id")), None)
+        if existing:
+            existing.update(entry)
+            pid = existing["id"]
+        else:
+            pid = slugify(name, {p["id"] for p in cfg["projects"]})
+            cfg["projects"].append({"id": pid, **entry})
+        save_config(cfg)
+        return pid
+
+    if action == "project-delete":
+        pid = data.get("id")
+        cfg["projects"] = [p for p in cfg["projects"] if p["id"] != pid]
+        cfg["sessions"] = {k: v for k, v in cfg["sessions"].items() if v != pid}
+        save_config(cfg)
+        return "Project removed (its sessions and files are untouched)"
+
+    if action == "project-terminal":
+        p = next((p for p in projects_view(cfg) if p["id"] == data.get("id")), None)
+        if not p:
+            raise ValueError("Unknown project")
+        open_terminal(safe_dir(p["path"]), [])
+        return "Opened Claude in a new terminal"
+
+    if action == "open":
+        target = (data.get("target") or "").strip()
+        if re.match(r"https?://", target):
+            webbrowser.open(target)
+            return "Opened"
+        # Local paths: only inside a project folder, so the page can't open arbitrary files.
+        path = Path(os.path.expanduser(target)).resolve()
+        roots = [Path(p["path"]) for p in projects_view(cfg)]
+        if not any(path == r or r in path.parents for r in roots):
+            raise ValueError("Only links inside a project folder can be opened")
+        if not path.exists():
+            raise ValueError(f"Not found: {shorten(str(path))}")
+        open_path(str(path))
+        return "Opened"
+
+    if action == "assign":
+        pid = data.get("project")
+        if pid != "other" and not any(p["id"] == pid for p in cfg["projects"]):
+            raise ValueError("Unknown project")
+        cfg["sessions"][data["sessionId"]] = pid
+        save_config(cfg)
+        return "Moved"
+
+    if action == "bot-name":
+        name = (data.get("name") or "").strip()[:24]
+        if name:
+            cfg["bots"].setdefault(data["sessionId"], {})["name"] = name
+        else:
+            cfg["bots"].pop(data["sessionId"], None)
+        save_config(cfg)
+        return "Renamed"
+
+    if action == "new":
+        cwd = safe_dir(data.get("cwd"))
+        task = (data.get("task") or "").strip()
+        if not task:
+            raise ValueError("Write a task for the new bot")
+        cmd = [CLAUDE, "--bg"]
+        if (data.get("name") or "").strip():
+            cmd += ["-n", data["name"].strip()]
+        return run(cmd + ["--", task], cwd)
+
+    sid = data.get("sessionId", "")
+    bots, _ = all_bots(cfg)
+    bot = next((b for b in bots if b["sessionId"] == sid), None)
+    if not bot:
+        raise ValueError("Session not found")
+    live = bot.get("live") or {}
+    cwd = safe_dir(bot.get("cwd") or "~")
+
+    if action == "message":
+        text = (data.get("text") or "").strip()
+        if not text:
+            raise ValueError("Empty message")
+        if live.get("kind") == "interactive":
+            raise ValueError("This session is open in a terminal. Type there, or close it first.")
+        if live.get("kind") == "background" and live.get("state") != "done":
+            raise ValueError("This bot is still running. Wait until it is done, or open it in a terminal.")
+        return run([CLAUDE, "--bg", "--resume", sid, "--", text], cwd)
+
+    if action == "terminal":
+        if live.get("kind") == "interactive":
+            raise ValueError(f"Already open in a terminal window (process {live.get('pid')}).")
+        open_terminal(cwd, ["attach", live["id"]] if live.get("kind") == "background" else ["--resume", sid])
+        return "Opened in a new terminal"
+
+    if action == "stop":
+        if live.get("kind") != "background":
+            raise ValueError("Only background bots can be stopped from here.")
+        return run([CLAUDE, "stop", live["id"]], cwd) or "Stopped"
+
+    if action == "logs":
+        if live.get("kind") != "background":
+            raise ValueError("Logs are only available for background bots.")
+        return run([CLAUDE, "logs", live["id"]], cwd)
+
+    raise ValueError("Unknown action")
+
+
+# ---------- HTTP ----------
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _local_host(self):
+        return (self.headers.get("Host") or "").split(":")[0] in ("localhost", "127.0.0.1")
+
+    def do_GET(self):
+        if not self._local_host():
+            return self._send(403, {"error": "forbidden"})
+        url = urlparse(self.path)
+        if url.path in ("/", "/index.html"):
+            return self._send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if url.path == "/api/bots":
+            cfg = load_config()
+            bots, projects = all_bots(cfg)
+            return self._send(200, {"bots": bots, "projects": projects, "home": str(HOME),
+                                    "platform": sys.platform, "now": int(time.time() * 1000)})
+        if url.path == "/api/suggest":
+            return self._send(200, {"suggestions": suggestions(load_config())})
+        if url.path == "/api/transcript":
+            sid = (parse_qs(url.query).get("id") or [""])[0]
+            return self._send(200, {"messages": transcript(sid)})
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        # The custom header plus the localhost check stop other websites from triggering actions.
+        if not self._local_host() or self.headers.get("X-Blip") != "1":
+            return self._send(403, {"error": "forbidden"})
+        try:
+            data = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
+            self._send(200, {"ok": True, "output": act(self.path.removeprefix("/api/"), data)})
+        except Exception as e:  # report every failure to the page
+            self._send(400, {"ok": False, "error": str(e)})
+
+
+def main():
+    url = f"http://localhost:{PORT}"
+    if not shutil.which("claude") and not Path(CLAUDE).exists():
+        print("Warning: the `claude` command was not found. Install Claude Code first: https://claude.com/claude-code")
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        print(f"Blip is already running at {url}")
+        if "--open" in sys.argv:
+            webbrowser.open(url)
+        return
+    print(f"Blip running at {url}  (Ctrl+C to stop)\nSettings: {CONFIG_FILE}")
+    if "--open" in sys.argv:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
