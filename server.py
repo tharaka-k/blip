@@ -30,7 +30,6 @@ CONFIG_FILE = CONFIG_DIR / "config.json"
 CLAUDE = os.environ.get("BLIP_CLAUDE") or shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
 
-_cache = {}  # transcript path -> (mtime, size, summary)
 _sending = set()  # bots a reply is being delivered to right now
 _sending_lock = threading.Lock()
 
@@ -94,47 +93,94 @@ def _is_noise(text):
     return (not t) or t.startswith("<") or t.startswith("Caveat:")
 
 
+class SessionFile:
+    """Reads one Claude Code transcript (.jsonl) incrementally: only new lines are parsed on each call."""
+    KEEP = 200  # messages kept in memory for the chat panel
+
+    def __init__(self, path):
+        self.path, self.lock = path, threading.Lock()
+        self._reset()
+
+    def _reset(self):
+        self.offset, self.ino, self.partial = 0, None, b""
+        self.titles, self.cwd, self.first_user, self.last_user, self.last_reply = {}, None, None, None, None
+        self.turns, self.msgs, self.mtime = 0, [], 0
+
+    def refresh(self):
+        with self.lock:
+            st = self.path.stat()
+            if st.st_ino != self.ino or st.st_size < self.offset:  # new or rewritten file: start again
+                self._reset()
+                self.ino = st.st_ino
+            self.mtime = st.st_mtime
+            if st.st_size == self.offset:
+                return self
+            with open(self.path, "rb") as f:
+                f.seek(self.offset)
+                data = self.partial + f.read(st.st_size - self.offset)
+                self.offset = st.st_size
+            lines = data.split(b"\n")
+            self.partial = lines.pop()  # an unfinished last line is kept for next time
+            for raw in lines:
+                self._line(raw)
+            return self
+
+    def _line(self, raw):
+        if not raw.strip():
+            return
+        try:
+            d = json.loads(raw.decode("utf-8", errors="replace"))
+        except ValueError:
+            return
+        t = d.get("type")
+        if t == "custom-title":
+            self.titles["custom"] = d.get("customTitle")
+        elif t == "agent-name":
+            self.titles["agent"] = d.get("agentName")
+        elif t == "ai-title":
+            self.titles["ai"] = d.get("aiTitle")
+        elif t == "summary":
+            self.titles.setdefault("summary", d.get("summary"))
+        elif t in ("user", "assistant") and not d.get("isSidechain"):
+            self.cwd = self.cwd or d.get("cwd")
+            text = _text_of((d.get("message") or {}).get("content"))
+            if _is_noise(text):
+                return
+            if t == "user":
+                self.turns += 1
+                self.first_user = self.first_user or text
+                self.last_user = text
+            else:
+                self.last_reply = text
+            if self.msgs and self.msgs[-1]["role"] == t == "assistant":
+                self.msgs[-1]["text"] += "\n\n" + text
+            else:
+                self.msgs.append({"role": t, "text": text, "time": d.get("timestamp")})
+                if len(self.msgs) > self.KEEP:
+                    del self.msgs[:-self.KEEP]
+
+    def summary(self):
+        if not self.first_user:
+            return None
+        title = (self.titles.get("custom") or self.titles.get("agent") or self.titles.get("ai")
+                 or self.titles.get("summary") or self.first_user.splitlines()[0])
+        return {"sessionId": self.path.stem, "title": title.strip()[:80], "cwd": self.cwd or "",
+                "updated": int(self.mtime * 1000), "turns": self.turns,
+                "lastPrompt": (self.last_user or "")[:300], "lastReply": (self.last_reply or "")[:400]}
+
+
+_files = {}  # transcript path -> SessionFile
+
+
+def session_file(path):
+    sf = _files.get(path)
+    if sf is None:
+        sf = _files[path] = SessionFile(path)
+    return sf.refresh()
+
+
 def summarize(path: Path):
-    st = path.stat()
-    hit = _cache.get(path)
-    if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
-        return hit[2]
-    titles, cwd, first_user, last_user, last_reply, turns = {}, None, None, None, None, 0
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            try:
-                d = json.loads(line)
-            except ValueError:
-                continue
-            t = d.get("type")
-            if t == "custom-title":
-                titles["custom"] = d.get("customTitle")
-            elif t == "agent-name":
-                titles["agent"] = d.get("agentName")
-            elif t == "ai-title":
-                titles["ai"] = d.get("aiTitle")
-            elif t == "summary":
-                titles.setdefault("summary", d.get("summary"))
-            elif t in ("user", "assistant") and not d.get("isSidechain"):
-                cwd = cwd or d.get("cwd")
-                text = _text_of((d.get("message") or {}).get("content"))
-                if _is_noise(text):
-                    continue
-                if t == "user":
-                    turns += 1
-                    first_user = first_user or text
-                    last_user = text
-                else:
-                    last_reply = text
-    summary = None
-    if first_user:
-        title = (titles.get("custom") or titles.get("agent") or titles.get("ai")
-                 or titles.get("summary") or first_user.splitlines()[0])
-        summary = {"sessionId": path.stem, "title": title.strip()[:80], "cwd": cwd or "",
-                   "updated": int(st.st_mtime * 1000), "turns": turns,
-                   "lastPrompt": (last_user or "")[:300], "lastReply": (last_reply or "")[:400]}
-    _cache[path] = (st.st_mtime, st.st_size, summary)
-    return summary
+    return session_file(path).summary()
 
 
 def live_sessions():
@@ -207,28 +253,12 @@ def shorten(p):
 
 def transcript(sid, limit=60):
     if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", sid or ""):
-        return []
+        return [], 0
     files = list(SESSIONS_DIR.glob(f"*/{sid}.jsonl"))
     if not files:
-        return []
-    msgs = []
-    with open(files[0], encoding="utf-8", errors="replace") as f:
-        for line in f:
-            try:
-                d = json.loads(line)
-            except ValueError:
-                continue
-            if d.get("type") not in ("user", "assistant") or d.get("isSidechain"):
-                continue
-            text = _text_of((d.get("message") or {}).get("content"))
-            if _is_noise(text):
-                continue
-            role = d["type"]
-            if msgs and msgs[-1]["role"] == role == "assistant":
-                msgs[-1]["text"] += "\n\n" + text
-            else:
-                msgs.append({"role": role, "text": text, "time": d.get("timestamp")})
-    return msgs[-limit:]
+        return [], 0
+    sf = session_file(files[0])
+    return sf.msgs[-limit:], sf.offset
 
 
 # ---------- opening things on the desktop ----------
@@ -520,7 +550,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"suggestions": suggestions(load_config())})
         if url.path == "/api/transcript":
             sid = (parse_qs(url.query).get("id") or [""])[0]
-            return self._send(200, {"messages": transcript(sid)})
+            msgs, version = transcript(sid)
+            return self._send(200, {"messages": msgs, "version": version})
         self._send(404, {"error": "not found"})
 
     def do_POST(self):

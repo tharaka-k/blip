@@ -597,9 +597,11 @@ function card(b, showProject) {
 
 // ----- drawer -----
 const bot = id => bots.find(b => b.sessionId === id);
+const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
   openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
-  $("#msgs").innerHTML = `<div class="meta">Loading…</div>`;
+  setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
+  $("#msgs").scrollTop = $("#msgs").scrollHeight;
   await refreshDrawer(true);
   if (!$("#sendText").disabled) $("#sendText").focus();
 }
@@ -622,8 +624,13 @@ async function refreshDrawer(scroll) {
     b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
     busy ? "Working… you can send the next message when it's done." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-  const { messages } = await (await fetch("/api/transcript?id=" + encodeURIComponent(openId))).json();
-  setHTML(box, messages.map(m => `<div class="msg ${m.role}">${fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>`);
+  const id = openId, cached = chatCache.get(id);
+  const { messages, version } = await (await fetch("/api/transcript?id=" + encodeURIComponent(id))).json();
+  if (id !== openId) return;                      // the user opened another chat meanwhile
+  if (!cached || cached.version !== version) {
+    chatCache.set(id, { version, html: messages.map(m => `<div class="msg ${m.role}">${fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
+  }
+  setHTML(box, chatCache.get(id).html);
   if (scroll || atBottom) box.scrollTop = box.scrollHeight;
 }
 function tables(html) {
