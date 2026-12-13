@@ -149,9 +149,10 @@ def state_of(live):
     status = (live.get("status") or "").lower()
     if status == "busy":
         return "working"
-    if status in ("waiting", "needs_input", "blocked") or live.get("state") in ("waiting", "needs_input"):
+    state = (live.get("state") or "").lower()
+    if status in ("waiting", "needs_input", "blocked") or state in ("waiting", "needs_input", "blocked"):
         return "needs-you"
-    if live.get("kind") == "background" and live.get("state") == "done":
+    if live.get("kind") == "background" and state == "done":
         return "done"
     return "awake"
 
@@ -275,6 +276,9 @@ def safe_dir(p):
 def run(cmd, cwd):
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=60)
     out = (r.stdout + r.stderr).strip()
+    if "not trusted" in out.lower():
+        raise ValueError(f"Claude Code doesn't trust the folder {shorten(str(cwd))} yet. Click \"Claude in terminal\" on the "
+                         "project page, accept the trust question once, close that terminal, then try again.")
     if r.returncode != 0:
         raise ValueError(out or f"Command failed ({r.returncode})")
     return out
@@ -389,8 +393,16 @@ def act(action, data):
             raise ValueError("Empty message")
         if live.get("kind") == "interactive":
             raise ValueError("This session is open in a terminal. Type there, or close it first.")
-        if live.get("kind") == "background" and live.get("state") != "done":
-            raise ValueError("This bot is still running. Wait until it is done, or open it in a terminal.")
+        if live.get("kind") == "background" and bot["state"] == "working":
+            raise ValueError("This bot is still working. Wait until it is done, or open it in a terminal.")
+        if live.get("kind") == "background" and bot["state"] == "needs-you":
+            # There is no command that types into a waiting background session, so stop it
+            # (its conversation is kept) and continue the same session with the reply.
+            run([CLAUDE, "stop", live["id"]], cwd)
+            for _ in range(20):
+                if sid not in live_sessions() or (live_sessions().get(sid) or {}).get("state") in ("done", "stopped", None):
+                    break
+                time.sleep(0.5)
         return run([CLAUDE, "--bg", "--resume", sid, "--", text], cwd)
 
     if action == "terminal":
