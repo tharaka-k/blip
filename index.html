@@ -614,8 +614,10 @@ async function refreshDrawer(scroll) {
   if (document.activeElement !== $("#dProject")) $("#dProject").value = b.project;
   const waiting = b.state === "needs-you" && b.live?.kind === "background";
   const busy = b.state === "working" || b.live?.kind === "interactive";
-  $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
-  $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
+  if (!$("#send button[type=submit]").dataset.sending) {
+    $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
+    $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
+  }
   $("#sendText").placeholder = waiting ? `${botName(b)} is waiting for your answer. Type it here (Ctrl+Enter), or attach files with 📎` :
     b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
     busy ? "Working… you can send the next message when it's done." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
@@ -805,7 +807,9 @@ for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
 
 $("#composer").addEventListener("submit", async e => {
   e.preventDefault();
-  const btn = $("#composer .primary"); btn.disabled = true;
+  const btn = $("#composer .primary");
+  if (btn.disabled) return;                       // ignore double clicks / repeated Ctrl+Enter
+  btn.disabled = true;
   const p = proj($("#newProject").value);
   try {
     if (taskFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
@@ -821,12 +825,15 @@ $("#composer").addEventListener("submit", async e => {
 $("#send").addEventListener("submit", async e => {
   e.preventDefault();
   const text = $("#sendText").value.trim(); if (!text || !openId) return;
+  const btn = $("#send button[type=submit]");
+  if (btn.dataset.sending) return;               // ignore double clicks / repeated Ctrl+Enter
+  btn.dataset.sending = "1"; btn.disabled = true; const label = btn.textContent; btn.textContent = "Sending…";
   try {
     if (sendFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
     await post("message", { sessionId: openId, text: withFiles(text, sendFiles) });
     $("#sendText").value = ""; sendFiles.length = 0; renderFiles(sendFiles, $("#sendFiles")); toast("Sent. The bot is working…");
-    setTimeout(load, 1500);
   } catch (err) { toast(err.message, true); }
+  finally { delete btn.dataset.sending; btn.disabled = false; btn.textContent = label; load(); }
 });
 
 load();

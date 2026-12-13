@@ -13,6 +13,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import threading
 import sys
 import time
 import webbrowser
@@ -30,6 +31,8 @@ CLAUDE = os.environ.get("BLIP_CLAUDE") or shutil.which("claude") or str(HOME / "
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
 
 _cache = {}  # transcript path -> (mtime, size, summary)
+_sending = set()  # bots a reply is being delivered to right now
+_sending_lock = threading.Lock()
 
 
 # ---------- settings ----------
@@ -284,6 +287,32 @@ def run(cmd, cwd):
     return out
 
 
+def send_message(sid, bot, live, cwd, data):
+    text = (data.get("text") or "").strip()
+    if not text:
+        raise ValueError("Empty message")
+    if live.get("kind") == "interactive":
+        raise ValueError("This session is open in a terminal. Type there, or close it first.")
+    if live.get("kind") == "background" and bot["state"] == "working":
+        raise ValueError("This bot is still working. Wait until it is done, or open it in a terminal.")
+    if live.get("kind") == "background" and bot["state"] == "needs-you":
+        # No command types into a waiting background session, so stop it (its conversation is
+        # kept) and continue the same session with the reply. Only continue once it has really
+        # stopped: resuming a running session would start a second copy of it.
+        run([CLAUDE, "stop", live["id"]], cwd)
+        for _ in range(40):
+            now = live_sessions().get(sid) or {}
+            if (now.get("status") or "") != "busy" and (now.get("state") or "done") in ("done", "stopped", "exited"):
+                break
+            time.sleep(0.5)
+        else:
+            raise ValueError("The bot didn't stop in time, so the reply wasn't sent. Try again in a moment.")
+    out = run([CLAUDE, "--bg", "--resume", sid, "--", text], cwd)
+    if "copy" in out.lower():
+        raise ValueError("Claude Code started a copy of this bot instead of continuing it: " + out[-200:])
+    return out
+
+
 def slugify(name, taken):
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
     slug, i = base, 2
@@ -388,22 +417,16 @@ def act(action, data):
     cwd = safe_dir(bot.get("cwd") or "~")
 
     if action == "message":
-        text = (data.get("text") or "").strip()
-        if not text:
-            raise ValueError("Empty message")
-        if live.get("kind") == "interactive":
-            raise ValueError("This session is open in a terminal. Type there, or close it first.")
-        if live.get("kind") == "background" and bot["state"] == "working":
-            raise ValueError("This bot is still working. Wait until it is done, or open it in a terminal.")
-        if live.get("kind") == "background" and bot["state"] == "needs-you":
-            # There is no command that types into a waiting background session, so stop it
-            # (its conversation is kept) and continue the same session with the reply.
-            run([CLAUDE, "stop", live["id"]], cwd)
-            for _ in range(20):
-                if sid not in live_sessions() or (live_sessions().get(sid) or {}).get("state") in ("done", "stopped", None):
-                    break
-                time.sleep(0.5)
-        return run([CLAUDE, "--bg", "--resume", sid, "--", text], cwd)
+        # One reply at a time per bot: a double click must not start a second copy of the session.
+        with _sending_lock:
+            if sid in _sending:
+                raise ValueError("Already sending a message to this bot. Wait a moment.")
+            _sending.add(sid)
+        try:
+            return send_message(sid, bot, live, cwd, data)
+        finally:
+            with _sending_lock:
+                _sending.discard(sid)
 
     if action == "terminal":
         if live.get("kind") == "interactive":
