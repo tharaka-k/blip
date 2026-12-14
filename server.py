@@ -30,6 +30,7 @@ CONFIG_FILE = CONFIG_DIR / "config.json"
 CLAUDE = os.environ.get("BLIP_CLAUDE") or shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
 
+MASTER_DIR = CONFIG_DIR / "master"  # where the master bot (the white one) runs
 _sending = set()  # bots a reply is being delivered to right now
 _sending_lock = threading.Lock()
 
@@ -217,9 +218,11 @@ def all_bots(cfg=None):
                 s = summarize(f)
             except OSError:
                 continue
-            if s:
+            if s and not is_master(s.get("cwd")):
                 bots[s["sessionId"]] = dict(s)
     for sid, l in live.items():
+        if is_master(l.get("cwd")):
+            continue
         b = bots.setdefault(sid, {"sessionId": sid, "title": l.get("name") or sid[:8], "cwd": l.get("cwd", ""),
                                   "updated": l.get("startedAt", 0), "turns": 0, "lastPrompt": "", "lastReply": ""})
         if l.get("name"):
@@ -259,6 +262,118 @@ def transcript(sid, limit=60):
         return [], 0
     sf = session_file(files[0])
     return sf.msgs[-limit:], sf.offset
+
+
+# ---------- the master bot: one white bot that can read every bot and project ----------
+# It runs `claude -p` in MASTER_DIR with read-only tools and no MCP servers. It can't change
+# anything itself: it suggests actions as [[tell ...]] / [[start ...]] lines, and the page shows
+# a button for each one, so you decide.
+_master = {"busy": False, "error": None, "started": 0}
+_master_lock = threading.Lock()
+
+MASTER_PROMPT = """You are Blip, the master bot of a dashboard for Claude Code. The user runs many Claude Code
+sessions ("bots"), grouped by project. You watch over all of them, find things, and coordinate them.
+
+Before answering, read bots.md in your folder: it is a fresh list of every project and bot (state, title,
+last message, folder, transcript file). For details, read a bot's transcript (.jsonl) or files in the
+project folders with Read, Grep and Glob. You cannot run commands or edit files.
+
+Answer short and plain. Name bots by their name and say which project they're in.
+
+To coordinate, suggest actions. Put each on its own line, exactly like this:
+[[tell SESSION_ID | the message to send to that bot]]
+[[start PROJECT_ID | the job for a new bot in that project]]
+[[stop SESSION_ID | why it should stop]]   (only for background bots that are working or waiting)
+The user sees a button for each line and decides. Only suggest an action when it helps. Never say an
+action is done: it only happens when the user clicks its button. Never suggest trades, payments or
+deleting things."""
+
+
+def is_master(cwd):
+    return bool(cwd) and resolve(cwd) == str(MASTER_DIR.resolve())
+
+
+def write_master_snapshot(cfg):
+    bots, projects = all_bots(cfg)
+    clip = lambda t, n: " ".join((t or "").split())[:n]
+    lines = [f"# Bots right now ({time.strftime('%Y-%m-%d %H:%M')})", ""]
+    for p in projects + [{"id": "other", "name": "Unsorted", "path": str(HOME), "about": "sessions not in a project"}]:
+        mine = [b for b in bots if b["project"] == p["id"]]
+        lines.append(f"## Project {p['name']} (id: {p['id']}) folder {p.get('path')}")
+        if p.get("about"):
+            lines.append(p["about"])
+        shown = [b for b in mine if b["state"] != "sleeping"] + [b for b in mine if b["state"] == "sleeping"][:15]
+        for b in shown:
+            name = b.get("botName") or bot_name(b["sessionId"])
+            files = list(SESSIONS_DIR.glob(f"*/{b['sessionId']}.jsonl"))
+            lines += [f"- {name} [{b['state']}] «{clip(b['title'], 80)}» id {b['sessionId']}",
+                      f"  updated {time.strftime('%Y-%m-%d %H:%M', time.localtime(b['updated'] / 1000))}, folder {b['cwd']}",
+                      f"  transcript {files[0] if files else '-'}",
+                      f"  last ask: {clip(b.get('lastPrompt'), 200)}",
+                      f"  last reply: {clip(b.get('lastReply'), 500)}"]
+        if len(mine) > len(shown):
+            lines.append(f"- ...and {len(mine) - len(shown)} older sleeping bots (see the transcripts folder)")
+        lines.append("")
+    MASTER_DIR.mkdir(parents=True, exist_ok=True)
+    (MASTER_DIR / "bots.md").write_text("\n".join(lines), encoding="utf-8")
+    return projects
+
+
+NAMES = ["Nova", "Pip", "Echo", "Juno", "Milo", "Iris", "Kiko", "Sol", "Luma", "Bram", "Tavi", "Rumi", "Ozzy", "Wren", "Pixel", "Mochi",
+         "Zuzu", "Arlo", "Nimbus", "Quill", "Sora", "Taro", "Vega", "Ziggy", "Bloop", "Cleo", "Dash", "Fern", "Gizmo", "Hiro", "Koda", "Lumen", "Moss", "Nori", "Opal", "Puck"]
+
+
+def bot_name(sid):
+    """Same default name as the page gives (FNV-1a hash of sessionId + "name")."""
+    h = 2166136261
+    for ch in sid + "name":
+        h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    return NAMES[h % len(NAMES)]
+
+
+def ask_master(text):
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("Type a question first")
+    with _master_lock:
+        if _master["busy"]:
+            raise ValueError("Blip is still thinking about your last question")
+        _master.update(busy=True, error=None, started=int(time.time() * 1000))
+    try:
+        cfg = load_config()
+        projects = write_master_snapshot(cfg)
+        sid = (cfg.get("master") or {}).get("sessionId")
+        first = not sid or not list(SESSIONS_DIR.glob(f"*/{sid}.jsonl"))
+        if first:
+            import uuid
+            sid = str(uuid.uuid4())
+            cfg["master"] = {"sessionId": sid}
+            save_config(cfg)
+        dirs = [str(SESSIONS_DIR)] + [p["path"] for p in projects if p.get("path") and Path(p["path"]).is_dir()]
+        cmd = [CLAUDE, "-p", "--session-id" if first else "--resume", sid,
+               "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--strict-mcp-config",
+               "--append-system-prompt", MASTER_PROMPT, "--add-dir", *dirs, "--", text]
+    except Exception:
+        _master["busy"] = False
+        raise
+
+    def work():
+        try:
+            r = subprocess.run(cmd, cwd=MASTER_DIR, capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
+            if r.returncode != 0:
+                _master["error"] = (r.stderr or r.stdout or "Blip couldn't answer").strip().splitlines()[-1][:300]
+        except Exception as e:
+            _master["error"] = str(e)
+        finally:
+            _master["busy"] = False
+    threading.Thread(target=work, daemon=True).start()
+    return sid
+
+
+def master_view():
+    sid = (load_config().get("master") or {}).get("sessionId")
+    msgs, version = transcript(sid) if sid else ([], 0)
+    return {"sessionId": sid, "messages": msgs, "version": version, **_master}
 
 
 # ---------- opening things on the desktop ----------
@@ -365,6 +480,15 @@ def slugify(name, taken):
 
 def act(action, data):
     cfg = load_config()
+
+    if action == "ask":
+        return ask_master(data.get("text"))
+    if action == "master-new":
+        if _master["busy"]:
+            raise ValueError("Wait until Blip has answered")
+        cfg.pop("master", None)
+        save_config(cfg)
+        return "New conversation"
 
     if action == "project-save":
         name = (data.get("name") or "").strip()
@@ -558,6 +682,8 @@ class Handler(BaseHTTPRequestHandler):
             bots, projects = all_bots(cfg)
             return self._send(200, {"bots": bots, "projects": projects, "home": str(HOME),
                                     "platform": sys.platform, "now": int(time.time() * 1000)})
+        if url.path == "/api/master":
+            return self._send(200, master_view())
         if url.path == "/api/suggest":
             return self._send(200, {"suggestions": suggestions(load_config())})
         if url.path == "/api/transcript":

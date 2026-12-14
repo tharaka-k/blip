@@ -11,6 +11,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Hand over files:** drag files onto the job box (or click 📎). They're saved in the project's upload folder and the bot is told exactly which files to use.
 - **Quick tasks:** one-click task buttons per project for the jobs you give often. Set them in **Edit project**.
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal.
+- **Ask Blip:** a white master bot on its own page. It can read every bot and every project folder, so you can ask "which bot made that PDF?" or "what needs me?". It also suggests jobs: tell a bot something, stop a bot, or start a new one. Each suggestion is a button, and nothing happens until you click it.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
 ![Blip home: projects and their bots](docs/home.png)
@@ -66,12 +67,14 @@ Your projects, bot names and session moves are stored in `~/.config/blip/config.
 | Send (chat) | `claude --bg --resume <session> -- <message>` |
 | Terminal | `claude attach <id>` or `claude --resume <session>` in a new terminal window |
 | Stop / Logs | `claude stop <id>` / `claude logs <id>` |
+| Ask Blip | `claude -p` in `~/.config/blip/master`, with only the Read, Grep and Glob tools, no MCP servers, and read access to the session files and project folders. Before each question Blip writes a fresh `bots.md` list there. |
 
 ## Security
 
 - The server only listens on `127.0.0.1`, so other devices can't reach it.
 - Actions need a special request header and a `localhost` address, so other websites you visit can't trigger them.
 - Quick links can only open web addresses or files inside your project folders.
+- The master bot can only read. It can't run commands, edit files or use MCP servers (so it never sees trading or other connected tools). Its suggestions run only when you click them.
 - Don't change it to listen on `0.0.0.0`. Anyone who can reach the page could start Claude sessions on your computer.
 
 ## Limits

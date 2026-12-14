@@ -4,138 +4,261 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blip</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23e8875b'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#070a17">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.35' cy='.3'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23aab3d6'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='5' cy='5' r='5' fill='url(%23g)'/%3E%3Crect x='3' y='3.6' width='1' height='2' rx='.5' fill='%23141830'/%3E%3Crect x='6' y='3.6' width='1' height='2' rx='.5' fill='%23141830'/%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #0e0f13; --panel: #171920; --panel2: #1f222b; --line: #2a2e39;
-    --text: #ecedf1; --muted: #9096a5; --accent: #e8875b;
-    --working: #f2a33a; --needs: #ef5a6f; --done: #3fbf7f; --awake: #5b8def; --sleeping: #5d6270;
+    --bg: #070a17; --surface: rgba(20, 26, 52, .62); --solid: #10152c; --surface-2: rgba(255, 255, 255, .06);
+    --line: rgba(140, 160, 255, .14); --text: #eef1ff; --muted: #9aa3c7;
+    --primary: #7c8cff; --cyan: #22d3ee; --lime: #a3ff5c;
+    --grad: linear-gradient(120deg, #22d3ee 0%, #7c8cff 45%, #c084fc 100%);
+    --grad-shine: linear-gradient(100deg, #22d3ee, #7c8cff, #c084fc, #ec4899, #22d3ee);
+    --working: #fbbf24; --needs: #f472b6; --done: #34d399; --awake: #7c8cff; --sleeping: #636b8c;
+    --font: "Space Grotesk", system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif, "Noto Sans Sinhala";
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --blur: blur(18px) saturate(140%);
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+  html { background: var(--bg); scroll-behavior: smooth; }
+  body { margin: 0; min-height: 100vh; font: 15.5px/1.55 var(--font); color: var(--text); background: var(--bg); overflow-x: hidden; }
+  /* aurora light + fine grid behind everything */
+  body::before { content: ""; position: fixed; inset: -20vmax; z-index: -2; pointer-events: none;
+    background: radial-gradient(40vmax 30vmax at 15% 10%, rgba(34, 211, 238, .2), transparent 60%),
+                radial-gradient(45vmax 35vmax at 85% 15%, rgba(139, 92, 246, .26), transparent 60%),
+                radial-gradient(40vmax 30vmax at 60% 95%, rgba(236, 72, 153, .14), transparent 60%);
+    animation: aurora 26s ease-in-out infinite alternate; }
+  body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image: linear-gradient(rgba(140, 160, 255, .06) 1px, transparent 1px), linear-gradient(90deg, rgba(140, 160, 255, .06) 1px, transparent 1px);
+    background-size: 44px 44px; -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%); mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%); }
+  @keyframes aurora { to { transform: translate3d(-4vmax, 3vmax, 0) rotate(8deg); } }
   button, input, textarea, select { font: inherit; color: inherit; }
-  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .92em; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3 { margin: 0; line-height: 1.2; }
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  [hidden] { display: none !important; }
+  ::selection { background: rgba(124, 140, 255, .35); }
+  .gtext { background: var(--grad-shine); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 8s linear infinite; }
+  @keyframes shine { to { background-position: 300% 0; } }
 
-  /* sidebar */
-  nav { width: 240px; flex: none; border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-  .brand { display: flex; gap: 10px; align-items: center; padding: 4px 10px 18px; font-size: 19px; font-weight: 600; }
-  .navitem { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; color: #c9ccd5; text-decoration: none; }
-  .navitem:hover { background: var(--panel); }
-  .navitem.on { background: var(--panel2); color: var(--text); }
-  .navitem .ic { width: 22px; text-align: center; }
-  .navitem .n { margin-left: auto; font-size: 12px; color: var(--muted); }
-  .navitem .live { width: 8px; height: 8px; border-radius: 50%; background: var(--working); margin-left: auto; box-shadow: 0 0 8px var(--working); }
-  .navitem .live + .n { margin-left: 6px; }
-  .navitem.add { color: var(--muted); }
-  .navlabel { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 16px 10px 6px; }
+  /* ---------- top bar ---------- */
+  .top { position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 14px; padding: 10px clamp(14px, 4vw, 40px);
+         background: color-mix(in srgb, var(--bg) 60%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -.02em; margin-right: auto; }
+  .brand .bot { --sz: 30px; }
+  .tnav { display: flex; gap: 4px; }
+  .tnav a { padding: 7px 14px; border-radius: 999px; color: var(--muted); font-weight: 500; }
+  .tnav a:hover { color: var(--text); background: var(--surface-2); }
+  .tnav a.on { color: var(--text); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+  .tnav a.ask.on { background: #fff; color: #0b1024; }
 
-  main { flex: 1; min-width: 0; padding: 26px 32px 60px; max-width: 1300px; }
-  .pagehead { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; flex-wrap: wrap; }
-  .pagehead h1 { margin: 0; font-size: 26px; }
-  .pagehead .sub { color: var(--muted); }
-  #search { margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; width: 220px; }
-  .btn { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-  .btn:hover { border-color: #444a59; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #1b0f08; font-weight: 600; }
+  main { width: min(1240px, 100%); margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px) 70px; }
+  .page-home #crumb, .page-home #hero, .page-home #composer { display: none; }
+  .page-project #intro, .page-project #dive, .page-project #void { display: none; }
+  .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
+
+  /* ---------- buttons ---------- */
+  .btn { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 15px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: .15s; white-space: nowrap; }
+  .btn:hover { border-color: rgba(165, 180, 255, .4); background: rgba(255, 255, 255, .09); }
+  .btn.primary { background: var(--grad); border: 0; color: #0b1024; font-weight: 700; }
+  .btn.white { background: #fff; border: 0; color: #0b1024; font-weight: 700; }
   .btn.ghost { background: transparent; }
-  .btn.danger { color: #ff8b9d; }
+  .btn.danger { color: #ff9aaa; }
   .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .field { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 
-  /* project hero header */
-  .hero { position: relative; overflow: hidden; border-radius: 24px; border: 1px solid color-mix(in srgb, var(--pc) 30%, var(--line));
-          padding: 26px 28px; margin-bottom: 22px;
-          background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--pc) 32%, transparent), transparent 55%),
-                      radial-gradient(80% 120% at 0% 100%, color-mix(in srgb, var(--pc) 14%, transparent), transparent 60%), var(--panel); }
-  .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .35;
-                  background-image: radial-gradient(color-mix(in srgb, var(--pc) 50%, transparent) 1px, transparent 1.4px); background-size: 22px 22px;
-                  -webkit-mask: linear-gradient(105deg, transparent 35%, #000 80%); mask: linear-gradient(105deg, transparent 35%, #000 80%); }
-  .hero-grid { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
-  .hero .eyebrow { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: color-mix(in srgb, var(--pc) 70%, #fff); }
-  .hero h1 { margin: 4px 0 4px; font-size: 32px; line-height: 1.15; display: flex; gap: 12px; align-items: center; }
-  .hero .about { color: #c4c8d2; max-width: 560px; }
-  .hero .path { color: var(--muted); font-size: 13px; margin-top: 6px; }
-  .hero .stats { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-  .stat { background: rgb(0 0 0 / .25); border: 1px solid rgb(255 255 255 / .06); border-radius: 12px; padding: 8px 14px; min-width: 92px; }
-  .stat b { display: block; font-size: 20px; line-height: 1.2; }
-  .stat span { font-size: 12px; color: var(--muted); }
+  /* ---------- home: intro ---------- */
+  .intro { padding: clamp(28px, 6vw, 64px) 2px 8px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+             color: var(--lime); padding: 5px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--lime) 35%, transparent); background: color-mix(in srgb, var(--lime) 8%, transparent); }
+  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 10px var(--lime); animation: pulse 2s infinite; }
+  .eyebrow.hot { color: var(--needs); border-color: color-mix(in srgb, var(--needs) 40%, transparent); background: color-mix(in srgb, var(--needs) 10%, transparent); }
+  .eyebrow.hot i { background: var(--needs); box-shadow: 0 0 10px var(--needs); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .intro h1 { font-size: clamp(2rem, 6.5vw, 3.6rem); letter-spacing: -.045em; line-height: 1.04; margin: 16px 0 10px; }
+  .intro p { color: var(--muted); margin: 0; max-width: 620px; font-size: 1.05rem; }
+  .sec { display: flex; align-items: baseline; gap: 12px; margin: 38px 0 14px; }
+  .sec h2 { font-size: 1.12rem; letter-spacing: -.01em; }
+  .sec small { color: var(--muted); font-family: var(--mono); font-size: .78rem; }
+
+  /* ---------- home: project blocks ---------- */
+  .blocks { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  .block { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: 24px; border-radius: 24px; min-height: 236px; cursor: pointer;
+           background: linear-gradient(135deg, color-mix(in srgb, var(--tc) 22%, var(--surface)), var(--surface) 70%);
+           border: 1px solid color-mix(in srgb, var(--tc) 42%, transparent); box-shadow: 0 14px 40px -24px var(--tc);
+           backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: transform .18s, box-shadow .18s; }
+  .block::after { content: ""; position: absolute; width: 180px; height: 180px; right: -60px; top: -70px; border-radius: 50%; background: var(--tc); filter: blur(55px); opacity: .32; pointer-events: none; }
+  .block:hover { transform: translateY(-3px); box-shadow: 0 22px 50px -20px var(--tc); }
+  .block .ico { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-size: 1.6rem; flex: none;
+                background: color-mix(in srgb, var(--tc) 18%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--tc) 40%, transparent); }
+  .block b { font-size: 1.3rem; letter-spacing: -.015em; }
+  .block .about { color: var(--muted); font-size: .9rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .block .nums { display: flex; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: .75rem; color: var(--muted); margin-top: auto; }
+  .block .nums .w { color: var(--working); } .block .nums .n { color: var(--needs); } .block .nums .d { color: var(--done); }
+  .block .go { position: absolute; right: 22px; top: 22px; font-size: 1.4rem; color: var(--tc); z-index: 1; }
+  .block .family { display: flex; align-items: flex-end; min-height: 38px; overflow: hidden; }
+  .block .family .bot { --sz: 34px; margin-right: -2px; }
+  .block .family .more { font-size: 12px; color: var(--muted); margin-left: 10px; align-self: center; }
+  .block.new { --tc: #7c8cff; border-style: dashed; place-items: center; justify-content: center; align-items: center; color: var(--muted); background: transparent; box-shadow: none; min-height: 236px; }
+  .block.new::after { opacity: .12; }
+
+  /* ---------- the dive cue ---------- */
+  .dive { display: flex; flex-direction: column; align-items: center; margin: 60px auto 0; background: none; border: 0; cursor: pointer; color: var(--muted); }
+  .dive span { margin-bottom: 10px; }
+  .dive b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .dive .chev { width: 14px; height: 14px; border-right: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(45deg); margin-top: -4px; animation: chev 1.6s ease-in-out infinite; }
+  .dive .chev + .chev { animation-delay: .2s; opacity: .6; }
+  @keyframes chev { 0%, 100% { transform: translateY(0) rotate(45deg); opacity: .25; } 50% { transform: translateY(6px) rotate(45deg); opacity: 1; } }
+
+  /* ---------- the void: deep space where the white master bot lives ---------- */
+  .void { position: relative; display: grid; place-items: start center; text-align: center; overflow: hidden;
+          width: 100vw; margin: 30px 0 0 calc(50% - 50vw); min-height: 100svh; padding: 110px 16px 90px;
+          background: radial-gradient(ellipse 70% 50% at 50% 40%, #0b0f2a, #02030a 70%); }
+  .void::before, .void::after { content: ""; position: absolute; left: 0; right: 0; height: 140px; z-index: 1; pointer-events: none; }
+  .void::before { top: 0; background: linear-gradient(var(--bg), transparent); }
+  .void::after { bottom: 0; background: linear-gradient(transparent, var(--bg)); }
+  .page-ask .void { margin-top: 0; padding-top: 40px; min-height: calc(100svh - 57px); }
+  .page-ask .void::before { display: none; }
+  #stars { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  .void-in { position: relative; z-index: 2; width: 100%; max-width: 780px; }
+  .void h1 { font-size: clamp(2.3rem, 8vw, 4.4rem); letter-spacing: -.045em; line-height: 1.02; margin: 14px 0 10px; text-shadow: 0 0 40px rgba(255, 255, 255, .18); }
+  .void .lead { color: rgba(220, 226, 255, .62); max-width: 560px; margin: 0 auto 30px; }
+  .page-ask .void h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); margin-top: 6px; }
+  .page-ask .void .lead { margin-bottom: 22px; }
+  .master-wrap { display: grid; place-items: center; }
+  .master-wrap .bot { --sz: 124px; }
+  .page-ask .master-wrap .bot { --sz: 92px; }
+  .master-label { font-family: var(--mono); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .75); }
+
+  .portal { position: relative; text-align: left; }
+  .portal::before { content: ""; position: absolute; inset: -60px -30px; z-index: -1; pointer-events: none; border-radius: 50%;
+                    background: radial-gradient(closest-side, rgba(255, 255, 255, .16), rgba(124, 140, 255, .12) 55%, transparent); filter: blur(10px); animation: glow 5s ease-in-out infinite; }
+  @keyframes glow { 50% { opacity: .7; transform: scale(1.05); } }
+  .askbox { display: flex; gap: 8px; align-items: flex-end; padding: 8px 8px 8px 20px; border-radius: 20px; background: rgba(16, 20, 48, .8);
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 0 50px -6px rgba(255, 255, 255, .28), 0 0 120px -20px rgba(124, 140, 255, .5); }
+  .askbox textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; resize: none; font-size: 1.06rem; padding: 9px 0; height: 44px; max-height: 180px; color: #fff; overflow: hidden; }
+  .askbox textarea::placeholder { color: rgba(220, 226, 255, .45); }
+  .askbox .btn.white { padding: 11px 20px; border-radius: 14px; }
+  .askchips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
+  .askchips button { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); color: rgba(235, 238, 255, .8); border-radius: 999px; padding: 6px 14px; font-size: .86rem; cursor: pointer; }
+  .askchips button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+  .void-note { margin-top: 18px; color: rgba(220, 226, 255, .45); font-size: .84rem; }
+  .void-note button { background: none; border: 0; color: rgba(220, 226, 255, .75); text-decoration: underline; cursor: pointer; padding: 0; }
+
+  /* the master conversation */
+  #thread { display: flex; flex-direction: column; gap: 14px; text-align: left; margin: 0 0 22px; }
+  #thread:empty { display: none; }
+  #thread .msg { max-width: 100%; }
+  #thread .msg.user { background: rgba(255, 255, 255, .92); color: #0b1024; border: 0; }
+  #thread .msg.assistant { background: rgba(16, 20, 48, .82); border: 1px solid rgba(255, 255, 255, .12); }
+  #thread .msg.err { background: rgba(244, 114, 182, .12); border: 1px solid rgba(244, 114, 182, .4); color: #ffc2d6; align-self: flex-start; }
+  .thinking { align-self: flex-start; display: flex; gap: 10px; align-items: center; color: rgba(220, 226, 255, .7); font-size: .92rem; padding: 6px 4px; }
+  .thinking .dots i { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #fff; animation: pulse 1.2s infinite; }
+  .thinking .dots i:nth-child(2) { animation-delay: .2s; } .thinking .dots i:nth-child(3) { animation-delay: .4s; }
+  .act { display: flex; gap: 12px; align-items: center; margin: 10px 0; padding: 10px 12px; border-radius: 14px; white-space: normal;
+         background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .16); }
+  .act .bot { --sz: 34px; }
+  .act .what { flex: 1; min-width: 0; font-size: .9rem; }
+  .act .what small { display: block; font-family: var(--mono); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: rgba(220, 226, 255, .6); }
+  .act .newdot { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--tc) 25%, transparent); border: 1px dashed var(--tc); flex: none; }
+  .act.sent { opacity: .6; }
+
+  /* instant matches under the ask box */
+  #found { text-align: left; margin-top: 26px; }
+  #found:empty { display: none; }
+  #found .sec { margin: 0 0 12px; }
+  #found .sec h2 { font-size: .95rem; }
+  .hits { display: grid; gap: 8px; }
+  .hit { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 14px; background: rgba(16, 20, 48, .78); border: 1px solid rgba(255, 255, 255, .1); cursor: pointer; }
+  .hit:hover { border-color: rgba(255, 255, 255, .3); }
+  .hit .bot { --sz: 34px; }
+  .hit .grow { flex: 1; min-width: 0; }
+  .hit .pill { margin-left: 0; }
+  .hit.proj .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--tc) 25%, transparent); }
+
+  /* "lock on": while you type on the home page, everything but the void fades away */
+  .top, #intro, #view, #dive, .void h1, .void .lead, .void .eyebrow { transition: opacity 1.2s ease, filter 1.2s ease; }
+  body.lockon .top, body.lockon #intro, body.lockon #view, body.lockon #dive { opacity: 0; filter: blur(4px); pointer-events: none; }
+  body.lockon .void .lead { opacity: .25; }
+
+  /* ---------- project page ---------- */
+  #crumb { display: flex; align-items: center; gap: 10px; padding: 22px 0 14px; color: var(--muted); }
+  #crumb a { color: var(--muted); } #crumb a:hover { color: var(--text); }
+  #crumb select { margin-left: auto; }
+  .hero { position: relative; overflow: hidden; border-radius: 26px; border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); padding: 28px 30px; margin-bottom: 20px;
+          background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 24%, var(--surface)), var(--surface) 70%); box-shadow: 0 20px 60px -34px var(--pc);
+          backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .hero::after { content: ""; position: absolute; width: 260px; height: 260px; right: -80px; top: -110px; border-radius: 50%; background: var(--pc); filter: blur(70px); opacity: .3; pointer-events: none; }
+  .hero-grid { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
+  .hero h1 { font-size: clamp(1.8rem, 4.5vw, 2.6rem); letter-spacing: -.035em; display: flex; gap: 14px; align-items: center; margin: 2px 0 6px; }
+  .hero .about { color: #c4c9e4; max-width: 560px; }
+  .hero .path { color: var(--muted); font-size: .8rem; margin-top: 6px; }
+  .stats { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .stat { background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .07); border-radius: 14px; padding: 8px 14px; min-width: 92px; }
+  .stat b { display: block; font-size: 1.3rem; line-height: 1.2; font-family: var(--mono); }
+  .stat span { font-size: .75rem; color: var(--muted); }
   .stat.w b { color: var(--working); } .stat.d b { color: var(--done); } .stat.n b { color: var(--needs); }
-  .hero .links { position: relative; display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
-  .hero .links .btn:not(.primary) { background: rgb(0 0 0 / .22); }
+  .hero .links { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  .hero .links .btn:not(.primary) { background: rgba(0, 0, 0, .22); }
   .crew { display: flex; gap: 6px; align-items: flex-end; }
-  .crew .member { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 66px; cursor: pointer; }
+  .crew .member { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; cursor: pointer; }
   .crew .member .bot { --sz: 52px; }
-  .crew .member small { font-size: 11.5px; color: #c4c8d2; max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .crew .member:first-child .bot { --sz: 64px; }
-
-  /* welcome */
-  .welcome { text-align: left; }
-  .welcome h1 { font-size: 34px; }
+  .crew .member:first-child .bot { --sz: 66px; }
+  .crew .member small { font-size: .72rem; color: #c4c9e4; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .suggest { display: grid; gap: 10px; margin-top: 18px; }
-  .suggest .row { display: flex; align-items: center; gap: 12px; background: rgb(0 0 0 / .22); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+  .suggest .row { display: flex; align-items: center; gap: 12px; background: rgba(0, 0, 0, .22); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; text-align: left; }
   .suggest .row .grow { flex: 1; min-width: 0; }
 
-  /* project tiles */
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-bottom: 10px; }
-  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px; cursor: pointer; position: relative; overflow: hidden; transition: transform .12s, border-color .12s; }
-  .tile:hover { transform: translateY(-2px); border-color: var(--pc); }
-  .tile::before { content: ""; position: absolute; right: -40px; top: -40px; width: 130px; height: 130px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--pc) 40%, transparent), transparent 70%); }
-  .tile .ic { font-size: 30px; }
-  .tile h3 { margin: 8px 0 2px; font-size: 18px; }
-  .tile .about { color: var(--muted); font-size: 13px; min-height: 20px; }
-  .tile .stats { display: flex; gap: 12px; margin-top: 14px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
-  .tile .stats b { color: var(--text); }
-  .tile .stats .w b { color: var(--working); }
-  .tile .stats .d b { color: var(--done); }
-  .tile.new { display: grid; place-items: center; color: var(--muted); border-style: dashed; min-height: 150px; --pc: var(--accent); }
-
   /* composer */
-  .composer { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: grid; gap: 10px; margin-bottom: 22px; }
-  .composer textarea { width: 100%; min-height: 54px; resize: vertical; background: transparent; border: 0; outline: 0; font-size: 16px; }
+  .composer { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; display: grid; gap: 10px; margin-bottom: 8px;
+              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); position: relative; transition: border-color .15s; }
+  .composer:focus-within { border-color: color-mix(in srgb, var(--pc, var(--primary)) 60%, transparent); }
+  .composer textarea { width: 100%; min-height: 54px; resize: vertical; background: transparent; border: 0; outline: 0; font-size: 1.04rem; }
   .composer .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .field { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; }
-  .composer .hint { color: var(--muted); font-size: 13px; margin-right: auto; }
-  .composer, #send { position: relative; transition: border-color .15s, background .15s; }
-  .dropping { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 8%, var(--panel)) !important; }
-  .dropping::after { content: "Drop files to upload"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600;
-                     color: var(--accent); background: rgb(14 15 19 / .75); border-radius: inherit; pointer-events: none; }
+  .composer .hint { color: var(--muted); font-size: .8rem; margin-right: auto; }
+  .composer .btn.primary { background: var(--pc, var(--primary)); color: #0b1024; }
+  #send { position: relative; }
+  .dropping { border-color: var(--primary) !important; }
+  .dropping::after { content: "Drop files to upload"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: #fff;
+                     background: rgba(7, 10, 23, .8); border-radius: inherit; pointer-events: none; }
   .quick { display: flex; gap: 8px; flex-wrap: wrap; }
   .quick:empty { display: none; }
-  .quick button { background: color-mix(in srgb, var(--pc, var(--accent)) 12%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--pc, var(--accent)) 30%, var(--line));
-                  border-radius: 99px; padding: 5px 12px; font-size: 13px; cursor: pointer; }
-  .quick button:hover { border-color: var(--pc, var(--accent)); }
+  .quick button { background: color-mix(in srgb, var(--pc, var(--primary)) 12%, transparent); border: 1px solid color-mix(in srgb, var(--pc, var(--primary)) 32%, transparent);
+                  border-radius: 999px; padding: 5px 13px; font-size: .84rem; cursor: pointer; }
+  .quick button:hover { border-color: var(--pc, var(--primary)); }
   .files { display: flex; gap: 8px; flex-wrap: wrap; }
   .files:empty { display: none; }
-  .file { display: inline-flex; align-items: center; gap: 8px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
-          padding: 5px 8px 5px 10px; font-size: 13px; max-width: 320px; position: relative; overflow: hidden; }
+  .file { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 5px 8px 5px 10px; font-size: .84rem; max-width: 320px; position: relative; overflow: hidden; }
   .file .fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file .sz { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .file .sz { color: var(--muted); font-size: .76rem; white-space: nowrap; }
   .file button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 2px; }
-  .file .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent); }
-  .file.err { border-color: var(--needs); color: #ff9aaa; }
-  .attach { font-size: 16px; padding: 6px 10px; }
+  .file .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--cyan); }
+  .file.err { border-color: var(--needs); color: #ffb3c9; }
+  .attach { padding: 7px 11px; }
 
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { padding: 4px 12px; border-radius: 99px; background: var(--panel2); border: 1px solid var(--line); cursor: pointer; font-size: 13px; color: var(--muted); }
-  .chip.on { color: var(--text); border-color: var(--accent); }
-  .chip b { color: var(--text); margin-left: 4px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 26px; }
+  .chip { padding: 5px 13px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); cursor: pointer; font-size: .84rem; color: var(--muted); }
+  .chip.on { color: var(--text); border-color: var(--primary); }
+  .chip b { color: var(--text); margin-left: 4px; font-family: var(--mono); font-size: .8rem; }
 
-  /* cards */
-  .section-title { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; transition: transform .12s, border-color .12s; }
-  .card:hover { transform: translateY(-2px); border-color: #3b4050; }
-  .top { display: flex; gap: 12px; align-items: center; }
-  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta b { color: #d6d9e1; font-weight: 600; }
-  .pill { margin-left: auto; font-size: 12px; padding: 3px 10px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap; }
-  .tag { font-size: 12px; color: var(--muted); }
-  .snippet { color: #c4c8d2; font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 3em; }
+  /* bot cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;
+          backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: transform .15s, border-color .15s; }
+  .card:hover { transform: translateY(-2px); border-color: rgba(165, 180, 255, .35); }
+  .card.s-needs-you { border-color: color-mix(in srgb, var(--needs) 45%, transparent); box-shadow: 0 12px 34px -22px var(--needs); }
+  .card .top2 { display: flex; gap: 12px; align-items: center; }
+  .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta b { color: #d6daf0; font-weight: 600; }
+  .pill { margin-left: auto; font-size: .74rem; padding: 3px 10px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap; font-family: var(--mono); }
+  .tag { font-size: .78rem; color: var(--muted); }
+  .snippet { color: #c4c9e4; font-size: .88rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 3em; }
   .snippet .you { color: var(--muted); }
   .actions { display: flex; gap: 8px; align-items: center; }
-  .actions .btn { padding: 5px 11px; font-size: 13px; }
+  .actions .btn { padding: 5px 11px; font-size: .84rem; }
   .actions .tag { margin-left: auto; }
-  .empty { color: var(--muted); padding: 30px; text-align: center; border: 1px dashed var(--line); border-radius: 18px; }
+  .empty { color: var(--muted); padding: 34px; text-align: center; border: 1px dashed var(--line); border-radius: 20px; }
 
   /* ----- dot bots: 3D floating characters ----- */
   .bot { --sz: 58px; width: var(--sz); height: calc(var(--sz) * 1.14); position: relative; flex: none; }
@@ -158,7 +281,7 @@
   .bot .eye.r { left: calc(50% + var(--es) - var(--ew) / 2); }
   .bot .halo { position: absolute; inset: -9%; border-radius: 50%; pointer-events: none; opacity: 0; }
   .bot .mark { position: absolute; right: -4%; bottom: 8%; width: 32%; height: 32%; min-width: 12px; min-height: 12px; border-radius: 50%;
-               display: grid; place-items: center; background: var(--panel); box-shadow: 0 0 0 2px var(--panel); z-index: 2; }
+               display: grid; place-items: center; background: var(--solid); box-shadow: 0 0 0 2px var(--solid); z-index: 2; }
   .bot .mark svg { width: 74%; height: 74%; }
   @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7%); } }
   @keyframes shadow { 0%,100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.78); opacity: .5; } }
@@ -191,25 +314,33 @@
   .bot.st-sleeping .face { animation: none; transform: translateY(6%); }
   .bot.st-sleeping .eye { animation: none; background: #14161c; height: calc(var(--sz) * .035); box-shadow: none; top: calc(var(--ey) + var(--eh) * .5); }
 
-  .family { display: flex; margin-top: 14px; align-items: flex-end; min-height: 40px; padding-left: 4px; }
-  .family .bot { --sz: 34px; margin-right: -2px; }
-  .family .more { font-size: 12px; color: var(--muted); margin-left: 10px; align-self: center; }
-  #dDot .bot { --sz: 50px; }
-  .bot.logo-bot { --sz: 28px; }
-  @media (prefers-reduced-motion: reduce) { .bot *, .bot { animation: none !important; } }
+  /* the master bot: white pearl with a soft light around it */
+  .bot.master .ball { background:
+      radial-gradient(circle at 31% 24%, #fff 0, rgb(255 255 255 / .95) 9%, transparent 20%),
+      radial-gradient(circle at 72% 84%, rgb(190 205 255 / .7), transparent 38%),
+      radial-gradient(circle at 40% 34%, #ffffff 0%, #f1f3fb 38%, #c9cfe6 76%, #8f97b8 100%);
+    box-shadow: inset 0 -3px 8px rgb(60 70 120 / .25), 0 0 40px -4px rgb(255 255 255 / .55), 0 0 110px -10px rgb(160 175 255 / .55); }
+  .bot.master .eye { background: radial-gradient(circle at 38% 24%, #fff 0 13%, transparent 15%), linear-gradient(#1b2040, #070a17 70%); }
+  .bot.master .shadow { background: radial-gradient(closest-side, rgb(160 175 255 / .45), transparent); }
+  .bot.master.st-working .halo { background: conic-gradient(from 0deg, transparent 0 50%, #fff 100%); }
+  .bot.master .mark { display: none; }
 
+  #dDot .bot { --sz: 50px; }
+  @media (prefers-reduced-motion: reduce) { .bot *, .bot, .portal::before, .dive .chev { animation: none !important; } }
 
   /* chat drawer */
-  #drawer { position: fixed; inset: 0 0 0 auto; width: min(640px, 100%); background: var(--panel); border-left: 1px solid var(--line); transform: translateX(100%); transition: transform .2s; display: flex; flex-direction: column; z-index: 10; }
+  #drawer { position: fixed; inset: 0 0 0 auto; width: min(660px, 100%); background: rgba(12, 16, 36, .96); border-left: 1px solid var(--line);
+            backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transform: translateX(100%); transition: transform .22s; display: flex; flex-direction: column; z-index: 10; }
   #drawer.open { transform: none; }
   #drawer .head { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #dName { cursor: text; }
   #dName:hover::after { content: " ✎"; color: var(--muted); font-weight: 400; }
-  #dProject { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+  #dProject { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 9px; }
+  #dProject option, #crumb option { background: var(--solid); }
   #msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-  .msg { padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-wrap: break-word; max-width: 92%; font-size: 14px; }
-  .msg.user { align-self: flex-end; background: #3a2a22; border: 1px solid #5a3b2b; }
-  .msg.assistant { align-self: flex-start; background: var(--panel2); border: 1px solid var(--line); }
+  .msg { padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; word-wrap: break-word; max-width: 92%; font-size: .92rem; }
+  .msg.user { align-self: flex-end; background: rgba(124, 140, 255, .18); border: 1px solid rgba(124, 140, 255, .35); }
+  .msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line); }
   .msg code { background: #0006; padding: 1px 5px; border-radius: 5px; }
   table.md { border-collapse: collapse; margin: 6px 0; white-space: normal; }
   table.md th, table.md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
@@ -217,20 +348,20 @@
   pre.logs { background: #0008; padding: 12px; border-radius: 10px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
   #drawer form { display: flex; gap: 8px; padding: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; align-items: flex-end; }
   #drawer form .files { flex-basis: 100%; }
-  #drawer form textarea { flex: 1; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; resize: none; height: 64px; }
-  #scrim { position: fixed; inset: 0; background: #0007; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
+  #drawer form textarea { flex: 1; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; resize: none; height: 64px; }
+  #scrim { position: fixed; inset: 0; background: rgba(2, 3, 10, .6); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
   #scrim.open { opacity: 1; pointer-events: auto; }
-  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .2s; z-index: 30; max-width: 80vw; }
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--solid); border: 1px solid var(--line); padding: 10px 18px; border-radius: 14px; opacity: 0; transition: opacity .2s; z-index: 30; max-width: 80vw; pointer-events: none; }
   #toast.show { opacity: 1; }
   #toast.err { border-color: var(--needs); }
 
   /* project editor */
-  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 20px; padding: 0; width: min(560px, 94vw); }
-  dialog::backdrop { background: #000a; }
+  dialog { background: var(--solid); color: var(--text); border: 1px solid var(--line); border-radius: 22px; padding: 0; width: min(560px, 94vw); }
+  dialog::backdrop { background: rgba(2, 3, 10, .7); }
   dialog form { padding: 22px; display: grid; gap: 14px; }
-  dialog h2 { margin: 0; font-size: 20px; }
-  dialog label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
-  dialog input, dialog textarea { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--text); }
+  dialog h2 { font-size: 1.3rem; }
+  dialog label { display: grid; gap: 6px; font-size: .82rem; color: var(--muted); }
+  dialog input, dialog textarea { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; color: var(--text); }
   dialog textarea { min-height: 70px; resize: vertical; }
   dialog .two { display: grid; grid-template-columns: 90px 90px 1fr; gap: 12px; }
   dialog input[type=color] { padding: 2px; height: 40px; width: 100%; }
@@ -238,25 +369,35 @@
   dialog .swatches span { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
   dialog .bar { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
   dialog .bar .danger { margin-right: auto; }
-  dialog .hint { font-size: 12px; color: var(--muted); }
+  dialog .hint { font-size: .76rem; color: var(--muted); }
 
   @media (max-width: 760px) {
-    body { flex-direction: column; }
-    nav { width: auto; height: auto; position: static; display: flex; overflow-x: auto; padding: 10px; gap: 4px; border-right: 0; border-bottom: 1px solid var(--line); }
-    .brand, .navlabel { display: none; }
-    .navitem { white-space: nowrap; }
-    main { padding: 18px; }
+    .hero { padding: 22px; }
     .hero-grid { grid-template-columns: 1fr; }
+    .blocks { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .block { min-height: 190px; padding: 18px; }
+    .block .ico { width: 46px; height: 46px; font-size: 1.3rem; }
+    .block b { font-size: 1.08rem; }
+    .block .about { display: none; }
+    .tnav a { padding: 6px 10px; }
   }
 </style>
 </head>
-<body>
-<nav id="nav"></nav>
+<body class="page-home">
+<header class="top">
+  <a class="brand" href="#/"><span id="logo"></span>Blip</a>
+  <nav class="tnav">
+    <a href="#/" data-nav="home">Projects</a>
+    <a href="#/ask" data-nav="ask" class="ask">Ask Blip</a>
+  </nav>
+</header>
+
 <main>
-  <div class="pagehead" id="pagehead">
-    <h1 id="title">Home</h1><span class="sub" id="subtitle"></span>
-    <input id="search" placeholder="Search…">
-  </div>
+  <!-- home -->
+  <section class="intro" id="intro"></section>
+
+  <!-- project page -->
+  <div id="crumb"><a href="#/">← All projects</a><span>/</span><b id="crumbName"></b></div>
   <div id="hero"></div>
   <form class="composer" id="composer">
     <div class="quick" id="quick"></div>
@@ -265,13 +406,36 @@
     <div class="row">
       <button class="btn attach" type="button" id="taskAttach" title="Attach files (or drag them here)">📎</button>
       <input type="file" id="taskFileInput" multiple hidden>
-      <input class="field" id="name" placeholder="Session name (optional)" style="width:200px">
-      <select class="field" id="newProject"></select>
+      <input class="field" id="name" placeholder="Bot name (optional)" style="width:190px">
+      <select class="field" id="newProject" hidden></select>
       <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
       <button class="btn primary" type="submit">Start bot</button>
     </div>
   </form>
+
   <div id="view"></div>
+
+  <button class="dive" id="dive" type="button"><span>Looking for something? <b>Ask Blip</b></span><i class="chev"></i><i class="chev"></i></button>
+
+  <!-- the void: the white master bot that sees every other bot -->
+  <section class="void" id="void">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <div class="void-in">
+      <div class="master-wrap"><div id="masterBot"></div><span class="master-label">Blip · master bot</span></div>
+      <h1 id="voidTitle">Ask Blip.</h1>
+      <p class="lead">It sees every bot and every project folder. Ask it to find anything, check on your bots, or plan work for them. It suggests; you decide.</p>
+      <div id="thread"></div>
+      <form class="portal" id="askForm">
+        <div class="askbox">
+          <textarea id="ask" rows="1" placeholder="Ask anything… e.g. which bot made the revision paper PDF?"></textarea>
+          <button class="btn white" type="submit" id="askBtn">Ask</button>
+        </div>
+      </form>
+      <div class="askchips" id="askChips"></div>
+      <div class="void-note" id="voidNote"></div>
+      <div id="found"></div>
+    </div>
+  </section>
 </main>
 
 <div id="scrim"></div>
@@ -326,6 +490,7 @@
 
 <script>
 const $ = s => document.querySelector(s);
+history.scrollRestoration = "manual";
 const STATES = {
   "needs-you": { label: "Needs you", c: "var(--needs)" },
   working:     { label: "Working",   c: "var(--working)" },
@@ -336,13 +501,22 @@ const STATES = {
 const OTHER = { id: "other", name: "Unsorted", icon: "📥", color: "#7d8394", folder: "~", about: "Sessions that are not in a project yet", links: [] };
 const PALETTE = ["#5b8def", "#a77bf3", "#f2a33a", "#3fbf7f", "#ef5a6f", "#e8875b", "#38c3d6", "#d8c24a"];
 let bots = [], projects = [], home = "", openId = null, filter = "all", suggestionsCache = null;
+let master = { messages: [], busy: false, version: 0 }, pendingAsk = null;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const short = p => home && (p === home || p.startsWith(home + "/")) ? "~" + p.slice(home.length) : p;
 const allProjects = () => [...projects, OTHER];
 const proj = id => allProjects().find(p => p.id === id) || OTHER;
-const current = () => decodeURIComponent(location.hash.slice(1)) || "home";
 const active = b => b.state !== "sleeping";
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// Routes: #/ (projects), #/p/<id> (one project), #/ask (the master bot). Old #<id> links still work.
+function route() {
+  const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  if (h === "ask") return { page: "ask" };
+  if (h.startsWith("p/")) return { page: "project", id: h.slice(2) };
+  if (h && h !== "home") return { page: "project", id: h };
+  return { page: "home" };
+}
 function ago(ms) {
   const s = (Date.now() - ms) / 1000;
   if (s < 60) return "just now";
@@ -372,8 +546,8 @@ function hueOf(hex) {
   return Math.round(h * 60 + 360) % 360;
 }
 const MARKS = {
-  done: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#3fbf7f"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#0e0f13" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  "needs-you": `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#f2708a"/><path d="M8 4.2v4.6" stroke="#0e0f13" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1.1" fill="#0e0f13"/></svg>`,
+  done: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#34d399"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="#0e0f13" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  "needs-you": `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#f472b6"/><path d="M8 4.2v4.6" stroke="#0e0f13" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1.1" fill="#0e0f13"/></svg>`,
 };
 // Body shapes: [width %, height %, border-radius]. Each bot gets one, picked from its ID.
 const SHAPES = [
@@ -389,7 +563,8 @@ const SHAPES = [
 ];
 function avatar(b, extraClass = "") {
   const r = rng(hash(b.sessionId)), base = hueOf(proj(b.project).color);
-  const [w, hgt, rad] = SHAPES[hash(b.sessionId + "shape") % SHAPES.length];
+  const isMaster = extraClass.includes("master");
+  const [w, hgt, rad] = isMaster ? SHAPES[0] : SHAPES[hash(b.sessionId + "shape") % SHAPES.length];
   const ballStyle = `width:${w}%;height:${hgt}%;left:${(100 - w) / 2}%;top:${100 - hgt}%;border-radius:${rad}`;
   const v = {
     "--h": Math.round(base + (r() - .5) * 26), "--s": Math.round(68 + r() * 22) + "%", "--l": Math.round(54 + r() * 8) + "%",
@@ -399,17 +574,19 @@ function avatar(b, extraClass = "") {
     "--es": (12 + r() * 4).toFixed(1) + "%", "--ew": (12 + r() * 2.5).toFixed(1) + "%", "--eh": (23 + r() * 6).toFixed(1) + "%", "--ey": (33 + r() * 6).toFixed(1) + "%",
   };
   const style = Object.entries(v).map(([k, x]) => `${k}:${x}`).join(";");
-  return `<div class="bot st-${b.state} ${extraClass}" style="${style}" title="${esc(STATES[b.state].label)}">
+  return `<div class="bot st-${b.state} ${extraClass}" style="${style}" title="${esc(isMaster ? "Blip, your master bot" : STATES[b.state].label)}">
     <div class="shadow"></div>
     <div class="float"><div class="halo"></div><div class="ball" style="${ballStyle}"><div class="follow"><div class="face"><span class="eye l"></span><span class="eye r"></span></div></div></div></div>
     ${MARKS[b.state] ? `<span class="mark">${MARKS[b.state]}</span>` : ""}</div>`;
 }
-// When you hover a card, its bot looks at your mouse.
+const masterAvatar = () => avatar({ sessionId: "blip-master", project: "other", state: master.busy ? "working" : "awake" }, "master");
+// Bots look at your mouse when it is near them.
+const LOOK = ".card, .block, .hero, #drawer .head, .void-in, .top, .hit";
 document.addEventListener("mousemove", e => {
-  const card = e.target.closest?.(".card, .tile, .hero, #drawer .head");
-  document.querySelectorAll(".bot .follow[style]").forEach(f => { if (!card || !card.contains(f)) f.removeAttribute("style"); });
-  if (!card) return;
-  for (const botEl of card.querySelectorAll(".bot:not(.st-sleeping)")) {
+  const area = e.target.closest?.(LOOK);
+  document.querySelectorAll(".bot .follow[style]").forEach(f => { if (!area || !area.contains(f)) f.removeAttribute("style"); });
+  if (!area) return;
+  for (const botEl of area.querySelectorAll(".bot:not(.st-sleeping)")) {
     const rc = botEl.getBoundingClientRect(), dx = e.clientX - (rc.left + rc.width / 2), dy = e.clientY - (rc.top + rc.height / 2);
     const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 160) * rc.width * .1;
     const f = botEl.querySelector(".follow");
@@ -417,9 +594,8 @@ document.addEventListener("mousemove", e => {
     f.style.setProperty("--ly", (dy / d * k * .7).toFixed(1) + "px");
   }
 });
-document.addEventListener("mouseover", e => { const c = e.target.closest?.(".card, .tile, .hero"); if (c) c.querySelectorAll(".face").forEach(f => f.style.animationPlayState = "paused"); });
-document.addEventListener("mouseout", e => { const c = e.target.closest?.(".card, .tile, .hero"); if (c && !c.contains(e.relatedTarget)) c.querySelectorAll(".face").forEach(f => f.style.animationPlayState = ""); });
-
+document.addEventListener("mouseover", e => { const c = e.target.closest?.(LOOK); if (c) c.querySelectorAll(".face").forEach(f => f.style.animationPlayState = "paused"); });
+document.addEventListener("mouseout", e => { const c = e.target.closest?.(LOOK); if (c && !c.contains(e.relatedTarget)) c.querySelectorAll(".face").forEach(f => f.style.animationPlayState = ""); });
 
 // ----- bot personality: a name and a trait for every bot -----
 const NAMES = ["Nova", "Pip", "Echo", "Juno", "Milo", "Iris", "Kiko", "Sol", "Luma", "Bram", "Tavi", "Rumi", "Ozzy", "Wren", "Pixel", "Mochi",
@@ -435,8 +611,8 @@ setInterval(tickTimes, 20000);
 
 async function load() {
   try {
-    const j = await (await fetch("/api/bots")).json();
-    bots = j.bots; projects = j.projects; home = j.home;
+    const [j, m] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json())]);
+    bots = j.bots; projects = j.projects; home = j.home; master = m;
     render();
     if (openId) refreshDrawer(false);
   } catch { toast("Can't reach the dashboard server. Run `blip` in a terminal.", true); }
@@ -444,66 +620,91 @@ async function load() {
 
 // ----- render -----
 function render() {
-  const cur = current();
-  const byP = id => bots.filter(b => b.project === id);
-  const navItem = (id, icon, name, list) => {
-    const live = list.some(b => b.state === "working" || b.state === "needs-you");
-    return `<a class="navitem ${cur === id ? "on" : ""}" href="#${esc(id)}"><span class="ic">${esc(icon)}</span>${esc(name)}${live ? '<span class="live"></span>' : ""}<span class="n">${list.length}</span></a>`;
-  };
-  setHTML($("#nav"), `<div class="brand">${avatar({ sessionId: "blip-logo", project: projects[0]?.id || "other", state: "awake" }, "logo-bot")}Blip</div>` +
-    navItem("home", "🏠", "Home", bots.filter(active)) +
-    `<div class="navlabel">Projects</div>` +
-    projects.map(p => navItem(p.id, p.icon, p.name, byP(p.id))).join("") +
-    (byP("other").length ? navItem("other", OTHER.icon, OTHER.name, byP("other")) : "") +
-    `<a class="navitem add" data-newproject><span class="ic">＋</span>New project</a>`);
+  const r = route();
+  document.body.className = "page-" + r.page + (document.body.classList.contains("lockon") ? " lockon" : "");
+  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" ? "ask" : "home")));
+  setHTML($("#logo"), avatar({ sessionId: "blip-master", project: "other", state: master.busy ? "working" : "awake" }, "master"));
 
   const pOpts = allProjects().map(p => `<option value="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</option>`).join("");
-  const sel = $("#newProject"), keep = sel.value;
-  setHTML(sel, pOpts); setHTML($("#dProject"), pOpts);
-  sel.value = cur !== "home" && proj(cur).id === cur ? cur : (allProjects().some(p => p.id === keep) ? keep : (projects[0]?.id || "other"));
+  setHTML($("#newProject"), pOpts); setHTML($("#dProject"), pOpts);
 
-  const q = $("#search").value.toLowerCase();
-  const match = b => !q || (b.title + " " + b.cwd + " " + b.lastPrompt + " " + b.lastReply + " " + botName(b)).toLowerCase().includes(q);
+  renderVoid(r.page);
+  if (r.page === "home") renderHome();
+  if (r.page === "project") renderProject(proj(r.id));
+  tickTimes();
+}
 
-  if (cur === "home") {
-    $("#pagehead").style.display = "";
-    $("#title").textContent = "Home";
-    $("#subtitle").textContent = projects.length ? "Pick a project, or start a bot" : "";
-    $("#task").placeholder = "Give a new bot a job… pick its project on the right";
-    $("#composer").style.display = projects.length ? "" : "none";
-    $("#composer").style.removeProperty("--pc");
-    setHTML($("#quick"), "");
-    updateHint();
-    if (!projects.length) { renderWelcome(); return; }
-    setHTML($("#hero"), "");
-    const activeBots = bots.filter(b => active(b) && match(b));
-    const shown = allProjects().filter(p => p.id !== "other" || byP("other").length);
-    setHTML($("#view"), `<div class="tiles">${shown.map(tile).join("")}<div class="tile new" data-newproject>＋ New project</div></div>` +
-      (activeBots.length ? `<div class="section-title">Active right now · ${activeBots.length}</div><div class="grid">${activeBots.map(b => card(b, true)).join("")}</div>` : "") +
-      (q ? results(bots.filter(b => !active(b) && match(b))) : ""));
-    tickTimes();
-    return;
+function renderHome() {
+  const byP = id => bots.filter(b => b.project === id);
+  const working = bots.filter(b => b.state === "working").length, needs = bots.filter(b => b.state === "needs-you");
+  const pulse = needs.length ? `<span class="eyebrow hot"><i></i>${plural(needs.length, "bot")} need${needs.length === 1 ? "s" : ""} you${working ? ` · ${working} working` : ""}</span>`
+    : working ? `<span class="eyebrow"><i></i>${working} working right now</span>` : `<span class="eyebrow"><i></i>All quiet</span>`;
+  if (!projects.length) { renderWelcome(pulse); return; }
+  setHTML($("#intro"), `${pulse}<h1>Your bots, <span class="gtext">sorted.</span></h1>
+    <p>Pick a project to go in. Every Claude Code session is a bot inside it. Lost something? Ask Blip below.</p>`);
+  const shown = allProjects().filter(p => p.id !== "other" || byP("other").length);
+  setHTML($("#view"),
+    (needs.length ? `<div class="sec"><h2>Waiting for you</h2><small>${needs.length}</small></div><div class="grid">${needs.map(b => card(b, true)).join("")}</div>` : "") +
+    `<div class="sec"><h2>Projects</h2><small>${projects.length}</small></div>
+     <div class="blocks">${shown.map(block).join("")}<div class="block new" data-newproject>＋ New project</div></div>`);
+}
+
+function block(p) {
+  const list = bots.filter(b => b.project === p.id);
+  const n = s => list.filter(b => b.state === s).length;
+  const last = list.length ? `<span data-t="${Math.max(...list.map(b => b.updated))}"></span>` : "never";
+  const fam = [...list].sort((a, b) => (active(b) - active(a)) || b.updated - a.updated).slice(0, 6);
+  return `<a class="block" style="--tc:${esc(p.color)}" href="#/p/${encodeURIComponent(p.id)}">
+    <span class="ico">${esc(p.icon)}</span><span class="go">→</span>
+    <b>${esc(p.name)}</b><span class="about">${esc(p.about || "")}</span>
+    <span class="family">${fam.map(b => avatar(b)).join("")}${list.length > fam.length ? `<span class="more">+${list.length - fam.length}</span>` : ""}</span>
+    <span class="nums">${n("needs-you") ? `<span class="n">${n("needs-you")} need you</span>` : ""}${n("working") ? `<span class="w">${n("working")} working</span>` : ""}${n("done") ? `<span class="d">${n("done")} done</span>` : ""}
+      <span>${plural(list.length, "bot")}</span><span>${last}</span></span></a>`;
+}
+
+async function renderWelcome(pulse) {
+  if (!suggestionsCache) {
+    try { suggestionsCache = (await (await fetch("/api/suggest")).json()).suggestions; } catch { suggestionsCache = []; }
   }
-  const p = proj(cur);
-  $("#pagehead").style.display = "none";
-  $("#composer").style.display = "";
+  const rows = suggestionsCache.filter(s => !s.isHome).slice(0, 8);
+  const homeCount = suggestionsCache.find(s => s.isHome)?.sessions || 0;
+  setHTML($("#intro"), `${pulse}<h1>Your Claude Code sessions, <span class="gtext">as a team of bots.</span></h1>
+    <p>Make a project for each kind of work (for example "School papers", "Website", "Side project"). Each project gets its own folder, its own bots and its own page.
+    ${homeCount ? `You have <b>${homeCount}</b> sessions started from your home folder. After you make projects, open any of them and move it with the project menu.` : ""}</p>`);
+  setHTML($("#view"), `${rows.length ? `<div class="sec"><h2>Folders you already use with Claude</h2></div>
+    <div class="suggest">${rows.map(s => `<div class="row"><div class="grow"><b>${esc(s.name)}</b><div class="meta mono">${esc(s.folder)} · ${plural(s.sessions, "session")} · <span data-t="${s.updated}"></span></div></div>
+      <button class="btn" data-suggest="${esc(s.folder)}" data-sname="${esc(s.name)}">Make it a project</button></div>`).join("")}</div>` : ""}
+    <div style="margin-top:22px"><button class="btn primary" data-newproject>＋ Create a project</button></div>`);
+  tickTimes();
+}
+
+function renderProject(p) {
+  const list = bots.filter(b => b.project === p.id);
+  $("#crumbName").textContent = `${p.icon} ${p.name}`;
+  $("#newProject").value = p.id;
   $("#task").placeholder = `New job for ${p.name}… the bot starts in ${short(p.path || p.folder)}`;
   $("#composer").style.setProperty("--pc", p.color);
   setHTML($("#quick"), (p.tasks || []).map(t => `<button type="button" data-quick="${esc(t)}">${esc(t.length > 60 ? t.slice(0, 57) + "…" : t)}</button>`).join(""));
   updateHint();
-  setHTML($("#hero"), hero(p, byP(p.id)));
-  const list = byP(p.id).filter(match);
-  const counts = { all: list.length };
-  list.forEach(b => counts[b.state] = (counts[b.state] || 0) + 1);
-  const shownList = list.filter(b => filter === "all" || b.state === filter);
+  setHTML($("#hero"), hero(p, list));
+  const q = ($("#search2")?.value || "").toLowerCase();
+  const shownAll = list.filter(b => !q || matchText(b).includes(q));
+  const counts = { all: shownAll.length };
+  shownAll.forEach(b => counts[b.state] = (counts[b.state] || 0) + 1);
+  const shown = shownAll.filter(b => filter === "all" || b.state === filter);
   const chips = `<div class="chips">${["all", ...Object.keys(STATES)].filter(k => k === "all" || counts[k])
-    .map(k => `<span class="chip ${filter === k ? "on" : ""}" data-f="${k}">${k === "all" ? "All" : STATES[k].label}<b>${counts[k] || 0}</b></span>`).join("")}
-    <input id="search2" class="field" style="margin-left:auto;padding:4px 10px" placeholder="Search this project…" value="${esc($("#search").value)}"></div>`;
-  const groups = [["Active", shownList.filter(active)], ["Earlier sessions", shownList.filter(b => !active(b))]];
-  setHTML($("#view"), chips + (groups.filter(([, g]) => g.length).map(([t, g]) =>
-    `<div class="section-title">${t} · ${g.length}</div><div class="grid">${g.map(b => card(b)).join("")}</div>`).join("")
-    || `<div class="empty" style="margin-top:16px">No sessions here yet. Give this project its first job above.</div>`));
-  tickTimes();
+    .map(k => `<span class="chip ${filter === k ? "on" : ""}" data-f="${k}">${k === "all" ? "All" : STATES[k].label}<b>${counts[k] || 0}</b></span>`).join("")}</div>`;
+  const groups = [["Active", shown.filter(active)], ["Earlier", shown.filter(b => !active(b))]];
+  const body = groups.filter(([, g]) => g.length).map(([t, g]) =>
+    `<div class="sec"><h2>${t}</h2><small>${g.length}</small></div><div class="grid">${g.map(b => card(b)).join("")}</div>`).join("")
+    || `<div class="empty" style="margin-top:16px">${q ? "No bots match." : "No bots here yet. Give this project its first job above."}</div>`;
+  // keep the search box (and its focus) alive between refreshes
+  if (!$("#search2")) setHTML($("#view"), `<div id="pTop"></div><div id="pBody"></div>`);
+  if (!$("#pTop")) setHTML($("#view"), `<div id="pTop"></div><div id="pBody"></div>`);
+  if (!$("#search2")) $("#pTop").innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div id="pChips" style="flex:1"></div>
+      <input id="search2" class="field" style="margin-top:26px;width:240px" placeholder="Search this project…"></div>`;
+  setHTML($("#pChips"), chips);
+  setHTML($("#pBody"), body);
 }
 
 function hero(p, list) {
@@ -520,7 +721,6 @@ function hero(p, list) {
   return `<section class="hero" style="--pc:${esc(p.color)}">
     <div class="hero-grid">
       <div>
-        <div class="eyebrow">Project</div>
         <h1>${esc(p.icon)} ${esc(p.name)}</h1>
         <div class="about">${esc(p.about || "")}</div>
         <div class="path mono">${esc(short(p.path || p.folder))}</div>
@@ -529,7 +729,7 @@ function hero(p, list) {
           ${n("working") ? `<div class="stat w"><b>${n("working")}</b><span>working</span></div>` : ""}
           ${n("needs-you") ? `<div class="stat n"><b>${n("needs-you")}</b><span>need you</span></div>` : ""}
           ${n("done") ? `<div class="stat d"><b>${n("done")}</b><span>done</span></div>` : ""}
-          <div class="stat"><b style="font-size:15px;padding-top:5px">${last}</b><span>last activity</span></div>
+          <div class="stat"><b style="font-size:.95rem;padding-top:5px">${last}</b><span>last activity</span></div>
         </div>
       </div>
       <div class="crew">${crew.map(b => `<div class="member" data-id="${b.sessionId}" title="${esc(botName(b))}: ${esc(b.title)}">${avatar(b)}<small>${esc(botName(b))}</small></div>`).join("")}</div>
@@ -538,50 +738,12 @@ function hero(p, list) {
   </section>`;
 }
 
-async function renderWelcome() {
-  if (!suggestionsCache) {
-    try { suggestionsCache = (await (await fetch("/api/suggest")).json()).suggestions; } catch { suggestionsCache = []; }
-  }
-  const rows = suggestionsCache.filter(s => !s.isHome).slice(0, 8);
-  const homeCount = suggestionsCache.find(s => s.isHome)?.sessions || 0;
-  setHTML($("#hero"), `<section class="hero welcome" style="--pc:var(--accent)">
-    <div class="hero-grid"><div>
-      <div class="eyebrow">Welcome</div>
-      <h1>Your Claude Code sessions, as a team of bots</h1>
-      <div class="about">Make a project for each kind of work (for example "School papers", "Website", "Side project"). Each project gets its own folder, its own bots and its own page.
-      ${homeCount ? `You have <b>${homeCount}</b> sessions started from your home folder. After you make projects, open any of them and move it with the project menu.` : ""}</div>
-      ${rows.length ? `<div class="section-title" style="margin-top:20px">Folders you already use with Claude</div>
-      <div class="suggest">${rows.map(s => `<div class="row"><div class="grow"><b>${esc(s.name)}</b><div class="meta mono">${esc(s.folder)} · ${s.sessions} session${s.sessions === 1 ? "" : "s"} · <span data-t="${s.updated}"></span></div></div>
-        <button class="btn" data-suggest="${esc(s.folder)}" data-sname="${esc(s.name)}">Make it a project</button></div>`).join("")}</div>` : ""}
-      <div class="links" style="margin-top:18px"><button class="btn primary" data-newproject>＋ Create a project</button></div>
-    </div>
-    <div class="crew">${["a", "b", "c"].map((k, i) => avatar({ sessionId: "welcome-" + k, project: "other", state: ["awake", "working", "done"][i] })).join("")}</div></div>
-  </section>`);
-  setHTML($("#view"), "");
-  tickTimes();
-}
-
-function results(list) {
-  return list.length ? `<div class="section-title">Search results · ${list.length}</div><div class="grid">${list.map(b => card(b, true)).join("")}</div>` : "";
-}
-function tile(p) {
-  const list = bots.filter(b => b.project === p.id);
-  const w = list.filter(b => b.state === "working" || b.state === "needs-you").length;
-  const d = list.filter(b => b.state === "done").length;
-  const last = list.length ? `<span data-t="${Math.max(...list.map(b => b.updated))}"></span>` : "never";
-  const fam = [...list].sort((a, b) => (active(b) - active(a)) || b.updated - a.updated).slice(0, 6);
-  return `<div class="tile" style="--pc:${esc(p.color)}" data-p="${esc(p.id)}">
-    <div class="ic">${esc(p.icon)}</div><h3>${esc(p.name)}</h3><div class="about">${esc(p.about || "")}</div>
-    <div class="stats">${w ? `<span class="w"><b>${w}</b> working</span>` : ""}${d ? `<span class="d"><b>${d}</b> done</span>` : ""}
-    <span><b>${list.length}</b> bot${list.length === 1 ? "" : "s"}</span><span>last ${last}</span></div>
-    <div class="family">${fam.map(b => avatar(b)).join("")}${list.length > fam.length ? `<span class="more">+${list.length - fam.length}</span>` : ""}</div></div>`;
-}
 const plain = t => t.replace(/```[\s\S]*?```/g, " ").replace(/\|?\s*:?-{2,}:?\s*/g, " ").replace(/[*`#>|]+/g, " ").replace(/\s+/g, " ").trim();
 function card(b, showProject) {
   const st = STATES[b.state], bg = b.live?.kind === "background", p = proj(b.project);
   const snippet = b.lastReply ? esc(plain(b.lastReply)) : `<span class="you">You: ${esc(b.lastPrompt)}</span>`;
   return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}">
-    <div class="top">${avatar(b)}
+    <div class="top2">${avatar(b)}
       <div style="min-width:0"><div class="name">${esc(b.title)}</div>
       <div class="meta"><b>${esc(botName(b))}</b> · ${botTrait(b)} · <span data-t="${b.updated}"></span></div></div>
       <span class="pill">${st.label}</span></div>
@@ -591,9 +753,112 @@ function card(b, showProject) {
       <button class="btn" data-a="terminal">Terminal</button>
       ${bg && b.state !== "done" ? `<button class="btn" data-a="stop">Stop</button>` : ""}
       ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
-      ${showProject ? `<span class="tag">${esc(p.icon)} ${esc(p.name)}</span>` : `<span class="tag">${b.turns} message${b.turns === 1 ? "" : "s"}</span>`}
+      ${showProject ? `<span class="tag">${esc(p.icon)} ${esc(p.name)}</span>` : `<span class="tag">${plural(b.turns, "message")}</span>`}
     </div></div>`;
 }
+
+// ----- the void: ask the master bot, and find bots instantly while typing -----
+const matchText = b => (b.title + " " + b.cwd + " " + b.lastPrompt + " " + b.lastReply + " " + botName(b) + " " + proj(b.project).name).toLowerCase();
+const doneActs = new Set(JSON.parse(localStorage.getItem("blip:acts") || "[]"));
+function renderVoid(page) {
+  setHTML($("#masterBot"), masterAvatar());
+  const busy = master.busy || pendingAsk;
+  $("#askBtn").disabled = !!busy;
+  $("#askBtn").textContent = busy ? "Thinking…" : "Ask";
+  $("#voidTitle").textContent = page === "ask" && (master.messages.length || busy) ? "Blip" : "Ask Blip.";
+  const chips = ["What are my bots doing right now?", "Which bots need me, and why?", "What finished today?", "Find the newest file a bot made"];
+  setHTML($("#askChips"), page === "ask" && master.messages.length ? "" : chips.map(c => `<button type="button" data-askchip="${esc(c)}">${esc(c)}</button>`).join(""));
+  setHTML($("#voidNote"), page === "ask" && master.messages.length && !busy ? `<button type="button" id="masterNew">Start a new conversation</button>` : "");
+  if (page === "ask") renderThread(); else setHTML($("#thread"), "");
+  renderFound();
+}
+function renderThread() {
+  const html = master.messages.map(m => m.role === "assistant" ? `<div class="msg assistant">${withActs(fmt(m.text))}</div>` : `<div class="msg user">${esc(m.text)}</div>`).join("")
+    + (pendingAsk && !master.messages.some(m => m.role === "user" && m.text === pendingAsk) ? `<div class="msg user">${esc(pendingAsk)}</div>` : "")
+    + (master.busy || pendingAsk ? `<div class="thinking"><span class="dots"><i></i><i></i><i></i></span>Blip is looking through your bots…</div>` : "")
+    + (master.error && !master.busy ? `<div class="msg err">Blip couldn't answer: ${esc(master.error)}</div>` : "");
+  const wasEmpty = !$("#thread")._html;
+  setHTML($("#thread"), html);
+  if (wasEmpty && html) $("#askForm").scrollIntoView({ block: "center" });
+}
+// Turn the master's [[tell ID | text]] / [[start PROJECT | text]] lines into buttons.
+function withActs(html) {
+  return html.replace(/\n*\[\[(tell|start|stop)\s+([\w.-]+)\s*\|\s*([\s\S]*?)\]\]\n*/g, (all, kind, id, text) => {
+    const raw = text.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+    const key = String(hash(kind + id + raw)), sent = doneActs.has(key);
+    if (kind === "tell" || kind === "stop") {
+      const b = bot(id);
+      if (!b) return `<div class="act"><div class="what"><small>Unknown bot</small>${text}</div></div>`;
+      if (kind === "stop") return `<div class="act ${sent ? "sent" : ""}">${avatar(b)}<div class="what"><small>Stop ${esc(botName(b))} · ${esc(proj(b.project).name)}</small>${text}</div>
+        <button class="btn white" data-act="stop" data-id="${esc(id)}" data-key="${key}" data-text="${esc(raw)}" ${sent ? "disabled" : ""}>${sent ? "Stopped ✓" : "Stop"}</button></div>`;
+      return `<div class="act ${sent ? "sent" : ""}">${avatar(b)}<div class="what"><small>Tell ${esc(botName(b))} · ${esc(proj(b.project).name)}</small>${text}</div>
+        <button class="btn white" data-act="tell" data-id="${esc(id)}" data-key="${key}" data-text="${esc(raw)}" ${sent ? "disabled" : ""}>${sent ? "Sent ✓" : "Send"}</button></div>`;
+    }
+    const p = projects.find(x => x.id === id);
+    if (!p) return `<div class="act"><div class="what"><small>Unknown project</small>${text}</div></div>`;
+    return `<div class="act ${sent ? "sent" : ""}" style="--tc:${esc(p.color)}"><span class="newdot">${esc(p.icon)}</span><div class="what"><small>New bot in ${esc(p.name)}</small>${text}</div>
+      <button class="btn white" data-act="start" data-id="${esc(id)}" data-key="${key}" data-text="${esc(raw)}" ${sent ? "disabled" : ""}>${sent ? "Started ✓" : "Start"}</button></div>`;
+  });
+}
+function renderFound() {
+  const q = $("#ask").value.trim().toLowerCase();
+  if (q.length < 2) { setHTML($("#found"), ""); return; }
+  const words = q.split(/\s+/).filter(w => w.length > 1);
+  const hitP = projects.filter(p => words.some(w => (p.name + " " + (p.about || "")).toLowerCase().includes(w))).slice(0, 3);
+  const hitB = bots.map(b => [b, words.filter(w => matchText(b).includes(w)).length]).filter(([, n]) => n)
+    .sort((a, b) => b[1] - a[1] || b[0].updated - a[0].updated).slice(0, 6).map(([b]) => b);
+  if (!hitP.length && !hitB.length) { setHTML($("#found"), ""); return; }
+  setHTML($("#found"), `<div class="sec"><h2>Found right away</h2><small>press Enter to ask Blip for more</small></div><div class="hits">` +
+    hitP.map(p => `<a class="hit proj" style="--tc:${esc(p.color)}" href="#/p/${encodeURIComponent(p.id)}"><span class="ico">${esc(p.icon)}</span><div class="grow"><b>${esc(p.name)}</b><div class="meta">Project · ${esc(p.about || short(p.path))}</div></div></a>`).join("") +
+    hitB.map(b => `<div class="hit" data-hit="${b.sessionId}">${avatar(b)}<div class="grow"><div class="name">${esc(b.title)}</div>
+      <div class="meta"><b>${esc(botName(b))}</b> · ${esc(proj(b.project).name)} · <span data-t="${b.updated}"></span></div></div><span class="pill" style="--c:${STATES[b.state].c}">${STATES[b.state].label}</span></div>`).join("") + `</div>`);
+  tickTimes();
+}
+async function askMaster(text) {
+  text = text.trim(); if (!text || master.busy || pendingAsk) return;
+  pendingAsk = text; $("#ask").value = ""; autosize(); document.body.classList.remove("lockon");
+  if (route().page !== "ask") location.hash = "#/ask"; else render();
+  try { await post("ask", { text }); }
+  catch (e) { toast(e.message, true); }
+  finally { setTimeout(() => { pendingAsk = null; pollMaster(); }, 600); }
+}
+let pollTimer = null;
+async function pollMaster() {
+  clearTimeout(pollTimer);
+  try { master = await (await fetch("/api/master")).json(); render(); } catch {}
+  if (master.busy) pollTimer = setTimeout(pollMaster, 1500);
+}
+function autosize() { const t = $("#ask"); t.style.height = "44px"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; t.style.overflowY = t.scrollHeight > 180 ? "auto" : "hidden"; }
+
+// a quiet starfield behind the master bot
+(function starfield() {
+  const cv = $("#stars"), ctx = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tints = ["255,255,255", "255,255,255", "165,243,252", "196,181,253"];
+  let w = 0, h = 0, stars = [], speed = .12, target = .12, seen = false;
+  new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(cv);
+  const spawn = far => { const a = Math.random() * 6.28, r = far ? Math.random() * Math.hypot(w, h) / 2 : Math.random() * 60;
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r, z: .25 + Math.random() * .75, t: Math.random() * 6.28, c: tints[Math.random() * tints.length | 0] }; };
+  function size() { const d = Math.min(devicePixelRatio || 1, 2); w = cv.clientWidth; h = cv.clientHeight; cv.width = w * d; cv.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    stars = Array.from({ length: Math.min(420, Math.round(w * h / 2200)) }, () => spawn(true)); }
+  function frame() {
+    requestAnimationFrame(frame);
+    if (document.hidden || !seen || !w) return;
+    target = document.activeElement === $("#ask") || master.busy ? .5 : .12;
+    speed += (target - speed) * .04;
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h * .32;
+    for (const s of stars) {
+      s.x *= 1 + speed * s.z * .012; s.y *= 1 + speed * s.z * .012; s.t += .03;
+      if (Math.abs(s.x) > w * .6 || Math.abs(s.y) > h * .9) { Object.assign(s, spawn(false)); continue; }
+      const dist = Math.min(1, Math.hypot(s.x, s.y) / (Math.min(w, h) * .5));
+      const al = Math.min(1, (.35 + .65 * dist) * (.45 + .55 * s.z) * (.55 + .45 * Math.sin(s.t)) * 1.2);
+      ctx.fillStyle = `rgba(${s.c},${al})`;
+      ctx.beginPath(); ctx.arc(cx + s.x, cy + s.y, (.5 + s.z * 1.2) * (.7 + dist * .5), 0, 6.28); ctx.fill();
+    }
+  }
+  new ResizeObserver(size).observe(cv);
+  if (!still) requestAnimationFrame(frame); else { seen = true; setTimeout(() => { size(); speed = 0; frame(); }, 50); }
+})();
 
 // ----- drawer -----
 const bot = id => bots.find(b => b.sessionId === id);
@@ -671,7 +936,7 @@ const uploadDir = p => `${short(p.path || p.folder)}/${p.uploadFolder || "inbox"
 function updateHint() {
   const p = proj($("#newProject").value);
   $("#composerHint").textContent = p.id === "other" ? "Runs in the background. Ctrl+Enter to start."
-    : `Drop files here or click 📎 · they're saved in ${uploadDir(p)} · Ctrl+Enter to start`;
+    : `Drop files here or click 📎 · saved in ${uploadDir(p)} · Ctrl+Enter to start`;
 }
 function renderFiles(list, el) {
   el.innerHTML = list.map((f, i) => `<span class="file ${f.error ? "err" : ""}" title="${esc(f.error || f.fullPath || f.name)}">
@@ -723,7 +988,6 @@ function wireAttach({ area, button, input, list, el, project }) {
 }
 wireAttach({ area: "#composer", button: "#taskAttach", input: "#taskFileInput", list: taskFiles, el: "#taskFiles", project: () => $("#newProject").value });
 wireAttach({ area: "#send", button: "#sendAttach", input: "#sendFileInput", list: sendFiles, el: "#sendFiles", project: () => bot(openId)?.project });
-$("#newProject").addEventListener("change", updateHint);
 // Dropping a file anywhere else should not open it in the browser.
 window.addEventListener("dragover", e => e.preventDefault());
 window.addEventListener("drop", e => e.preventDefault());
@@ -764,17 +1028,17 @@ $("#projForm").addEventListener("submit", async e => {
       uploadFolder: f.uploadFolder.value, tasks: f.tasks.value.split("\n").map(t => t.trim()).filter(Boolean) });
     $("#projDlg").close(); suggestionsCache = null;
     toast(editingId ? "Project saved" : "Project created");
-    await load(); location.hash = id;
+    await load(); location.hash = "#/p/" + encodeURIComponent(id);
   } catch (err) { toast(err.message, true); }
 });
 $("#projDelete").onclick = async () => {
   if (!editingId) return;
-  try { toast(await post("project-delete", { id: editingId })); $("#projDlg").close(); location.hash = "home"; load(); }
+  try { toast(await post("project-delete", { id: editingId })); $("#projDlg").close(); location.hash = "#/"; load(); }
   catch (err) { toast(err.message, true); }
 };
 
 // ----- events -----
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
   const t = e.target.closest.bind(e.target);
   if (t("[data-newproject]")) return openProjectEditor(null);
   if (t("[data-suggest]")) { const el = t("[data-suggest]"); return openProjectEditor(null, { folder: el.dataset.suggest, name: el.dataset.sname }); }
@@ -782,16 +1046,40 @@ document.addEventListener("click", e => {
   if (t("[data-open]")) { post("open", { target: t("[data-open]").dataset.open }).catch(err => toast(err.message, true)); return; }
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
   if (t(".member")) return openDrawer(t(".member").dataset.id);
+  if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
+  if (t("[data-askchip]")) return askMaster(t("[data-askchip]").dataset.askchip);
+  if (t("#masterNew")) { try { await post("master-new", {}); master = { messages: [], busy: false }; render(); $("#ask").focus(); } catch (err) { toast(err.message, true); } return; }
+  const act = t("[data-act]");
+  if (act && !act.disabled) {
+    act.disabled = true;
+    const { act: kind, id, key, text } = act.dataset;
+    try {
+      if (kind === "tell") { await post("message", { sessionId: id, text }); toast(`Sent to ${botName(bot(id))}`); }
+      else if (kind === "stop") { toast(await post("stop", { sessionId: id }) || `Stopped ${botName(bot(id))}`); }
+      else { const p = proj(id); await post("new", { task: text, cwd: p.path || p.folder }); toast(`New ${p.name} bot started`); }
+      doneActs.add(key); localStorage.setItem("blip:acts", JSON.stringify([...doneActs].slice(-300)));
+      $("#thread")._html = null; setTimeout(load, 1200);
+    } catch (err) { act.disabled = false; toast(err.message, true); }
+  }
 });
 $("#view").addEventListener("click", e => {
-  const t = e.target.closest(".tile:not(.new)"); if (t) { location.hash = t.dataset.p; return; }
   const f = e.target.closest("[data-f]"); if (f) { filter = f.dataset.f; render(); return; }
   const c = e.target.closest(".card"); if (!c) return;
   doAction(e.target.closest("[data-a]")?.dataset.a || "chat", c.dataset.id);
 });
-$("#view").addEventListener("input", e => { if (e.target.id === "search2") { $("#search").value = e.target.value; render(); $("#search2").focus(); } });
-window.addEventListener("hashchange", () => { filter = "all"; $("#search").value = ""; render(); window.scrollTo(0, 0); });
-$("#search").addEventListener("input", render);
+$("#view").addEventListener("input", e => { if (e.target.id === "search2") render(); });
+window.addEventListener("hashchange", () => {
+  filter = "all"; document.body.classList.remove("lockon");
+  const s2 = $("#search2"); if (s2) s2.value = "";
+  render(); window.scrollTo(0, 0);
+  if (route().page === "ask") setTimeout(() => $("#ask").focus(), 50);
+});
+$("#dive").onclick = () => { $("#void").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#ask").focus({ preventScroll: true }), 500); };
+$("#ask").addEventListener("input", () => { autosize(); renderFound(); });
+$("#ask").addEventListener("focus", () => { if (route().page === "home") { document.body.classList.add("lockon"); $("#void").scrollIntoView({ behavior: "smooth" }); } });
+$("#ask").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("#ask")) document.body.classList.remove("lockon"); }, 150));
+$("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askMaster($("#ask").value); } });
+$("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
 $("#dProject").onchange = async e => {
@@ -808,7 +1096,7 @@ $("#dName").onblur = async e => {
   try { await post("bot-name", { sessionId: openId, name }); b.botName = name || null; toast(name ? `Renamed to ${name}` : "Name reset"); load(); }
   catch (err) { toast(err.message, true); }
 };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) closeDrawer(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) $("#ask").blur(); } });
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 
@@ -824,7 +1112,6 @@ $("#composer").addEventListener("submit", async e => {
     await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder });
     $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles"));
     toast(`New ${p.name} bot started`);
-    if (current() !== p.id && current() !== "home") location.hash = p.id;
     setTimeout(load, 1500);
   } catch (err) { toast(err.message, true); }
   btn.disabled = false;
@@ -843,7 +1130,7 @@ $("#send").addEventListener("submit", async e => {
   finally { delete btn.dataset.sending; btn.disabled = false; btn.textContent = label; load(); }
 });
 
-load();
+load().then(() => { if (master.busy) pollMaster(); });
 setInterval(load, 4000);
 </script>
 </body>
