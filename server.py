@@ -283,7 +283,19 @@ def open_terminal(cwd, args):
     ):
         path = shutil.which(term)
         if path:
-            subprocess.Popen(build(path), cwd=cwd, start_new_session=True)
+            # If blip was started from a terminal tab that is now closed, these point at a dead
+            # screen and gnome-terminal fails with "Failed to get screen from object path".
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ("GNOME_TERMINAL_SCREEN", "GNOME_TERMINAL_SERVICE")}
+            proc = subprocess.Popen(build(path), cwd=cwd, env=env, start_new_session=True,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            try:
+                code = proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                return  # still running: the terminal window is open
+            if code != 0:
+                err = (proc.stderr.read() or b"").decode(errors="replace").strip().splitlines()
+                raise ValueError(f"{term} failed: {err[-1] if err else 'exit code ' + str(code)}")
             return
     raise ValueError("No terminal app found. Run this in a terminal: cd " + str(cwd) + " && " + " ".join(cmd))
 
