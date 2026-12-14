@@ -111,7 +111,7 @@
   @keyframes chev { 0%, 100% { transform: translateY(0) rotate(45deg); opacity: .25; } 50% { transform: translateY(6px) rotate(45deg); opacity: 1; } }
 
   /* ---------- the void: deep space where the white master bot lives ---------- */
-  .void { position: relative; display: grid; place-items: start center; text-align: center; overflow: hidden;
+  .void { position: relative; display: grid; place-items: center; text-align: center; overflow: hidden;
           width: 100vw; margin: 30px 0 0 calc(50% - 50vw); min-height: 100svh; padding: 110px 16px 90px;
           background: radial-gradient(ellipse 70% 50% at 50% 40%, #0b0f2a, #02030a 70%); }
   .void::before, .void::after { content: ""; position: absolute; left: 0; right: 0; height: 140px; z-index: 1; pointer-events: none; }
@@ -122,13 +122,15 @@
   #stars { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
   .void-in { position: relative; z-index: 2; width: 100%; max-width: 780px; }
   .void h1 { font-size: clamp(2.3rem, 8vw, 4.4rem); letter-spacing: -.045em; line-height: 1.02; margin: 14px 0 10px; text-shadow: 0 0 40px rgba(255, 255, 255, .18); }
-  .void .lead { color: rgba(220, 226, 255, .62); max-width: 560px; margin: 0 auto 30px; }
-  .page-ask .void h1 { font-size: clamp(1.8rem, 5vw, 2.6rem); margin-top: 6px; }
-  .page-ask .void .lead { margin-bottom: 22px; }
-  .master-wrap { display: grid; place-items: center; }
-  .master-wrap .bot { --sz: 124px; }
-  .page-ask .master-wrap .bot { --sz: 92px; }
-  .master-label { font-family: var(--mono); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .75); }
+  /* closed: only the white bot and "Ask Blip". Click it: they fade away and the search bar appears. */
+  .summon { display: grid; place-items: center; gap: 6px; background: none; border: 0; padding: 0; margin: 0 auto; cursor: pointer; color: #fff; width: 100%;
+            transition: opacity .7s ease, transform .7s ease, filter .7s ease; }
+  .summon .bot { --sz: 140px; transition: transform .3s; }
+  .summon:hover .bot { transform: scale(1.06); }
+  .summon h1 { margin: 8px 0 0; }
+  .ask-area { opacity: 0; transform: translateY(18px); pointer-events: none; visibility: hidden; transition: opacity .7s ease .25s, transform .7s ease .25s, visibility 0s .95s; }
+  .void.open .summon { position: absolute; left: 0; top: 0; opacity: 0; transform: scale(.8); filter: blur(8px); pointer-events: none; }
+  .void.open .ask-area { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .7s ease .25s, transform .7s ease .25s, visibility 0s; }
 
   .portal { position: relative; text-align: left; }
   .portal::before { content: ""; position: absolute; inset: -60px -30px; z-index: -1; pointer-events: none; border-radius: 50%;
@@ -139,9 +141,6 @@
   .askbox textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; resize: none; font-size: 1.06rem; padding: 9px 0; height: 44px; max-height: 180px; color: #fff; overflow: hidden; }
   .askbox textarea::placeholder { color: rgba(220, 226, 255, .45); }
   .askbox .btn.white { padding: 11px 20px; border-radius: 14px; }
-  .askchips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
-  .askchips button { background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .14); color: rgba(235, 238, 255, .8); border-radius: 999px; padding: 6px 14px; font-size: .86rem; cursor: pointer; }
-  .askchips button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
   .void-note { margin-top: 18px; color: rgba(220, 226, 255, .45); font-size: .84rem; }
   .void-note button { background: none; border: 0; color: rgba(220, 226, 255, .75); text-decoration: underline; cursor: pointer; padding: 0; }
 
@@ -177,9 +176,8 @@
   .hit.proj .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: color-mix(in srgb, var(--tc) 25%, transparent); }
 
   /* "lock on": while you type on the home page, everything but the void fades away */
-  .top, #intro, #view, #dive, .void h1, .void .lead, .void .eyebrow { transition: opacity 1.2s ease, filter 1.2s ease; }
+  .top, #intro, #view, #dive { transition: opacity 1.2s ease, filter 1.2s ease; }
   body.lockon .top, body.lockon #intro, body.lockon #view, body.lockon #dive { opacity: 0; filter: blur(4px); pointer-events: none; }
-  body.lockon .void .lead { opacity: .25; }
 
   /* ---------- project page ---------- */
   #crumb { display: flex; align-items: center; gap: 10px; padding: 22px 0 14px; color: var(--muted); }
@@ -421,9 +419,8 @@
   <section class="void" id="void">
     <canvas id="stars" aria-hidden="true"></canvas>
     <div class="void-in">
-      <div class="master-wrap"><div id="masterBot"></div><span class="master-label">Blip · master bot</span></div>
-      <h1 id="voidTitle">Ask Blip.</h1>
-      <p class="lead">It sees every bot and every project folder. Ask it to find anything, check on your bots, or plan work for them. It suggests; you decide.</p>
+      <button type="button" class="summon" id="summon" title="Ask Blip"><div id="masterBot"></div><h1>Ask Blip</h1></button>
+      <div class="ask-area">
       <div id="thread"></div>
       <form class="portal" id="askForm">
         <div class="askbox">
@@ -431,9 +428,9 @@
           <button class="btn white" type="submit" id="askBtn">Ask</button>
         </div>
       </form>
-      <div class="askchips" id="askChips"></div>
       <div class="void-note" id="voidNote"></div>
       <div id="found"></div>
+      </div>
     </div>
   </section>
 </main>
@@ -765,9 +762,7 @@ function renderVoid(page) {
   const busy = master.busy || pendingAsk;
   $("#askBtn").disabled = !!busy;
   $("#askBtn").textContent = busy ? "Thinking…" : "Ask";
-  $("#voidTitle").textContent = page === "ask" && (master.messages.length || busy) ? "Blip" : "Ask Blip.";
-  const chips = ["What are my bots doing right now?", "Which bots need me, and why?", "What finished today?", "Find the newest file a bot made"];
-  setHTML($("#askChips"), page === "ask" && master.messages.length ? "" : chips.map(c => `<button type="button" data-askchip="${esc(c)}">${esc(c)}</button>`).join(""));
+  if (page === "ask" && (master.messages.length || busy)) $("#void").classList.add("open");
   setHTML($("#voidNote"), page === "ask" && master.messages.length && !busy ? `<button type="button" id="masterNew">Start a new conversation</button>` : "");
   if (page === "ask") renderThread(); else setHTML($("#thread"), "");
   renderFound();
@@ -1047,7 +1042,6 @@ document.addEventListener("click", async e => {
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
   if (t(".member")) return openDrawer(t(".member").dataset.id);
   if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
-  if (t("[data-askchip]")) return askMaster(t("[data-askchip]").dataset.askchip);
   if (t("#masterNew")) { try { await post("master-new", {}); master = { messages: [], busy: false }; render(); $("#ask").focus(); } catch (err) { toast(err.message, true); } return; }
   const act = t("[data-act]");
   if (act && !act.disabled) {
@@ -1069,15 +1063,21 @@ $("#view").addEventListener("click", e => {
 });
 $("#view").addEventListener("input", e => { if (e.target.id === "search2") render(); });
 window.addEventListener("hashchange", () => {
-  filter = "all"; document.body.classList.remove("lockon");
+  filter = "all"; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
   const s2 = $("#search2"); if (s2) s2.value = "";
   render(); window.scrollTo(0, 0);
-  if (route().page === "ask") setTimeout(() => $("#ask").focus(), 50);
 });
-$("#dive").onclick = () => { $("#void").scrollIntoView({ behavior: "smooth" }); setTimeout(() => $("#ask").focus({ preventScroll: true }), 500); };
+// The void opens when you click the white bot: bot and title fade out, the search bar fades in.
+function openVoid() { $("#void").classList.add("open"); setTimeout(() => $("#ask").focus({ preventScroll: true }), 300); }
+function maybeCloseVoid() {
+  const keep = $("#ask").value.trim() || document.activeElement === $("#ask") || (route().page === "ask" && (master.messages.length || master.busy || pendingAsk));
+  if (!keep) { $("#void").classList.remove("open"); setHTML($("#found"), ""); }
+}
+$("#summon").onclick = openVoid;
+$("#dive").onclick = () => { $("#void").scrollIntoView({ behavior: "smooth" }); setTimeout(openVoid, 400); };
 $("#ask").addEventListener("input", () => { autosize(); renderFound(); });
 $("#ask").addEventListener("focus", () => { if (route().page === "home") { document.body.classList.add("lockon"); $("#void").scrollIntoView({ behavior: "smooth" }); } });
-$("#ask").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("#ask")) document.body.classList.remove("lockon"); }, 150));
+$("#ask").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("#ask")) { document.body.classList.remove("lockon"); maybeCloseVoid(); } }, 200));
 $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askMaster($("#ask").value); } });
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
@@ -1096,7 +1096,7 @@ $("#dName").onblur = async e => {
   try { await post("bot-name", { sessionId: openId, name }); b.botName = name || null; toast(name ? `Renamed to ${name}` : "Name reset"); load(); }
   catch (err) { toast(err.message, true); }
 };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) $("#ask").blur(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 
