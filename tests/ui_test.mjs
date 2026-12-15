@@ -418,10 +418,23 @@ try {
     const S_DEL = "dededede-1111-4111-8111-dededededede", phys = path.join(home, "work/physics");
     const file = path.join(home, ".claude/projects", phys.replace(/\//g, "-"), S_DEL + ".jsonl");
     fs.writeFileSync(file, JSON.stringify({ type: "user", cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role: "user", content: "Throwaway job" } }) + "\n");
+    // it is in a workflow: while that runs, the bar only offers to open the workflow
+    const fid = (await post("flow-new", { project: "physics", name: "Throwaway flow" })).output;
+    await post("flow-save", { id: fid, nodes: [{ id: "a", kind: "bot", sid: S_DEL, role: "Helper", x: 100, y: 100 }], edges: [{ from: "start", to: "a" }] });
+    const setStatus = st => { const f = path.join(home, ".config/blip/config.json"), c = config(); c.workflows.find(w => w.id === fid).status = st; fs.writeFileSync(f, JSON.stringify(c)); };
+    setStatus("paused"); setStatus("running");
     await go("#/p/physics");
     await page.locator(`.card[data-id="${S_DEL}"]`).click();
     await page.click("#dDel");
-    assert((await page.locator("#dConfirm").innerText()).includes("can't be undone"), "no warning before deleting");
+    assert((await page.locator("#dConfirm").innerText()).includes("Pause or stop that workflow first"), "running workflow not explained");
+    assert(!(await page.locator("#dDelYes").isVisible()) && await page.locator("#dDelFlow").isVisible(), "should offer to open the workflow, not delete");
+    await page.click("#dDelNo");
+    setStatus("paused");
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_DEL}"]`).click();
+    await page.click("#dDel");
+    const bar = await page.locator("#dConfirm").innerText();
+    assert(bar.includes("can't be undone") && bar.includes("Throwaway flow") && bar.includes("taken out"), "no warning before deleting: " + bar);
     await page.click("#dDelNo");
     assert(!(await page.locator("#dConfirm").isVisible()) && fs.existsSync(file), "cancel should keep the bot");
     await page.click("#dDel");
@@ -429,6 +442,8 @@ try {
     await until(() => !fs.existsSync(file), "chat file not deleted");
     await until(async () => (await page.locator(`.card[data-id="${S_DEL}"]`).count()) === 0, "bot still on the page");
     assert(!(await page.locator("#drawer").evaluate(d => d.classList.contains("open"))), "drawer should close");
+    assert(config().workflows.find(w => w.id === fid).nodes.every(n => n.sid !== S_DEL), "bot still in the workflow");
+    await post("flow-delete", { id: fid });
   });
 
   await check("phone-size screen has no sideways scrolling", async () => {

@@ -815,7 +815,7 @@ class DeleteBot(Base):
         self.fails("delete", {"sessionId": S_BUSY}, "still working")
         fid = self.ok("flow-new", {"project": "physics", "name": "Pair"})
         self.ok("flow-save", {"id": fid, "nodes": [{"id": "a", "kind": "bot", "sid": S_PHYS, "role": "Coder", "x": 1, "y": 1}], "edges": []})
-        self.fails("delete", {"sessionId": S_PHYS}, "part of the workflow Pair")
+        self.fails("delete", {"sessionId": S_PHYS}, 'part of the workflow "Pair"')
         self.assertIn(S_PHYS, W.bots())
         for sid in (S_SUB, S_BUSY, S_PHYS):
             self.assertTrue(any(W.home.joinpath(".claude", "projects").glob(f"*/{sid}.jsonl")), sid)
@@ -828,3 +828,34 @@ class DeleteBot(Base):
     def test_lead_and_unknown_sessions_cannot_be_deleted(self):
         self.fails("delete", {"sessionId": S_MASTER}, "not found")
         self.fails("delete", {"sessionId": "../../etc"}, "not found")
+
+    def pair(self, status):
+        """A workflow Start → Coder (S_PHYS) → Tester (S_WAIT) → Goal, in the given status, with a queued hand-off."""
+        fid = self.ok("flow-new", {"project": "physics", "name": "Pair"})
+        self.ok("flow-save", {"id": fid, "goal": "Done", "nodes": [
+            {"id": "a", "kind": "bot", "sid": S_PHYS, "role": "Coder", "x": 1, "y": 1},
+            {"id": "b", "kind": "bot", "sid": S_WAIT, "role": "Tester", "x": 2, "y": 2}],
+            "edges": [{"from": "start", "to": "a"}, {"from": "a", "to": "b"}, {"from": "b", "to": "a"}, {"from": "b", "to": "goal"}]})
+        cfg = W.config()
+        w = next(x for x in cfg["workflows"] if x["id"] == fid)
+        w.update(status=status, queue=[{"edge": 1, "to": "a", "from": "b", "text": "fix it", "ok": False}], active={"a": {"turns": 1, "since": 0}})
+        W.set_config(cfg)
+        return fid
+
+    def test_delete_takes_the_bot_out_of_a_workflow_that_is_not_running(self):
+        fid = self.pair("paused")
+        out = self.ok("delete", {"sessionId": S_PHYS, "removeFromFlows": True})
+        self.assertIn('took it out of "Pair"', out)
+        w = next(x for x in W.config()["workflows"] if x["id"] == fid)
+        self.assertEqual([n["sid"] for n in w["nodes"] if n.get("kind") == "bot"], [S_WAIT])
+        self.assertEqual([(e["from"], e["to"]) for e in w["edges"]], [("b", "goal")])
+        self.assertEqual((w["queue"], w["active"]), ([], {}))
+        self.assertNotIn(S_PHYS, W.bots())
+
+    def test_a_running_workflow_must_be_paused_first(self):
+        for status in ("running", "needs-you", "waiting"):
+            fid = self.pair(status)
+            self.fails("delete", {"sessionId": S_PHYS, "removeFromFlows": True}, "pause or stop it first")
+            w = next(x for x in W.config()["workflows"] if x["id"] == fid)
+            self.assertEqual(len(w["nodes"]), 4)
+        self.assertIn(S_PHYS, W.bots())

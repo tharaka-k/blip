@@ -670,21 +670,39 @@ def fmt_size(n):
     return f"{n} B" if n < 1024 else f"{n / 1024:.0f} KB" if n < 1024 ** 2 else f"{n / 1024 ** 2:.1f} MB"
 
 
-def delete_bot(sid, bot, live, cwd):
+def take_out_of_flow(wf, sid):
+    """Remove a bot's boxes from a workflow that isn't running, with their arrows and anything queued for them."""
+    gone = {n["id"] for n in wf.get("nodes", []) if n.get("sid") == sid}
+    wf["nodes"] = [n for n in wf.get("nodes", []) if n["id"] not in gone]
+    wf["edges"] = [e for e in wf.get("edges", []) if e.get("from") not in gone and e.get("to") not in gone]
+    wf["queue"] = [q for q in wf.get("queue") or [] if q.get("to") not in gone and q.get("from") not in gone]
+    wf["active"] = {k: v for k, v in (wf.get("active") or {}).items() if k not in gone}
+
+
+def delete_bot(sid, bot, live, cwd, remove_from_flows=False):
     name = f'{bot.get("botName") or bot_name(sid)} ("{bot.get("title") or sid[:8]}")'
     if live.get("kind") == "interactive":
         raise ValueError(f"{name} is open in a terminal. Close it there first, then delete it.")
     if bot["state"] == "working":
         raise ValueError(f"{name} is still working. Stop it first, then delete it.")
     cfg = load_config()
-    used = [w.get("name") or "a workflow" for w in cfg.get("workflows", [])
-            if any(n.get("sid") == sid for n in w.get("nodes", []))]
-    if used:
-        raise ValueError(f"{name} is part of the workflow {', '.join(used)}. Take it out of the workflow first.")
+    used = [w for w in cfg.get("workflows", []) if any(n.get("sid") == sid for n in w.get("nodes", []))]
+    names = lambda ws: ", ".join(f'"{w.get("name") or "a workflow"}"' for w in ws)
+    running = [w for w in used if w.get("status") in FLOW_LIVE]
+    if running:
+        raise ValueError(f"{name} is in the running workflow {names(running)}. Pause or stop it first.")
+    if used and not remove_from_flows:
+        raise ValueError(f"{name} is part of the workflow {names(used)}. Take it out of the workflow first.")
     if live.get("kind") == "background":
         if bot["state"] != "done":
             run([CLAUDE, "stop", live["id"]], cwd)
         run([CLAUDE, "rm", live["id"]], cwd)  # refuses (and we stop) if its worktree has unsaved work
+    for w in used:
+        def drop(wf):
+            if wf.get("status") in FLOW_LIVE:  # it started meanwhile: leave it alone
+                raise ValueError(f"The workflow {names([wf])} started meanwhile. Pause or stop it, then delete {name}.")
+            take_out_of_flow(wf, sid)
+        flow_update(w["id"], drop)
     files = session_files(sid)
     size = sum(path_size(f) for f in files)
     for f in files:
@@ -699,7 +717,8 @@ def delete_bot(sid, bot, live, cwd):
         cfg["bots"].pop(sid, None)
         save_config(cfg)
     return (f"Deleted {name}: {plural(len(files), 'item')} ({fmt_size(size)})"
-            + (f" and {plural(lines, 'line')} of prompt history" if lines else "") + ". Files it made in your project stay.")
+            + (f" and {plural(lines, 'line')} of prompt history" if lines else "")
+            + (f", and took it out of {names(used)}" if used else "") + ". Files it made in your project stay.")
 
 
 def slugify(name, taken):
@@ -837,7 +856,7 @@ def _act(action, data):
     cwd = safe_dir(bot.get("cwd") or "~")
 
     if action == "delete":
-        return delete_bot(sid, bot, live, cwd)
+        return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")))
 
     if action == "message":
         # One reply at a time per bot: a double click must not start a second copy of the session.
