@@ -247,20 +247,26 @@
             animation: pop .3s ease both; }
   .cxhelp b { color: var(--pc); margin-right: 4px; } .cxhelp u { text-decoration: none; color: #fff; font-weight: 600; }
   .cxhelp .btn { justify-self: end; padding: 5px 14px; }
-  .fan { max-width: 900px; margin: 4px auto 0; }
-  .fan-src { width: max-content; margin: 0 auto; padding: 3px 14px; border-radius: 99px; font: 600 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase;
-             color: #0b1024; background: var(--pc); box-shadow: 0 0 16px -4px var(--pc); }
-  .fan-svg { display: block; width: 100%; height: 72px; overflow: visible; }
-  .fan-svg path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; opacity: .85; }
-  .fan-cols { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
-  .rcol { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }
-  .rhead { width: 0; height: 0; margin-top: -2px; border: 6px solid transparent; border-top: 9px solid var(--c); border-bottom: 0; }
-  .rcol.deny .rhead { width: 22px; height: 3px; border: 0; border-radius: 2px; background: var(--c); margin-top: 0; }
+  /* a tidy tree: BOTS → a stem → one line → equal drops with heads (blocked ends in a bar) */
+  .fan { --line: rgba(190, 200, 255, .28); max-width: 900px; margin: 4px auto 0; }
+  .fan-src { position: relative; width: max-content; margin: 0 auto; padding: 3px 14px; border-radius: 99px; font: 600 .72rem var(--mono); letter-spacing: .1em;
+             text-transform: uppercase; color: #0b1024; background: var(--pc); box-shadow: 0 0 16px -4px var(--pc); }
+  .fan-src::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 16px; margin-left: -1px; background: var(--line); }
+  .fan-cols { display: grid; grid-template-columns: repeat(var(--n), 1fr); margin-top: 16px; }
+  .rcol { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; padding: 30px 6px 0; }
+  .rcol::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--line); }
+  .rcol::after { content: ""; position: absolute; top: 0; left: 50%; width: 2px; height: 22px; margin-left: -1px; background: var(--line); }
+  .rcol:first-child::before { left: 50%; height: 22px; background: none; border: 2px solid var(--line); border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+  .rcol:last-child::before { right: 50%; height: 22px; background: none; border: 2px solid var(--line); border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
+  .rcol:first-child::after, .rcol:last-child::after { display: none; }
+  .rhead { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border: 6px solid transparent; border-top: 8px solid var(--c); border-bottom: 0; }
+  .rcol.deny .rhead { top: 21px; width: 20px; height: 3px; border: 0; border-radius: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .rcol .rl { margin-top: 2px; }
   .rcol .rl { font-size: .86rem; color: var(--c); }
   .rcol.home .rl { color: #fff; }
   .rcol .rchips { flex-direction: column; align-items: center; }
   .rcol .rchip { max-width: 100%; }
-  @media (max-width: 720px) { .fan-svg, .rhead { display: none; } .fan-cols { grid-template-columns: 1fr 1fr; gap: 18px 10px; margin-top: 12px; } }
+  @media (max-width: 720px) { .fan-src::after, .rcol::before, .rcol::after, .rhead { display: none; } .rcol { padding-top: 0; } .fan-cols { grid-template-columns: 1fr 1fr; gap: 18px 10px; margin-top: 12px; } }
   @media (max-width: 720px) { .cxhelp { left: 12px; right: 12px; width: auto; } }
   .headzone { position: relative; width: 420px; max-width: 100%; height: 400px; margin: 0 auto; border-radius: 50%; transition: background .2s; }
   .headzone.over { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 65%); }
@@ -1852,12 +1858,9 @@ function reachSec(p, d) {
     ...(r.allow.length ? [["Approved before", "allow", list("allow")]] : []),
   ];
   const n = cols.length, COLOR = { home: "var(--pc)", dirs: "#34d399", deny: "#f43f5e", allow: "#9aa3c7" };
-  const paths = cols.map(([, k], i) => { const x = (i + .5) / n * 1000;
-    return `<path d="M500 6 C 500 50, ${x} 26, ${x} 70" style="stroke:${COLOR[k]}" ${k === "deny" ? `stroke-dasharray="6 5"` : ""}/>`; }).join("");
   return `<div class="step"><b>3</b> Bots can go</div>
   <div class="fan">
     <div class="fan-src">bots</div>
-    <svg class="fan-svg" viewBox="0 0 1000 72" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
     <div class="fan-cols" style="--n:${n}">${cols.map(([label, k, inner]) => `<div class="rcol ${k}" style="--c:${COLOR[k]}">
       <span class="rhead"></span><b class="rl">${label}</b><div class="rchips">${inner}</div></div>`).join("")}</div>
   </div>
