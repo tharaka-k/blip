@@ -35,7 +35,10 @@ const errors = [];
 async function check(name, fn) {
   clearCalls();
   try { await fn(); results.push(["ok", name]); console.log("  ok   " + name); }
-  catch (e) { results.push(["FAIL", name, e.message]); console.log("  FAIL " + name + "\n       " + e.message.split("\n")[0]); }
+  catch (e) {
+    results.push(["FAIL", name, e.message]); console.log("  FAIL " + name + "\n       " + e.message.split("\n")[0]);
+    await page.screenshot({ path: path.join(SHOTS, "FAIL-" + results.length + ".png") }).catch(() => {});
+  }
 }
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
 const until = async (fn, msg, ms = 6000) => {
@@ -281,6 +284,94 @@ try {
     await page.setViewportSize({ width: 1360, height: 900 });
     fs.writeFileSync(path.join(home, ".config/blip/config.json"), savedConfig);
     assert(w <= 392, `welcome page is ${w}px wide on a 390px screen: ${wide.join(", ")}`);
+  });
+
+  await check("map shows Blip, a lead per project, and their bots; a bot opens its chat", async () => {
+    await go("#/map");
+    assert(await page.locator(".tnav a.on").innerText() === "Map", "Map tab not highlighted");
+    assert(await page.locator(".map .node.master").count() === 1, "no Blip at the top");
+    const leadsShown = await page.locator(".map .branch .node.lead").count();
+    assert(leadsShown >= config().projects.length, `expected a lead for each project, got ${leadsShown}`);
+    assert(await page.locator("#composer").isHidden() && await page.locator("#void").isHidden(), "other page parts showing on the map");
+    await page.locator(`.map .leaf[data-id="${S_PHYS}"]`).click();
+    await until(async () => (await page.locator("#msgs").innerText()).includes("Here are ten questions."), "chat did not open from the map");
+    await page.keyboard.press("Escape");
+    await page.screenshot({ path: path.join(SHOTS, "map.png"), fullPage: true });
+  });
+
+  await check("workflow canvas: drag two bots in, connect them, add context, run until the Tester approves", async () => {
+    const S_TWO = "abababab-1111-4111-8111-abababababab", phys = path.join(home, "work/physics");
+    const dir = path.join(home, ".claude/projects", phys.replace(/\//g, "-"));
+    fs.writeFileSync(path.join(dir, S_TWO + ".jsonl"), [["user", "Test helper"], ["assistant", "Ready."]].map(([role, text]) =>
+      JSON.stringify({ type: role, cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role, content: role === "user" ? text : [{ type: "text", text }] } })).join("\n") + "\n");
+    setState({ simulate_bg: true, bg_replies: ["Wrote add().", "FAIL: add(2, 2) gave 5.", "Fixed it.", "All tests pass.\nAPPROVED"] });
+    await go("#/p/physics");
+    await page.locator("[data-newflow]").click();
+    await until(async () => (await page.evaluate(() => location.hash)).startsWith("#/flow/"), "canvas page did not open");
+    await page.locator("#fxCanvas").waitFor();
+    await page.fill("#fxName", "Calc");
+    await page.fill("#fxGoal", "Make add() in calc.py");
+    await page.locator(`[data-fxbot="${S_PHYS}"]`).dragTo(page.locator("#fxCanvas"), { targetPosition: { x: 330, y: 110 } });
+    await page.locator(`[data-fxbot="${S_TWO}"]`).dragTo(page.locator("#fxCanvas"), { targetPosition: { x: 560, y: 300 } });
+    const ids = await page.$$eval("#fxNodes .fbot", els => els.map(e => e.dataset.node));
+    assert(ids.length === 2, "expected 2 bots on the canvas, got " + ids.length);
+    const link = async (from, to) => {
+      const h = await page.locator(`[data-handle="${from}"]`).boundingBox(), t = await page.locator(`[data-node="${to}"]`).boundingBox();
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
+      await page.mouse.move(t.x + 30, t.y + t.height / 2, { steps: 6 }); await page.mouse.up();
+    };
+    await link("start", ids[0]); await link(ids[0], ids[1]); await link(ids[1], ids[0]); await link(ids[1], "goal");
+    await link(ids[0], ids[0]);   // refused: a bot can't send to itself
+    assert(await page.locator("#fxPaths [data-edge]").count() === 4, "expected 4 arrows");
+    await page.locator(`[data-edge="${ids[0]}-${ids[1]}"] .hit`).dispatchEvent("pointerdown");
+    await page.fill("#fxPanel [data-fx=context]", "Run the tests with pytest.");
+    await until(() => (config().workflows[0].edges || []).find(e => e.context === "Run the tests with pytest."), "arrow context not saved");
+    const wf = config().workflows[0];
+    assert(wf.name === "Calc" && wf.goal === "Make add() in calc.py", "name/goal not saved");
+    assert(wf.nodes.filter(n => n.kind === "bot").map(n => n.role).join() === "Coder,Tester", "roles " + wf.nodes.map(n => n.role));
+    await page.screenshot({ path: path.join(SHOTS, "workflow-build.png") });
+    await page.locator("[data-fxact=run]").click();
+    await until(async () => (await page.locator("#fxStatus .pill").innerText()) === "Finished", "workflow did not finish", 15000);
+    const sends = calls().filter(c => c.argv[0] === "--bg");
+    assert(sends.length === 4, "expected 4 messages, got " + sends.length);
+    assert(sends[1].argv[2] === S_TWO && sends[1].argv.at(-1).includes("Run the tests with pytest."), "tester didn't get the arrow's context");
+    await page.locator("#fxCanvas").click({ position: { x: 20, y: 600 } });   // empty canvas: the panel shows the history
+    await until(async () => (await page.locator(".fx-log").innerText()).includes("FAIL: add(2, 2) gave 5."), "hand-off history missing");
+    await page.screenshot({ path: path.join(SHOTS, "workflow-done.png") });
+    await go("#/p/physics");
+    assert((await page.locator("#flows .flowrow").innerText()).includes("Coder ⇄ Tester"), "project page doesn't list the workflow");
+    await page.locator("#flows .flowrow").click();
+    await page.locator("[data-fxact=delete]").click();
+    await until(() => config().workflows.length === 0, "workflow not deleted");
+    // the page goes back to the project after deleting: wait for that, so it can't land in the next check
+    await until(async () => (await page.evaluate(() => location.hash)) === "#/p/physics", "did not go back to the project");
+    fs.unlinkSync(path.join(dir, S_TWO + ".jsonl"));
+    setState({ simulate_bg: false });
+  });
+
+  await check("workflow canvas: a template fills the canvas, conditions and ✋ show on arrows, undo works", async () => {
+    const id = (await post("flow-new", { project: "physics", name: "From a template" })).output;
+    await go("#/flow/" + id);
+    assert((await page.locator(".fx-checks").innerText()).includes("Write the end goal"), "checklist should ask for the goal");
+    await page.locator('[data-fxtpl="0"]').click();
+    const opts = await page.$$eval("#fxPanel [data-tplbot]", s => s.map(x => x.value));
+    assert(opts.length === 2 && opts.every(Boolean), "template should preselect a bot for each role: " + opts);
+    await page.locator("[data-fxtpl-use]").click();
+    await until(() => (config().workflows.find(w => w.id === id).edges || []).length === 4, "template not saved");
+    const w = config().workflows.find(w => w.id === id);
+    assert(w.nodes.filter(n => n.kind === "bot").map(n => n.role).join() === "Coder,Tester", "roles " + w.nodes.map(n => n.role));
+    const back = w.edges.find(e => e.to !== "goal" && e.from !== "start" && w.nodes.find(n => n.id === e.from).role === "Tester");
+    await page.locator(`[data-edge="${back.id}"] .hit`).dispatchEvent("pointerdown");
+    await page.selectOption("#fxPanel [data-fx=when]", "contains");
+    await page.fill("#fxPanel [data-fx=match]", "FAIL");
+    await page.check("#fxPanel [data-fx=approve]");
+    await until(() => { const e = config().workflows.find(w => w.id === id).edges.find(e => e.id === back.id); return e.when === "contains" && e.match === "FAIL" && e.approve; }, "arrow settings not saved");
+    assert((await page.locator(`[data-edge="${back.id}"] text`).first().textContent()) === "if✋", "arrow badge should show the condition and ✋");
+    await page.locator("#fxCanvas").click({ position: { x: 20, y: 600 } });
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await until(() => !config().workflows.find(w => w.id === id).nodes.some(n => n.kind === "bot"), "undo did not go back to the empty canvas");
+    await page.locator("[data-fxact=delete]").click();
+    await until(async () => (await page.evaluate(() => location.hash)) === "#/p/physics", "did not go back to the project");
   });
 
   await check("Ask Blip: question, answer, and its action button", async () => {

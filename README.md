@@ -12,6 +12,8 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Quick tasks:** one-click task buttons per project for the jobs you give often. Set them in **Edit project**.
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal.
 - **Ask Blip:** a white master bot on its own page. It can read every bot and every project folder, so you can ask "which bot made that PDF?" or "what needs me?". It also suggests jobs: tell a bot something, stop a bot, or start a new one. Each suggestion is a button, and nothing happens until you click it.
+- **Workflows:** connect your bots on a canvas so they pass work to each other. Drag a project's bots in, draw arrows from **Start** to the first bot, between bots (loops are fine, like Coder ⇄ Tester) and from the bot that decides "done" to **🏁 Goal**. Start from a template (Coder ⇄ Tester, Coder ⇄ Reviewer, Planner → Coder ⇄ Tester, Writer ⇄ Editor) or build it yourself. Click an arrow to add context or instructions that travel with each hand-off (or links from the project's Context), a condition ("only if the reply contains FAIL"), or ✋ to check that hand-off yourself; it also shows everything that went through it. Press **Run**: each reply goes along its arrows until the deciding bot writes APPROVED, or a hand-off limit is reached. You can check each hand-off before it is sent.
+- **Map:** one picture of how everything connects: Blip at the top, each project's lead bot under it, and each lead's bots under that. Click any of them.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
 ![Blip home: one lead bot per project](docs/home.png)
@@ -19,6 +21,10 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 | A project page with its lead bot | Chatting with a bot |
 |---|---|
 | ![Project page](docs/project.png) | ![Chat panel](docs/chat.png) |
+
+![A workflow: a Coder and a Tester connected on the canvas](docs/workflow.png)
+
+![The map: Blip, a lead bot per project, and each project's bots](docs/map.png)
 
 ![Ask Blip: the white master bot suggests what to do next](docs/ask.png)
 

@@ -36,6 +36,20 @@ try {
   await page.waitForTimeout(1200);
   await shot("chat.png");
 
+  await page.setViewportSize({ width: 1500, height: 820 });
+  await go("#/flow/discount");
+  await page.locator('[data-edge="t-c"] .hit').dispatchEvent("pointerdown");
+  await page.waitForTimeout(400);
+  await shot("workflow.png");
+  await go("#/flow/draft");
+  await page.locator('[data-fxtpl="0"]').click();
+  await page.waitForTimeout(300);
+  await shot("workflow-new.png");
+  await page.setViewportSize({ width: 1360, height: 860 });
+
+  await go("#/map");
+  await page.screenshot({ path: path.join(OUT, "map.png"), fullPage: true });
+
   await go("#/ask");
   await shot("ask.png");
   console.log("Screenshots saved in " + OUT);

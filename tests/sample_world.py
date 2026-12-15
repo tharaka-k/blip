@@ -26,7 +26,12 @@ PROJECTS = [
     {"id": "novel", "name": "Novel draft", "icon": "✍️", "color": "#8b5cf6", "folder": "~/work/novel",
      "about": "Chapters, character notes, editing passes", "tasks": ["Proofread the latest chapter"]},
     {"id": "shop", "name": "Shop website", "icon": "🛍️", "color": "#f97316", "folder": "~/work/shop",
-     "about": "Online store: product pages, checkout, SEO", "tasks": ["Run the test suite"]},
+     "about": "Online store: product pages, checkout, SEO", "tasks": ["Run the test suite"],
+     "links": [{"label": "Live shop", "target": "https://shop.example.com"},
+               {"label": "Design mockups", "target": "~/work/shop/design/mockups.pdf"},
+               {"label": "Product photos", "target": "~/work/shop/photos"},
+               {"label": "Price list", "target": "~/work/shop/prices.xlsx"},
+               {"label": "Payment docs", "target": "https://docs.example.com/payments"}]},
     {"id": "sales", "name": "Sales analysis", "icon": "📊", "color": "#06b6d4", "folder": "~/work/sales",
      "about": "Monthly reports, charts, forecasts"},
     {"id": "habit", "name": "Habit app", "icon": "📱", "color": "#22c55e", "folder": "~/work/habit",
@@ -62,6 +67,17 @@ BOTS = [
      {"kind": "background", "status": "idle", "state": "done"}),
     (8, "sales", "Forecast Q1", 60 * 30, [
         ("user", "Forecast Q1 from the last two years."), ("assistant", "Forecast saved to forecast-q1.xlsx.")], None),
+    (11, "shop", "Discount codes · Coder", 6, [
+        ("user", "You are the Coder in \"Discount codes\"..."),
+        ("assistant", "Added discount codes to the cart: code field, validation and the total. Tester: please test codes with shipping and expired codes."),
+        ("user", "[Discount codes · round 2] From the Tester: 2 of 9 tests fail: expired codes are accepted."),
+        ("assistant", "Fixed: expired codes are refused with a clear message. Tester: please run the tests again.")],
+     {"kind": "background", "status": "idle", "state": "done"}),
+    (12, "shop", "Discount codes · Tester", 0, [
+        ("user", "You are the Tester in \"Discount codes\"..."),
+        ("assistant", "Wrote 9 tests in tests/test_discount.py. 2 fail: expired codes are accepted (test_expired, test_expired_with_shipping)."),
+        ("user", "[Discount codes · round 2] From the Coder: Fixed: expired codes are refused...")],
+     {"kind": "background", "status": "busy"}),
     (9, "habit", "Streak reminders", 12, [
         ("user", "Add a reminder when a streak is about to break."),
         ("assistant", "Added an evening reminder that only fires if today's habit is not done yet.")],
@@ -112,6 +128,7 @@ class SampleWorld(World):
         cfg = {"projects": [dict(p) for p in PROJECTS], "sessions": {}, "bots": {}, "leads": {}}
         for p in PROJECTS:
             (self.home / p["folder"][2:]).mkdir(parents=True, exist_ok=True)
+            (self.home / p["folder"][2:] / "CLAUDE.md").write_text(f"# {p['name']}\n")
         for i, (key, chat) in enumerate([*LEAD_CHATS.items(), ("master", MASTER_CHAT)]):
             s = sid(100 + i)
             cwd = str(self.blip_home / "master" if key == "master" else self.blip_home / "leads" / key)
@@ -122,6 +139,27 @@ class SampleWorld(World):
                 cfg["master"] = {"sessionId": s}
             else:
                 cfg["leads"][key] = {"sessionId": s}
+        now = int(time.time() * 1000)
+        cfg["workflows"] = [{
+            "id": "discount", "name": "Discount codes", "project": "shop", "status": "running", "note": "", "handoffs": 3, "maxHandoffs": 8,
+            "goal": "Customers can enter a discount code at checkout. Expired codes are refused, and the tests pass.",
+            "approve": False, "created": now - 40 * 60000, "ask": None, "introduced": ["c", "t"], "queue": [],
+            "active": {"t": {"turns": 1, "since": now - 60000}},
+            "nodes": [{"id": "start", "kind": "start", "x": 30, "y": 230},
+                      {"id": "c", "kind": "bot", "sid": sid(11), "role": "Coder", "brief": "Write the code and fix what the Tester reports.", "x": 210, "y": 110},
+                      {"id": "t", "kind": "bot", "sid": sid(12), "role": "Tester", "brief": "Write and run tests. Report failures with the output.", "x": 480, "y": 250},
+                      {"id": "goal", "kind": "goal", "x": 720, "y": 120}],
+            "edges": [{"id": "start-c", "from": "start", "to": "c", "context": "Start with the code field in checkout.html.", "passReply": True},
+                      {"id": "c-t", "from": "c", "to": "t", "context": "Run pytest -q and report only failures.", "passReply": True},
+                      {"id": "t-c", "from": "t", "to": "c", "context": "", "passReply": True, "when": "contains", "match": "fail"},
+                      {"id": "t-goal", "from": "t", "to": "goal", "context": "", "passReply": True}],
+            "log": [{"t": now - 40 * 60000, "from": None, "to": "Coder", "text": "Customers can enter a discount code at checkout.", "edges": ["start-c"]},
+                    {"t": now - 25 * 60000, "from": "Coder", "to": "Tester", "text": "Added discount codes to the cart: code field, validation and the total.", "edges": ["c-t"]},
+                    {"t": now - 12 * 60000, "from": "Tester", "to": "Coder", "text": "2 of 9 tests fail: expired codes are accepted.", "edges": ["t-c"]},
+                    {"t": now - 1 * 60000, "from": "Coder", "to": "Tester", "text": "Fixed: expired codes are refused with a clear message.", "edges": ["c-t"]}]},
+            {"id": "draft", "name": "Release notes", "project": "shop", "status": "draft", "note": "", "handoffs": 0, "maxHandoffs": 8,
+             "goal": "", "approve": False, "created": now - 5 * 60000, "ask": None, "introduced": [], "queue": [], "active": {}, "log": [],
+             "nodes": [{"id": "start", "kind": "start", "x": 30, "y": 220}, {"id": "goal", "kind": "goal", "x": 540, "y": 220}], "edges": []}]
         (self.state / "state.json").unlink(missing_ok=True)
         self.set_state(agents=agents, master_reply="")
         self.set_config(cfg)

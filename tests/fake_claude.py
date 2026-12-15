@@ -34,6 +34,26 @@ elif first == "stop":
     print("Stopped " + args[1])
 elif first == "logs":
     print("log line for " + args[1])
+elif first == "--bg" and state.get("simulate_bg"):
+    # Workflow tests: act like a background bot that answers at once. Replies come from bg_replies in order.
+    sid = args[args.index("--session-id" if "--session-id" in args else "--resume") + 1]
+    task = args[args.index("--") + 1]
+    folder = Path(os.environ["HOME"]) / ".claude" / "projects" / os.getcwd().replace("/", "-")
+    folder.mkdir(parents=True, exist_ok=True)
+    replies = state.get("bg_replies") or []
+    reply = replies.pop(0) if replies else "Did my part."
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ")
+    with open(folder / f"{sid}.jsonl", "a") as f:
+        for role, text in (("user", task), ("assistant", reply)):
+            content = text if role == "user" else [{"type": "text", "text": text}]
+            f.write(json.dumps({"type": role, "cwd": os.getcwd(), "timestamp": stamp,
+                                "message": {"role": role, "content": content}}) + "\n")
+    agents = [a for a in state.get("agents", []) if a.get("sessionId") != sid]
+    agents.append({"sessionId": sid, "id": "bg-" + sid[:8], "kind": "background", "status": "idle", "state": "done",
+                   "cwd": os.getcwd(), "name": args[args.index("-n") + 1] if "-n" in args else ""})
+    state.update(agents=agents, bg_replies=replies)
+    state_file.write_text(json.dumps(state))
+    print("Started background session bg-" + sid[:8])
 elif first == "--bg":
     print("Started background session bg-new")
 elif first == "-p":
