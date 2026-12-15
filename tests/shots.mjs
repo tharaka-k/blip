@@ -36,6 +36,9 @@ try {
   await page.waitForTimeout(1200);
   await shot("chat.png");
 
+  await go("#/map");
+  await page.screenshot({ path: path.join(OUT, "map.png"), fullPage: true });
+
   await go("#/ask");
   await shot("ask.png");
   console.log("Screenshots saved in " + OUT);

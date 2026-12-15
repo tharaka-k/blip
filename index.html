@@ -55,6 +55,7 @@
   main { width: min(1240px, 100%); margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px) 70px; }
   .page-home #crumb, .page-home #hero, .page-home #composer, .page-home #lead, .page-ask #lead { display: none; }
   .page-project #intro, .page-project #dive, .page-project #void { display: none; }
+  .page-map #intro, .page-map #crumb, .page-map #hero, .page-map #composer, .page-map #lead, .page-map #dive, .page-map #void { display: none; }
   .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
 
   /* ---------- buttons ---------- */
@@ -267,6 +268,48 @@
   .ctx:hover .go { opacity: 1; }
   .ctx-empty { color: var(--muted); font-size: .88rem; }
   .crew { display: flex; gap: 6px; align-items: flex-end; }
+
+  /* ---------- map ---------- */
+  .map { padding: 34px 0 10px; }
+  .map-head { text-align: center; margin-bottom: 26px; }
+  .map-head h1 { font-size: clamp(1.8rem, 4.5vw, 2.6rem); letter-spacing: -.035em; margin: 0 0 8px; }
+  .map-head p { color: var(--muted); margin: 0 auto; max-width: 560px; }
+  .legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 14px; font-size: .78rem; color: var(--muted); }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+  .map .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .tree { --gap: 34px; overflow-x: auto; padding-bottom: 10px; }
+  .tree .root { display: flex; justify-content: center; position: relative; padding-bottom: var(--gap); }
+  .tree .root::after { content: ""; position: absolute; left: 50%; bottom: 0; height: var(--gap); border-left: 2px solid rgba(255, 255, 255, .35); }
+  .node { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: var(--text);
+          padding: 14px 18px 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); transition: transform .2s, border-color .2s; }
+  .node:hover { transform: translateY(-2px); }
+  .node small { color: var(--muted); font-size: .76rem; }
+  .node.master { padding: 16px 28px 14px; border-color: rgba(255, 255, 255, .3); box-shadow: 0 0 50px -14px rgba(255, 255, 255, .45); }
+  .node.master .bot { --sz: 74px; }
+  .node.lead { width: 200px; border-color: color-mix(in srgb, var(--pc) 45%, transparent);
+               background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 20%, var(--surface)), var(--surface) 75%); box-shadow: 0 14px 40px -26px var(--pc); }
+  .node.lead:hover { border-color: var(--pc); }
+  .node.lead .bot { --sz: 58px; }
+  .node.lead .newdot { font-size: 2rem; line-height: 58px; }
+  .ctxpill { position: absolute; top: 8px; right: 8px; font: .68rem var(--mono); color: var(--pc); background: rgba(0, 0, 0, .3); border-radius: 99px; padding: 2px 7px; }
+  .branches { display: flex; justify-content: center; min-width: min-content; }
+  .branch { position: relative; flex: 0 0 236px; display: flex; flex-direction: column; align-items: center; padding: var(--gap) 0 0; }
+  /* the bus from Blip to every lead: a line across the top of each branch, cut at the outer halves */
+  .branch::before { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 2px solid rgba(255, 255, 255, .22); }
+  .branch:first-child::before { left: 50%; } .branch:last-child::before { right: 50%; }
+  .branch::after { content: ""; position: absolute; top: 0; left: 50%; height: var(--gap); border-left: 2px solid color-mix(in srgb, var(--pc) 70%, rgba(255, 255, 255, .3)); }
+  .leaves { list-style: none; margin: 0; padding: 18px 0 0; width: 200px; display: grid; gap: 8px; position: relative; }
+  .leaves::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 18px; border-left: 2px dashed color-mix(in srgb, var(--pc) 55%, transparent); }
+  .leaf { position: relative; z-index: 1; width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 14px; text-align: left; cursor: pointer;
+          color: var(--text); font: inherit; background: linear-gradient(var(--surface), var(--surface)), var(--bg); border: 1px solid rgba(255, 255, 255, .07); transition: border-color .2s, transform .2s; }
+  .leaf:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); transform: translateX(2px); }
+  .leaf .bot { --sz: 32px; flex: none; }
+  .leaf .txt { flex: 1; min-width: 0; display: grid; }
+  .leaf .txt b { font-size: .85rem; font-weight: 600; }
+  .leaf .txt small { color: var(--muted); font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .leaf.more { justify-content: center; color: var(--muted); font-size: .8rem; }
+  .leaf.none { margin-top: 18px; width: 200px; justify-content: center; color: var(--muted); font-size: .8rem; cursor: default; border-style: dashed; }
+  .map-empty { text-align: center; color: var(--muted); }
   .crew .member { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; cursor: pointer; }
   .crew .member .bot { --sz: 52px; }
   .crew .member:first-child .bot { --sz: 66px; }
@@ -460,6 +503,7 @@
   <a class="brand" href="#/"><span id="logo"></span>Blip</a>
   <nav class="tnav">
     <a href="#/" data-nav="home">Projects</a>
+    <a href="#/map" data-nav="map">Map</a>
     <a href="#/ask" data-nav="ask" class="ask">Ask Blip</a>
   </nav>
 </header>
@@ -591,10 +635,11 @@ const allProjects = () => [...projects, OTHER];
 const proj = id => allProjects().find(p => p.id === id) || OTHER;
 const active = b => b.state !== "sleeping";
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-// Routes: #/ (projects), #/p/<id> (one project), #/ask (the master bot). Old #<id> links still work.
+// Routes: #/ (projects), #/p/<id> (one project), #/map (how everything connects), #/ask (the master bot). Old #<id> links still work.
 function route() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
   if (h === "ask") return { page: "ask" };
+  if (h === "map") return { page: "map" };
   if (h.startsWith("p/")) return { page: "project", id: h.slice(2) };
   if (h && h !== "home") return { page: "project", id: h };
   return { page: "home" };
@@ -675,7 +720,7 @@ const LEAD_NAMES = ["Atlas", "Orion", "Polaris", "Juniper", "Sage", "Comet", "Ti
 const leadName = pid => leads[pid]?.name || LEAD_NAMES[hash("lead-" + pid + "name") % LEAD_NAMES.length];
 const leadAvatar = pid => avatar({ sessionId: "lead-" + pid, project: pid, state: leadMood(pid) }, "lead");
 // Bots look at your mouse when it is near them.
-const LOOK = ".card, .block, .hero, #drawer .head, .void-in, .top, .hit";
+const LOOK = ".card, .block, .hero, .map, #drawer .head, .void-in, .top, .hit";
 document.addEventListener("mousemove", e => {
   const area = e.target.closest?.(LOOK);
   document.querySelectorAll(".bot .follow[style]").forEach(f => { if (!area || !area.contains(f)) f.removeAttribute("style"); });
@@ -719,7 +764,7 @@ async function load() {
 function render() {
   const r = route();
   document.body.className = "page-" + r.page + (document.body.classList.contains("lockon") ? " lockon" : "");
-  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" ? "ask" : "home")));
+  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" || r.page === "map" ? r.page : "home")));
   setHTML($("#logo"), masterAvatar());
 
   const pOpts = allProjects().map(p => `<option value="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</option>`).join("");
@@ -727,6 +772,7 @@ function render() {
 
   renderVoid(r.page);
   if (r.page === "home") renderHome();
+  if (r.page === "map") renderMap();
   if (r.page === "project") renderProject(proj(r.id));
   renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
   tickTimes();
@@ -744,6 +790,41 @@ function renderHome() {
   setHTML($("#view"),
     `<div class="blocks leads">${projects.map(block).join("")}<div class="block leadblock new" data-newproject>＋ New project</div></div>` +
     (unsorted ? `<a class="unsorted-link" href="#/p/other">📥 ${plural(unsorted, "bot")} not in a project yet →</a>` : ""));
+}
+
+// ----- the map: Blip → one lead per project → that project's bots -----
+const MAP_SLEEPERS = 3;  // sleeping bots shown per project before "+N earlier"
+function renderMap() {
+  const order = (a, b) => (active(b) - active(a)) || b.updated - a.updated;
+  const branch = p => {
+    const team = bots.filter(b => b.project === p.id).sort(order);
+    const awake = team.filter(active), asleep = team.filter(b => !active(b));
+    const shown = [...awake, ...asleep.slice(0, MAP_SLEEPERS)], more = team.length - shown.length;
+    const ctx = (p.links || []).length + (p.hasClaudeMd ? 1 : 0);
+    const isOther = p.id === "other";
+    const head = isOther
+      ? `<a class="node lead" href="#/p/other"><span class="newdot">📥</span><b>Unsorted</b><small>no lead yet</small></a>`
+      : `<a class="node lead" href="#/p/${encodeURIComponent(p.id)}" title="Open ${esc(p.name)}">${leadAvatar(p.id)}
+          <b>${esc(leadName(p.id))}</b><small>${esc(p.icon)} ${esc(p.name)}</small>
+          ${ctx ? `<span class="ctxpill" title="Notes and links">📎 ${ctx}</span>` : ""}</a>`;
+    const leaves = shown.map(b => `<li><button type="button" class="leaf member" data-id="${b.sessionId}" title="${esc(b.title)}">
+        ${avatar(b)}<span class="txt"><b>${esc(botName(b))}</b><small>${esc(b.title)}</small></span>
+        <i class="dot" style="--c:${STATES[b.state].c}" title="${STATES[b.state].label}"></i></button></li>`).join("");
+    return `<div class="branch" style="--pc:${esc(p.color)}">${head}
+      ${team.length ? `<ul class="leaves">${leaves}${more ? `<li><a class="leaf more" href="#/p/${encodeURIComponent(p.id)}">+${more} earlier</a></li>` : ""}</ul>`
+        : `<div class="leaf none">no bots yet</div>`}</div>`;
+  };
+  const list = [...projects, ...(bots.some(b => b.project === "other") ? [OTHER] : [])];
+  const working = bots.filter(b => b.state === "working").length, needs = bots.filter(b => b.state === "needs-you").length;
+  setHTML($("#view"), `<section class="map">
+    <div class="map-head"><h1>How everything <span class="gtext">connects</span></h1>
+      <p>Blip coordinates a lead bot in each project, and each lead looks after that project's bots. Click any of them.</p>
+      <div class="legend">${["working", "needs-you", "done", "awake", "sleeping"].map(k => `<span><i class="dot" style="--c:${STATES[k].c}"></i>${STATES[k].label}</span>`).join("")}</div></div>
+    <div class="tree">
+      <div class="root"><a class="node master" href="#/ask" title="Ask Blip">${masterAvatar()}<b>Blip</b>
+        <small>${plural(projects.length, "project")} · ${plural(bots.length, "bot")}${working ? ` · ${working} working` : ""}${needs ? ` · ${needs} need you` : ""}</small></a></div>
+      ${list.length ? `<div class="branches">${list.map(branch).join("")}</div>` : `<p class="map-empty">No projects yet. <a href="#/">Add one</a> and its lead bot appears here.</p>`}
+    </div></section>`);
 }
 
 function block(p) {
