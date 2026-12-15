@@ -340,7 +340,11 @@
   .fx-chips .chip { font-size: .76rem; padding: 4px 9px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; }
   .fx-how { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .84rem; color: #c4c9e4; }
   .fx-log { display: grid; gap: 8px; }
-  .fx-log div { font-size: .8rem; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+  .fx-entry { font-size: .8rem; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+  .fx-entry summary { cursor: pointer; list-style: none; } .fx-entry summary::-webkit-details-marker { display: none; }
+  .fx-entry .more { font-size: .72rem; color: var(--pc); } .fx-entry[open] .more, .fx-entry[open] summary p { display: none; }
+  .fx-entry .fx-full { margin: 8px 0; max-width: none; font-size: .82rem; overflow-x: auto; }
+  .fx-entry .fx-full table { font-size: .76rem; }
   .fx-log b { font-size: .74rem; color: var(--pc); } .fx-log small { color: var(--muted); margin-left: 6px; }
   .fx-log p { margin: 4px 0 0; color: #c4c9e4; white-space: pre-wrap; overflow-wrap: anywhere; }
   .fx-q { min-height: 120px; }
@@ -967,6 +971,12 @@ function fxShell(w) {
     if (c) fxAddBot(c.dataset.fxbot, 260 + 40 * fx.model.nodes.length % 400, 80 + 60 * (fx.model.nodes.length % 6));
   });
   $("#fxPanel").addEventListener("input", fxPanelInput);
+  $("#fxPanel").addEventListener("toggle", e => {  // remember which history entries are open
+    const t = +e.target.dataset?.tOpen;
+    if (!t) return;
+    fx.openLog ||= new Set();
+    e.target.open ? fx.openLog.add(t) : fx.openLog.delete(t);
+  }, true);
   $("#fxPanel").addEventListener("change", fxPanelInput);
 }
 
@@ -1179,8 +1189,13 @@ function fxPanel() {
       + (w.status === "waiting" && q.length ? `<h4>Ready to send</h4>${q.map((x, i) => `<label class="fx-lab">${esc(fxRole(x.from))} → ${esc(fxRole(x.to))}
           <textarea class="field fx-q" data-q="${i}">${esc(x.text)}</textarea></label>`).join("")}<button type="button" class="btn primary" data-fxact="send">Send ${q.length > 1 ? "them" : "it"} on</button>` : "")
       + `<h4>Hand-offs${(w.log || []).length ? ` <span class="n">${w.log.length}</span>` : ""}</h4>`
-      + ((w.log || []).length ? `<div class="fx-log">${w.log.slice().reverse().map(e => `<div><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "end"}</b><small data-t="${e.t}"></small>
-          <p>${esc(plain(e.text).slice(0, 500))}${e.text.length > 500 ? "…" : ""}</p></div>`).join("")}</div>` : `<p class="hint">Nothing passed yet. Messages between the bots show up here.</p>`);
+      + ((w.log || []).length ? `<div class="fx-log">${w.log.slice().reverse().map(e => {
+          const sender = e.from && fx.model.nodes.find(n => n.kind === "bot" && n.role === e.from);
+          return `<details class="fx-entry" data-t-open="${e.t}"${fx.openLog?.has(e.t) ? " open" : ""}><summary><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "end"}</b><small data-t="${e.t}"></small>
+            <p>${esc(plain(e.text).slice(0, 220))}${plain(e.text).length > 220 ? "…" : ""}</p><span class="more">Show all</span></summary>
+            <div class="msg assistant fx-full">${fmt(e.text)}</div>
+            ${sender ? `<button type="button" class="btn" data-a-chat="${esc(sender.sid)}">Open ${esc(e.from)}'s chat</button>` : ""}</details>`; }).join("")}</div>`
+        : `<p class="hint">Nothing passed yet. Messages between the bots show up here.</p>`);
   }
   $("#fxPanel").innerHTML = html;
   tickTimes();

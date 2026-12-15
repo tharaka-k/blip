@@ -35,7 +35,10 @@ const errors = [];
 async function check(name, fn) {
   clearCalls();
   try { await fn(); results.push(["ok", name]); console.log("  ok   " + name); }
-  catch (e) { results.push(["FAIL", name, e.message]); console.log("  FAIL " + name + "\n       " + e.message.split("\n")[0]); }
+  catch (e) {
+    results.push(["FAIL", name, e.message]); console.log("  FAIL " + name + "\n       " + e.message.split("\n")[0]);
+    await page.screenshot({ path: path.join(SHOTS, "FAIL-" + results.length + ".png") }).catch(() => {});
+  }
 }
 const assert = (c, msg) => { if (!c) throw new Error(msg); };
 const until = async (fn, msg, ms = 6000) => {

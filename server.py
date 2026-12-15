@@ -772,7 +772,7 @@ def flow_update(fid, fn):
 
 
 def flow_log(wf, frm, to, text):
-    wf.setdefault("log", []).append({"t": int(time.time() * 1000), "from": frm, "to": to, "text": (text or "")[:2000]})
+    wf.setdefault("log", []).append({"t": int(time.time() * 1000), "from": frm, "to": to, "text": (text or "")[:12000]})
 
 
 def flow_view(wf):
