@@ -384,6 +384,8 @@
            background: rgba(0, 0, 0, .25); border: 1px solid var(--line); transition: border-color .15s, transform .15s; }
   .mtile:not([disabled]):hover { border-color: #a78bfa; transform: translateY(-2px); }
   .mtile[disabled] { cursor: default; } .mtile.on { border-color: #a78bfa; background: rgba(167, 139, 250, .1); }
+  .mtiles.two { grid-template-columns: 1fr 1fr; }
+  .mtile small { display: inline-flex; align-items: center; gap: 6px; } .mtile small .star { position: static; transform: none; width: 7px; height: 7px; }
   .mtile .mt-ico { font-size: 1.2rem; } .mtile b { font: 700 1.5rem var(--mono); color: #fff; } .mtile small { color: var(--muted); font-size: .76rem; }
   .mbar { display: block; width: 70%; height: 5px; margin-top: 4px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
   .mbar i { display: block; height: 100%; background: linear-gradient(90deg, #a78bfa, #ec4899); }
@@ -2480,25 +2482,44 @@ function mindView(b, k) {
   const real = list => list.filter(f => f.where !== "scratch");
   const changed = real(k.changed), changedSet = new Set(changed.map(f => f.path));
   const read = real(k.read).filter(f => !changedSet.has(f.path));
+  const scratchFiles = [...k.read, ...k.changed].filter(f => f.where === "scratch"), scratch = scratchFiles.length;
   const outside = [...read, ...changed].filter(f => f.where === "outside");
-  const pct = Math.min(100, Math.round(k.tokens / 200000 * 100));
-  const knows = [
-    ...k.loaded.map(f => f.type === "AutoMem"
-      ? `<button type="button" class="mchip mem" data-mem="${esc(f.path.replace(/\/[^/]*$/, ""))}" title="See what's in its memory">🧠 Memory</button>`
-      : `<span class="mchip note" title="${esc(f.path)}">📒 ${esc(LOADED[f.type] || "Notes")}</span>`),
-    ...shared.map(l => `<span class="mchip link" title="${esc(l.target)}">🔗 ${esc(short1(l.label))}</span>`)];
-  const tile = (key, icon, big, label, extra = "") => `<button type="button" class="mtile ${mindOpen === key ? "on" : ""}" ${key ? `data-mindtab="${key}"` : "disabled"}>
-      <span class="mt-ico">${icon}</span><b>${big}</b><small>${label}</small>${extra}</button>`;
-  const files = list => list.length ? `<div class="mfiles">${list.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("")}</div>` : "";
-  return `<div class="mind2">
-    <div class="mjob">“${esc(k.task || b.title)}”</div>
-    <div class="mknows">${knows.join("") || `<span class="mchip none">knew nothing extra at start</span>`}</div>
-    <div class="mtiles">
-      ${tile(changed.length ? "changed" : "", "✏️", changed.length, "files changed")}
-      ${tile(read.length ? "read" : "", "👀", read.length, "files looked at")}
-      ${tile("", "📦", pct + "%", "memory full", `<i class="mbar"><i style="width:${pct}%"></i></i>`)}
+  // stars: changed files on the inner ring, read files further out, outside ones at the edge
+  const star = (f, kind) => {
+    const h = hash(f.path), a = (h % 3600) / 10, band = kind === "changed" ? [.46, .62] : kind === "scratch" ? [.7, 1] : f.where === "outside" ? [.86, .96] : [.64, .86];
+    const r = band[0] + ((h >>> 12) % 100) / 100 * (band[1] - band[0]);
+    const x = 50 + Math.cos(a * Math.PI / 180) * r * 50, y = 50 + Math.sin(a * Math.PI / 180) * r * 50;
+    const cls = kind === "changed" ? "chg" : kind === "scratch" ? "scr" : f.where === "outside" ? "out" : f.where === "extra" ? "ext" : "rd";
+    const name = relTo(k.cwd, f.path), label = kind === "changed" && changed.length <= 6 ? `<em>${esc(f.path.split("/").pop())}</em>` : "";
+    return `<i class="star ${cls}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--s:${Math.min(3, 1 + Math.log2(f.times))}"
+      title="${kind === "changed" ? "Changed" : kind === "scratch" ? "Scratch (its temporary workspace)" : "Read"}${f.times > 1 ? ` ${f.times}×` : ""}: ${esc(name)}">${label}</i>`;
+  };
+  const stars = [...scratchFiles.slice(0, 90).map(f => star(f, "scratch")), ...read.slice(0, 140).map(f => star(f, "read")), ...changed.slice(0, 40).map(f => star(f, "changed"))].join("");
+  const loaded = k.loaded.map(f => ({ label: LOADED[f.type] || "Notes", tip: f.path, cls: "note", mem: f.type === "AutoMem" ? f.path.replace(/\/[^/]*$/, "") : "" }));
+  const halo = [...loaded, ...shared.map(l => ({ label: "🔗 " + short1(l.label), tip: l.target, cls: "link" }))];
+  const orbs = halo.map((o, i) => { const a = -90 + 360 * i / Math.max(halo.length, 1);
+    return o.mem ? `<button type="button" class="morb ${o.cls} memb" style="--a:${a}deg" data-mem="${esc(o.mem)}" title="See what's in its memory">🧠 ${esc(o.label)}</button>`
+      : `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
+  const WINDOW = 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
+  const list = (l) => l.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
+  return `<div class="mind" style="--pc:${esc(p.color)}">
+    <div class="mtop">
+      <div class="mtask"><small>Started with</small><b>${esc(k.task || b.title)}</b>
+        <small class="mwhere">in ${esc(short(k.start || k.cwd))}${k.start && k.cwd && k.start !== k.cwd ? ` → now ${esc(short(k.cwd))}` : ""}</small></div>
+      <div class="mfill" title="Its memory window holds about ${Math.round(k.tokens / 1000)}k tokens of this chat. When it fills up, Claude Code summarises older parts.">
+        <small>memory window</small><div class="bar"><i style="width:${pct}%"></i></div><b>≈${Math.round(k.tokens / 1000)}k</b></div>
     </div>
-    ${mindOpen === "changed" ? files(changed) : mindOpen === "read" ? files(read) : ""}
+    <div class="msky">
+      <div class="mring"></div>
+      ${stars}
+      <div class="mcore">${avatar(b)}</div>
+      ${orbs || `<span class="morb none" style="--a:-90deg" title="It read no notes when it started">no notes</span>`}
+    </div>
+    <div class="mtiles two">
+      <button type="button" class="mtile ${mindOpen === "changed" ? "on" : ""}" ${changed.length ? `data-mindtab="changed"` : "disabled"}><b>${changed.length}</b><small><i class="star chg"></i>files changed</small></button>
+      <button type="button" class="mtile ${mindOpen === "read" ? "on" : ""}" ${read.length ? `data-mindtab="read"` : "disabled"}><b>${read.length}</b><small><i class="star rd"></i>files looked at</small></button>
+    </div>
+    ${mindOpen === "changed" ? `<div class="mfiles">${list(changed)}</div>` : mindOpen === "read" ? `<div class="mfiles">${list(read)}</div>` : ""}
     <div class="mstatus ${outside.length ? "warn" : "ok"}">${outside.length ? `⚠ Went outside its folder: ${plural(outside.length, "file")}` : "✓ Stayed in its folder"}</div>
   </div>`;
 }
