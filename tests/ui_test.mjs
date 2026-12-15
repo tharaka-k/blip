@@ -54,7 +54,9 @@ page.on("console", m => { if (m.type() === "error" && !m.text().includes("status
 page.on("dialog", d => { errors.push("unexpected dialog: " + d.message()); d.dismiss(); });
 const post = (action, body) => fetch(URL + "api/" + action, { method: "POST", headers: { "X-Blip": "1" }, body: JSON.stringify(body) }).then(r => r.json());
 const toast = () => page.locator("#toast").textContent();
-const go = async hash => { await page.goto(URL + hash); await page.reload(); await page.waitForTimeout(700); };
+// Each visit starts on a project's Bots tab (the open tab is remembered in localStorage).
+const go = async hash => { await page.goto(URL + hash); await page.evaluate(() => localStorage.removeItem("blip:ptabs")); await page.reload(); await page.waitForTimeout(700); };
+const tab = async k => { await page.click(`[data-ptab=${k}]`); await page.waitForTimeout(100); };
 
 try {
   await check("home shows one lead bot and the name for each project, nothing else", async () => {
@@ -83,7 +85,9 @@ try {
     setState({ master_reply: `Newton wrote ten MCQs.\n[[tell ${S_PHYS} | Add answers]]` });
     await go("#/p/physics");
     assert(await page.locator("#hero .lead-me .bot").count() === 1, "lead bot missing in the header");
-    assert(await page.locator("#lead").isVisible(), "lead chat not visible");
+    assert(!(await page.locator("#lead").isVisible()), "lead chat should wait behind its tab");
+    await page.click("#hero .lead-me");
+    assert(await page.locator("#lead").isVisible(), "lead chat not visible after clicking the lead");
     await page.fill("#leadAsk", "What did the team do?");
     await page.keyboard.press("Enter");
     await until(async () => (await page.locator("#leadThread").innerText()).includes("Newton wrote ten MCQs."), "no answer from the lead", 10000);
@@ -98,6 +102,7 @@ try {
 
   await check("lead chat: new conversation, and none on the Unsorted page", async () => {
     await go("#/p/physics");
+    await tab("lead");
     await page.waitForTimeout(1200);
     await page.click("#leadNew");
     await until(() => !(config().leads || {}).physics, "lead conversation not reset");
@@ -118,6 +123,7 @@ try {
     const c = await until(() => calls().find(c => c.argv[0] === "-p"), "lead was not asked");
     assert(c.cwd === path.join(home, ".config/blip/leads/physics") && c.argv.at(-1) === "Is paper 3 finished?", JSON.stringify(c));
     await go("#/p/physics");
+    await tab("lead");
     await until(async () => (await page.locator("#leadThread").innerText()).includes("Is paper 3 finished?"), "question not shown on the project page", 10000);
   });
 
@@ -134,6 +140,8 @@ try {
     await go("#/p/physics");
     await page.locator(`.card[data-id="${S_PHYS}"]`).waitFor();
     assert((await page.locator(".card").count()) === 1, "physics should show exactly one bot");
+    assert(!(await page.locator("[data-quick]").first().isVisible()), "quick tasks should hide until the job box is used");
+    await page.click("#task");
     await page.locator("[data-quick]").first().click();
     assert(await page.locator("#task").inputValue() === "Make a paper", "quick task did not fill the box");
     await page.screenshot({ path: path.join(SHOTS, "project.png"), fullPage: true });
@@ -245,6 +253,7 @@ try {
 
   await check("project link and Claude-in-terminal buttons", async () => {
     await go("#/p/physics");
+    await tab("ctx");
     await page.locator("[data-open='https://example.com']").click();
     await until(() => calls().some(c => c.tool === "browser" && c.argv[0] === "https://example.com"), "link not opened");
     await page.click("[data-pterm=physics]");
@@ -306,6 +315,7 @@ try {
       JSON.stringify({ type: role, cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role, content: role === "user" ? text : [{ type: "text", text }] } })).join("\n") + "\n");
     setState({ simulate_bg: true, bg_replies: ["Wrote add().", "FAIL: add(2, 2) gave 5.", "Fixed it.", "All tests pass.\nAPPROVED"] });
     await go("#/p/physics");
+    await tab("flows");
     await page.locator("[data-newflow]").click();
     await until(async () => (await page.evaluate(() => location.hash)).startsWith("#/flow/"), "canvas page did not open");
     await page.locator("#fxCanvas").waitFor();
@@ -339,6 +349,7 @@ try {
     await until(async () => (await page.locator(".fx-log").innerText()).includes("FAIL: add(2, 2) gave 5."), "hand-off history missing");
     await page.screenshot({ path: path.join(SHOTS, "workflow-done.png") });
     await go("#/p/physics");
+    await tab("flows");
     assert((await page.locator("#flows .flowrow").innerText()).includes("Coder ⇄ Tester"), "project page doesn't list the workflow");
     await page.locator("#flows .flowrow").click();
     await page.locator("[data-fxact=delete]").click();
