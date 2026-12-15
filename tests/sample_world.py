@@ -26,7 +26,12 @@ PROJECTS = [
     {"id": "novel", "name": "Novel draft", "icon": "✍️", "color": "#8b5cf6", "folder": "~/work/novel",
      "about": "Chapters, character notes, editing passes", "tasks": ["Proofread the latest chapter"]},
     {"id": "shop", "name": "Shop website", "icon": "🛍️", "color": "#f97316", "folder": "~/work/shop",
-     "about": "Online store: product pages, checkout, SEO", "tasks": ["Run the test suite"]},
+     "about": "Online store: product pages, checkout, SEO", "tasks": ["Run the test suite"],
+     "links": [{"label": "Live shop", "target": "https://shop.example.com"},
+               {"label": "Design mockups", "target": "~/work/shop/design/mockups.pdf"},
+               {"label": "Product photos", "target": "~/work/shop/photos"},
+               {"label": "Price list", "target": "~/work/shop/prices.xlsx"},
+               {"label": "Payment docs", "target": "https://docs.example.com/payments"}]},
     {"id": "sales", "name": "Sales analysis", "icon": "📊", "color": "#06b6d4", "folder": "~/work/sales",
      "about": "Monthly reports, charts, forecasts"},
     {"id": "habit", "name": "Habit app", "icon": "📱", "color": "#22c55e", "folder": "~/work/habit",
@@ -112,6 +117,7 @@ class SampleWorld(World):
         cfg = {"projects": [dict(p) for p in PROJECTS], "sessions": {}, "bots": {}, "leads": {}}
         for p in PROJECTS:
             (self.home / p["folder"][2:]).mkdir(parents=True, exist_ok=True)
+            (self.home / p["folder"][2:] / "CLAUDE.md").write_text(f"# {p['name']}\n")
         for i, (key, chat) in enumerate([*LEAD_CHATS.items(), ("master", MASTER_CHAT)]):
             s = sid(100 + i)
             cwd = str(self.blip_home / "master" if key == "master" else self.blip_home / "leads" / key)

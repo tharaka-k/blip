@@ -246,6 +246,26 @@
   .stat.w b { color: var(--working); } .stat.d b { color: var(--done); } .stat.n b { color: var(--needs); }
   .hero .links { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
   .hero .links .btn:not(.primary) { background: rgba(0, 0, 0, .22); }
+  .context { margin: -6px 0 20px; padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
+             backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .ctx-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .ctx-head h3 { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
+  .ctx-head .n { font: .72rem var(--mono); color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, transparent); border-radius: 99px; padding: 2px 8px; }
+  .ctx-head .hint { color: var(--muted); font-size: .8rem; }
+  .ctx-head .btn { margin-left: auto; }
+  .ctx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .ctx { display: flex; align-items: center; gap: 12px; text-align: left; color: var(--text); cursor: pointer; padding: 12px 14px; border-radius: 16px;
+         background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); transition: border-color .2s, transform .2s, background .2s; font: inherit; }
+  .ctx:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); background: color-mix(in srgb, var(--pc) 10%, rgba(0, 0, 0, .22)); transform: translateY(-2px); }
+  .ctx .ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; font-size: 1.25rem; border-radius: 12px;
+              background: color-mix(in srgb, var(--pc) 18%, transparent); }
+  .ctx .txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .ctx .txt b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctx .txt small { color: var(--muted); font-size: .75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctx .txt em { font: normal .65rem var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--pc); margin-right: 6px; }
+  .ctx .go { color: var(--muted); opacity: 0; transition: opacity .2s; }
+  .ctx:hover .go { opacity: 1; }
+  .ctx-empty { color: var(--muted); font-size: .88rem; }
   .crew { display: flex; gap: 6px; align-items: flex-end; }
   .crew .member { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; cursor: pointer; }
   .crew .member .bot { --sz: 52px; }
@@ -784,8 +804,6 @@ function hero(p, list) {
   const links = [
     p.id !== "other" ? `<button class="btn" data-open="${esc(p.path)}">📂 Open folder</button>` : "",
     p.id !== "other" ? `<button class="btn" data-pterm="${esc(p.id)}">⌨️ Claude in terminal</button>` : "",
-    p.hasClaudeMd ? `<button class="btn" data-open="${esc((p.path || "") + "/CLAUDE.md")}">📄 Project notes</button>` : "",
-    ...(p.links || []).map(l => `<button class="btn" data-open="${esc(l.target)}">🔗 ${esc(l.label)}</button>`),
     p.id !== "other" ? `<button class="btn ghost" data-editproject="${esc(p.id)}" style="margin-left:auto">⚙️ Edit project</button>` : "",
   ].join("");
   return `<section class="hero" style="--pc:${esc(p.color)}">
@@ -806,6 +824,38 @@ function hero(p, list) {
         : `<div class="lead-me">${leadAvatar(p.id)}<small><b>${esc(leadName(p.id))}</b> · project lead</small></div>`}
     </div>
     <div class="links">${links}</div>
+  </section>${context(p)}`;
+}
+
+// The project's context: its notes (CLAUDE.md) and quick links, as tiles of their own under the hero.
+const EXT_ICON = { pdf: "📕", md: "📝", txt: "📝", doc: "📄", docx: "📄", xls: "📊", xlsx: "📊", csv: "📊", ppt: "📽️", pptx: "📽️",
+  png: "🖼️", jpg: "🖼️", jpeg: "🖼️", gif: "🖼️", svg: "🖼️", zip: "🗜️", py: "🐍", js: "📜", html: "🌐" };
+function contextItem(target, p) {
+  if (/^https?:\/\//i.test(target)) {
+    let host = target;
+    try { host = new URL(target).hostname.replace(/^www\./, ""); } catch (e) { }
+    return { icon: "🌐", kind: "Web", where: host };
+  }
+  const name = target.replace(/\/+$/, "").split("/").pop() || target;
+  const ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+  const base = [p.folder, short(p.path || "")].find(b => b && target.startsWith(b.replace(/\/+$/, "") + "/"));
+  return { icon: ext ? (EXT_ICON[ext] || "📄") : "📁", kind: ext ? ext.toUpperCase() : "Folder", where: base ? target.slice(base.replace(/\/+$/, "").length + 1) : short(target) };
+}
+function context(p) {
+  const items = [
+    ...(p.hasClaudeMd ? [{ label: "Project notes", target: (p.path || "") + "/CLAUDE.md", icon: "📒", kind: "Notes", where: "CLAUDE.md" }] : []),
+    ...(p.links || []).map(l => ({ label: l.label, target: l.target, ...contextItem(l.target, p) })),
+  ];
+  if (p.id === "other") return "";
+  const tiles = items.map(i => `<button class="ctx" data-open="${esc(i.target)}" title="${esc(i.target)}">
+      <span class="ico">${i.icon}</span>
+      <span class="txt"><b>${esc(i.label)}</b><small><em>${esc(i.kind)}</em>${esc(i.where)}</small></span>
+      <span class="go">↗</span></button>`).join("");
+  return `<section class="context" style="--pc:${esc(p.color)}">
+    <div class="ctx-head"><h3>Context</h3><span class="n">${items.length}</span>
+      <span class="hint">Notes and links for this project</span>
+      <button class="btn ghost" data-editproject="${esc(p.id)}">＋ Add link</button></div>
+    ${items.length ? `<div class="ctx-grid">${tiles}</div>` : `<div class="ctx-empty">No notes or links yet. Add past papers, docs or websites you use for this project.</div>`}
   </section>`;
 }
 
