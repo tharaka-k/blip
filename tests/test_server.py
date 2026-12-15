@@ -960,12 +960,15 @@ class Context(Base):
             {"type": "attachment", "cwd": p, "attachment": {"type": "instructions", "files": [{"path": p + "/CLAUDE.md", "type": "Project", "content": "x"}]}},
             {"type": "user", "cwd": p, "message": {"role": "user", "content": "Write ten MCQs"}},
             tool("Read", file_path=p + "/notes.txt"), tool("Read", file_path=p + "/notes.txt"), tool("Read", file_path="/etc/hosts"),
-            tool("Edit", file_path=p + "/paper.md"), tool("Bash", command="ls"), tool("WebSearch", query="waves")])
+            tool("Edit", file_path=p + "/paper.md"), tool("Bash", command="ls"), tool("WebSearch", query="waves"),
+            tool("Read", file_path=f"/tmp/claude-1000/-x/{S_PHYS}/scratchpad/shot.png")])
         code, k = W.get("/api/knows?id=" + S_PHYS)
         self.assertEqual(code, 200, k)
         self.assertEqual(k["task"], "Write ten MCQs")
         self.assertEqual(k["loaded"], [{"path": p + "/CLAUDE.md", "type": "Project"}])
-        self.assertEqual(k["read"], [{"path": "/etc/hosts", "times": 1, "where": "outside"}, {"path": p + "/notes.txt", "times": 2, "where": "inside"}])
+        self.assertEqual(k["read"], [{"path": "/etc/hosts", "times": 1, "where": "outside"}, {"path": p + "/notes.txt", "times": 2, "where": "inside"},
+                                     {"path": f"/tmp/claude-1000/-x/{S_PHYS}/scratchpad/shot.png", "times": 1, "where": "scratch"}])
+        self.assertEqual(k["start"], p)
         self.assertEqual(k["changed"], [{"path": p + "/paper.md", "times": 1, "where": "inside"}])
         self.assertEqual((k["commands"], k["web"], k["tokens"]), (1, 1, 1025))
         self.assertEqual(W.get("/api/knows?id=../../x")[0], 404)

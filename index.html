@@ -2338,17 +2338,21 @@ $("#dKnow").onclick = async () => {
     const r = await fetch("/api/knows?id=" + encodeURIComponent(id)), k = await r.json();
     if (!r.ok) throw new Error(k.error);
     if (openId !== id) return;
-    const p = proj(b.project), shared = (p.links || []).filter(l => l.share), out = k.read.filter(f => f.where === "outside");
+    const p = proj(b.project), shared = (p.links || []).filter(l => l.share);
+    const out = [...k.read, ...k.changed].filter(f => f.where === "outside"), scratch = [...k.read, ...k.changed].filter(f => f.where === "scratch");
+    const real = list => list.filter(f => f.where !== "scratch");
     const files = (list, cls) => list.slice(0, 14).map(f => `<span class="kf ${f.where}" title="${esc(f.path)}${f.times > 1 ? ` (${f.times}×)` : ""}">${esc(relTo(k.cwd, f.path))}</span>`).join("")
       + (list.length > 14 ? `<span class="kf more">+${list.length - 14} more</span>` : "");
     box.innerHTML = `<div class="kgrid">
       <div class="krow"><span class="klab">Started with</span><div class="ktask">${esc(k.task || b.title)}</div></div>
+      <div class="krow"><span class="klab">Started in</span><div><span class="kf">${esc(short(k.start || k.cwd))}</span>${k.start && k.cwd && k.start !== k.cwd ? `<small>→ now in ${esc(short(k.cwd))}</small>` : ""}</div></div>
       <div class="krow"><span class="klab">Read at start</span><div>${k.loaded.length ? k.loaded.map(f => `<span class="kf note" title="${esc(f.path)}">${esc(LOADED[f.type] || f.type || "Notes")}</span>`).join("") : `<small>no notes</small>`}</div></div>
       ${shared.length ? `<div class="krow"><span class="klab">Shared links</span><div>${shared.map(l => `<span class="kf link" title="${esc(l.target)}">🔗 ${esc(l.label)}</span>`).join("")}
         <small>${b.live?.kind === "interactive" ? "not in a terminal session" : "sent with each message from Blip"}</small></div></div>` : ""}
-      <div class="krow"><span class="klab">Looked at ${k.read.length}</span><div>${files(k.read) || "<small>nothing yet</small>"}</div></div>
-      <div class="krow"><span class="klab">Changed ${k.changed.length}</span><div>${files(k.changed) || "<small>nothing</small>"}</div></div>
-      <div class="kfoot">${out.length ? `<span class="kwarn">⚠ ${plural(out.length, "file")} outside the project</span>` : `<span class="kok">✓ stayed inside the project</span>`}
+      <div class="krow"><span class="klab">Looked at ${real(k.read).length}</span><div>${files(real(k.read)) || "<small>nothing yet</small>"}</div></div>
+      <div class="krow"><span class="klab">Changed ${real(k.changed).length}</span><div>${files(real(k.changed)) || "<small>nothing</small>"}</div></div>
+      ${scratch.length ? `<div class="krow"><span class="klab">Scratch</span><div><small title="Claude Code gives each session a temporary folder for drafts, test images and command output. It's deleted later and isn't your project.">${plural(scratch.length, "file")} in its own temporary workspace</small></div></div>` : ""}
+      <div class="kfoot">${out.length ? `<span class="kwarn" title="${esc(out.slice(0, 20).map(f => f.path).join("\n"))}">⚠ ${plural(out.length, "file")} outside the project</span>` : `<span class="kok">✓ stayed inside the project</span>`}
         · ${plural(k.commands, "command")} · ${plural(k.web, "web lookup")}${k.tokens ? ` · ≈${Math.round(k.tokens / 1000)}k tokens in its memory window` : ""}</div></div>`;
   } catch (e) { box.innerHTML = `<div class="meta">Couldn't read it: ${esc(e.message)}</div>`; }
 };

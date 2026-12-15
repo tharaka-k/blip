@@ -436,7 +436,7 @@ def knows(sid):
     files = list(SESSIONS_DIR.glob(f"*/{sid}.jsonl")) if UUID_RE.fullmatch(sid or "") else []
     if not files:
         raise ValueError("Session not found")
-    loaded, read, changed, task, cwd, tokens, commands, web = {}, {}, {}, "", "", 0, 0, 0
+    loaded, read, changed, task, cwd, start, tokens, commands, web = {}, {}, {}, "", "", "", 0, 0, 0
     with open(files[0], errors="replace") as fh:
         for line in fh:
             try:
@@ -446,6 +446,7 @@ def knows(sid):
             if not isinstance(d, dict) or d.get("isSidechain"):
                 continue
             cwd = d.get("cwd") or cwd
+            start = start or d.get("cwd") or ""
             a = d.get("attachment") or {}
             if d.get("type") == "attachment" and a.get("type") == "instructions":
                 for f in a.get("files") or []:
@@ -478,13 +479,15 @@ def knows(sid):
     extra = [x["value"] for x in reach_view(root or "/")["dirs"]] if root else []
     def where(f):
         f = os.path.normpath(os.path.join(root, f)) if root else f
+        if f"/{sid}/" in f and re.match(r"/tmp/claude-\d+/", f):  # its own scratch space and task output
+            return "scratch"
         if root and (f == root or f.startswith(root + os.sep)):
             return "inside"
         if any(f == os.path.expanduser(x) or f.startswith(os.path.expanduser(x).rstrip("/") + os.sep) for x in extra):
             return "extra"
         return "outside"
     rows = lambda dct: sorted(({"path": k, "times": v, "where": where(k)} for k, v in dct.items()), key=lambda r: r["path"])[:300]
-    return {"cwd": cwd, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
+    return {"cwd": cwd, "start": start, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
             "read": rows(read), "changed": rows(changed), "commands": commands, "web": web, "tokens": tokens}
 
 
