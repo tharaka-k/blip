@@ -1,0 +1,329 @@
+// Clicks through Blip's page in a headless Chrome against the fake world (tests/world.py).
+// Needs playwright-core and Chrome or Chromium:
+//   PLAYWRIGHT_CORE=/path/to/node_modules/playwright-core node tests/ui_test.mjs
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PORT = 8797, URL = `http://localhost:${PORT}/`;
+const S_PHYS = "11111111-1111-4111-8111-111111111111", S_WAIT = "33333333-3333-4333-8333-333333333333";
+const SHOTS = process.env.SHOTS || path.join(HERE, "..", ".ui-shots");
+fs.mkdirSync(SHOTS, { recursive: true });
+
+// ----- the fake world -----
+const world = spawn("python3", [path.join(HERE, "world.py"), String(PORT)], { stdio: ["ignore", "pipe", "inherit"] });
+const home = await new Promise((ok, fail) => {
+  world.stdout.on("data", d => { const m = /fake home (\S+)\)/.exec(String(d)); if (m) ok(m[1]); });
+  setTimeout(() => fail(new Error("world did not start")), 10000);
+});
+const root = path.dirname(home), stateDir = path.join(root, "state");
+const config = () => JSON.parse(fs.readFileSync(path.join(home, ".config/blip/config.json"), "utf8"));
+const calls = () => fs.readFileSync(path.join(stateDir, "calls.jsonl"), "utf8").split("\n").filter(Boolean).map(JSON.parse)
+  .filter(c => c.argv[0] !== "agents");
+const clearCalls = () => fs.writeFileSync(path.join(stateDir, "calls.jsonl"), "");
+const setState = kw => { const f = path.join(stateDir, "state.json"); fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), ...kw })); };
+
+// ----- tiny test runner -----
+const results = [];
+let savedConfig = null;
+const errors = [];
+async function check(name, fn) {
+  clearCalls();
+  try { await fn(); results.push(["ok", name]); console.log("  ok   " + name); }
+  catch (e) { results.push(["FAIL", name, e.message]); console.log("  FAIL " + name + "\n       " + e.message.split("\n")[0]); }
+}
+const assert = (c, msg) => { if (!c) throw new Error(msg); };
+const until = async (fn, msg, ms = 6000) => {
+  const end = Date.now() + ms;
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() > end) throw new Error("timed out: " + msg); await new Promise(r => setTimeout(r, 100)); }
+};
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: true });
+const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+page.on("pageerror", e => errors.push("page error: " + e.message));
+// 400s are expected: some steps test error messages on purpose.
+page.on("console", m => { if (m.type() === "error" && !m.text().includes("status of 400")) errors.push("console: " + m.text()); });
+page.on("dialog", d => { errors.push("unexpected dialog: " + d.message()); d.dismiss(); });
+const post = (action, body) => fetch(URL + "api/" + action, { method: "POST", headers: { "X-Blip": "1" }, body: JSON.stringify(body) }).then(r => r.json());
+const toast = () => page.locator("#toast").textContent();
+const go = async hash => { await page.goto(URL + hash); await page.reload(); await page.waitForTimeout(700); };
+
+try {
+  await check("home shows one lead bot and the name for each project, nothing else", async () => {
+    await go("#/");
+    const blocks = page.locator(".block.leadblock:not(.new)");
+    assert(await blocks.count() === 2, "expected 2 project blocks, got " + await blocks.count());
+    for (let i = 0; i < 2; i++) {
+      const b = blocks.nth(i);
+      assert(await b.locator(".bot").count() === 1, "block should show exactly one bot");
+      const text = (await b.innerText()).replace(/\s+/g, " ").trim();
+      assert(["Physics", "Sub", "working Sub", "needs you Sub", "working Physics", "needs you Physics"].includes(text), "block text: " + text);
+    }
+    assert(await page.locator("#view .card").count() === 0, "home should not list bot cards");
+    assert((await page.locator(".unsorted-link").innerText()).includes("not in a project"), "no link to the unsorted bots");
+    await page.screenshot({ path: path.join(SHOTS, "home.png"), fullPage: true });
+  });
+
+  await check("the lead's mood follows its team", async () => {
+    await go("#/");
+    // the sub project has a bot open in a terminal and busy
+    assert((await page.locator('.block.leadblock[href="#/p/sub"] .say').innerText()).includes("working"), "sub lead should look busy");
+    assert(await page.locator('.block.leadblock[href="#/p/physics"] .say').count() === 0, "physics lead should be calm");
+  });
+
+  await check("talk to a project's lead on its page", async () => {
+    setState({ master_reply: `Newton wrote ten MCQs.\n[[tell ${S_PHYS} | Add answers]]` });
+    await go("#/p/physics");
+    assert(await page.locator("#hero .lead-me .bot").count() === 1, "lead bot missing in the header");
+    assert(await page.locator("#lead").isVisible(), "lead chat not visible");
+    await page.fill("#leadAsk", "What did the team do?");
+    await page.keyboard.press("Enter");
+    await until(async () => (await page.locator("#leadThread").innerText()).includes("Newton wrote ten MCQs."), "no answer from the lead", 10000);
+    const c = calls().find(c => c.argv[0] === "-p");
+    assert(c.cwd === path.join(home, ".config/blip/leads/physics"), "lead ran in " + c.cwd);
+    assert(await page.locator("#leadThread [data-act=tell]").count() === 1, "no Send button in the lead's answer");
+    await page.screenshot({ path: path.join(SHOTS, "lead.png"), fullPage: true });
+    clearCalls();
+    await page.click("#leadThread [data-act=tell]");
+    await until(() => calls().some(c => c.argv.join(" ") === `--bg --resume ${S_PHYS} -- Add answers`), "tell action did not send");
+  });
+
+  await check("lead chat: new conversation, and none on the Unsorted page", async () => {
+    await go("#/p/physics");
+    await page.waitForTimeout(1200);
+    await page.click("#leadNew");
+    await until(() => !(config().leads || {}).physics, "lead conversation not reset");
+    await go("#/p/other");
+    assert(!(await page.locator("#lead").isVisible()), "Unsorted should have no lead");
+  });
+
+  await check("Blip hands a question to a project's lead", async () => {
+    setState({ master_reply: "Physics should check this.\n[[ask physics | Is paper 3 finished?]]" });
+    await go("#/ask");
+    await page.locator("#summon").click().catch(() => {});
+    await page.fill("#ask", "Is paper 3 done?");
+    await page.keyboard.press("Enter");
+    await until(async () => (await page.locator("#thread [data-act=ask]").count()) === 1, "no Ask-the-lead button", 10000);
+    await page.screenshot({ path: path.join(SHOTS, "ask-lead.png"), fullPage: true });
+    clearCalls();
+    await page.click("#thread [data-act=ask]");
+    const c = await until(() => calls().find(c => c.argv[0] === "-p"), "lead was not asked");
+    assert(c.cwd === path.join(home, ".config/blip/leads/physics") && c.argv.at(-1) === "Is paper 3 finished?", JSON.stringify(c));
+    await go("#/p/physics");
+    await until(async () => (await page.locator("#leadThread").innerText()).includes("Is paper 3 finished?"), "question not shown on the project page", 10000);
+  });
+
+  await check("HTML in a session title is shown as text, never run", async () => {
+    for (const h of ["#/", "#/p/other"]) {
+      await go(h);
+      assert(await page.evaluate(() => window.__xss) === undefined, "the title's onerror ran on " + h);
+      assert(await page.locator('img[src="x"]').count() === 0, "an <img> from a title got into the page on " + h);
+    }
+    assert((await page.locator("main").innerText()).includes('Title <img src=x onerror="window.__xss=1"> & "quotes"'), "title text not shown literally");
+  });
+
+  await check("project page lists its bot and the quick task fills the job box", async () => {
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_PHYS}"]`).waitFor();
+    assert((await page.locator(".card").count()) === 1, "physics should show exactly one bot");
+    await page.locator("[data-quick]").first().click();
+    assert(await page.locator("#task").inputValue() === "Make a paper", "quick task did not fill the box");
+    await page.screenshot({ path: path.join(SHOTS, "project.png"), fullPage: true });
+  });
+
+  await check("Start bot runs claude --bg in the project folder", async () => {
+    await go("#/p/physics");
+    await page.fill("#task", "Write a marking scheme");
+    await page.fill("#name", "Marker");
+    await page.click("#composer button[type=submit]");
+    const c = await until(() => calls().find(c => c.argv[0] === "--bg"), "no claude --bg call");
+    assert(JSON.stringify(c.argv) === JSON.stringify(["--bg", "-n", "Marker", "--", "Write a marking scheme"]), "argv " + JSON.stringify(c.argv));
+    assert(c.cwd === path.join(home, "work/physics"), "cwd " + c.cwd);
+    await until(async () => (await page.locator("#task").inputValue()) === "", "job box not cleared after starting");
+  });
+
+  await check("Terminal button opens a terminal resuming the bot", async () => {
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=terminal]`).click();
+    const c = await until(() => calls().find(c => c.tool === "gnome-terminal"), "no terminal opened");
+    assert(c.argv.slice(-2).join(" ") === "--resume " + S_PHYS, "argv " + JSON.stringify(c.argv));
+    assert(c.gnome_screen === null, "terminal inherited a stale GNOME_TERMINAL_SCREEN");
+    await until(async () => (await toast()).includes("Opened"), "no 'Opened' toast");
+  });
+
+  await check("a broken terminal shows an error instead of 'Opened'", async () => {
+    fs.writeFileSync(path.join(stateDir, "tool_exit.json"), '{"gnome-terminal": 1}');
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=terminal]`).click();
+    await until(async () => (await toast()).includes("simulated failure"), "error toast not shown");
+    fs.unlinkSync(path.join(stateDir, "tool_exit.json"));
+  });
+
+  await check("chat panel shows the conversation and sends a reply", async () => {
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=chat]`).click();
+    await until(async () => (await page.locator("#msgs").innerText()).includes("Here are ten questions."), "transcript not shown");
+    await page.fill("#sendText", "Now make it harder");
+    await page.click("#send button[type=submit]");
+    const c = await until(() => calls().find(c => c.argv[0] === "--bg"), "message not sent");
+    assert(c.argv.join(" ") === `--bg --resume ${S_PHYS} -- Now make it harder`, "argv " + c.argv.join(" "));
+    await page.screenshot({ path: path.join(SHOTS, "chat.png") });
+  });
+
+  await check("renaming a bot in the chat panel saves the name", async () => {
+    await page.click("#dName");
+    await page.keyboard.type("Newton");
+    await page.keyboard.press("Enter");
+    await until(() => config().bots[S_PHYS]?.name === "Newton", "name not saved");
+    await go("#/p/physics");
+    assert((await page.locator("main").innerText()).includes("Newton"), "new name not shown on the card");
+  });
+
+  await check("moving a bot to another project", async () => {
+    await go("#/p/other");
+    await page.locator(`.card[data-id="${S_WAIT}"] [data-a=chat]`).click();
+    await page.selectOption("#dProject", "sub");
+    await until(() => config().sessions[S_WAIT] === "sub", "move not saved");
+    await page.keyboard.press("Escape");
+    await go("#/p/sub");
+    assert(await page.locator(`.card[data-id="${S_WAIT}"]`).count() === 1, "bot not shown in its new project");
+  });
+
+  await check("waiting bot: reply stops it and continues the same session", async () => {
+    await go("#/p/sub");
+    await page.locator(`.card[data-id="${S_WAIT}"] [data-a=chat]`).click();
+    await page.fill("#sendText", "yes go ahead");
+    await page.click("#send button[type=submit]");
+    await until(() => calls().some(c => c.argv[0] === "--bg"), "reply not sent", 10000);
+    const seq = calls().filter(c => c.tool === "claude").map(c => c.argv.slice(0, 2).join(" "));
+    assert(seq[0] === "stop bg-wait" && seq[1] === "--bg --resume", "calls " + JSON.stringify(seq));
+    await page.keyboard.press("Escape");
+  });
+
+  await check("Stop and Logs on background bots", async () => {
+    await go("#/p/other");
+    const busy = page.locator('.card[data-id="55555555-5555-4555-8555-555555555555"]');
+    await busy.locator("[data-a=logs]").click();
+    await until(async () => (await page.locator("#msgs").innerText()).includes("log line for bg-busy"), "logs not shown");
+    await page.keyboard.press("Escape");
+    await busy.locator("[data-a=stop]").click();
+    await until(() => calls().some(c => c.argv.join(" ") === "stop bg-busy"), "stop not called");
+  });
+
+  await check("filter chips and search on a project page", async () => {
+    await go("#/p/other");
+    const before = await page.locator(".card").count();
+    await page.fill("#search2", "printer");
+    await page.waitForTimeout(300);
+    const after = await page.locator(".card").count();
+    assert(before > 1 && after === 0 || after === 1, `search: ${before} -> ${after} cards`);
+    await page.fill("#search2", "");
+    await page.locator('[data-f="done"]').click();
+    await page.waitForTimeout(200);
+    const states = await page.locator(".card").evaluateAll(cs => cs.map(c => c.className));
+    assert(states.length >= 1 && states.every(c => c.includes("s-done")), "done filter shows " + JSON.stringify(states));
+  });
+
+  await check("edit a project in the dialog", async () => {
+    await go("#/p/physics");
+    await page.click("[data-editproject=physics]");
+    await page.fill("#projForm [name=about]", "Edited from the UI");
+    await page.fill("#projForm [name=links]", "Docs | https://example.com\nbroken line");
+    await page.click("#projForm button[value=save]");
+    await until(() => config().projects[0].about === "Edited from the UI", "edit not saved");
+    assert(JSON.stringify(config().projects[0].links) === '[{"label":"Docs","target":"https://example.com"}]', "links " + JSON.stringify(config().projects[0].links));
+    await until(async () => (await page.locator("main").innerText()).includes("Edited from the UI"), "new description not shown");
+  });
+
+  await check("project link and Claude-in-terminal buttons", async () => {
+    await go("#/p/physics");
+    await page.locator("[data-open='https://example.com']").click();
+    await until(() => calls().some(c => c.tool === "browser" && c.argv[0] === "https://example.com"), "link not opened");
+    await page.click("[data-pterm=physics]");
+    await until(() => calls().some(c => c.tool === "gnome-terminal"), "project terminal not opened");
+  });
+
+  await check("first run: welcome page suggests folders, one becomes a project", async () => {
+    const cfgFile = path.join(home, ".config/blip/config.json");
+    savedConfig = fs.readFileSync(cfgFile, "utf8");
+    fs.writeFileSync(cfgFile, JSON.stringify({ projects: [], sessions: {}, bots: {} }));
+    await go("#/");
+    assert((await page.locator("#intro").innerText()).includes("as a team of bots"), "welcome page not shown");
+    await page.screenshot({ path: path.join(SHOTS, "welcome.png"), fullPage: true });
+    const sug = page.locator("[data-suggest]").first();
+    await sug.waitFor({ timeout: 5000 });
+    await sug.click();
+    assert(await page.locator("#projForm [name=folder]").inputValue() === "~/misc", "folder not prefilled");
+    await page.click("#projForm button[value=save]");
+    await until(() => config().projects.some(p => p.folder === "~/misc"), "project not created");
+    await until(() => page.url().includes("#/p/misc"), "did not go to the new project: " + page.url());
+  });
+
+  await check("remove a project", async () => {
+    await go("#/p/misc");
+    await page.click("[data-editproject=misc]");
+    await page.click("#projDelete");
+    await until(() => !config().projects.some(p => p.id === "misc"), "project not removed");
+  });
+
+  await check("phone-size welcome page has no sideways scrolling", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await go("#/");
+    const w = await page.evaluate(() => document.documentElement.scrollWidth);
+    const wide = await page.evaluate(() => [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().right > 392)
+      .slice(0, 4).map(e => `${e.tagName.toLowerCase()}#${e.id}.${[...e.classList].join(".")} right=${Math.round(e.getBoundingClientRect().right)}`));
+    await page.screenshot({ path: path.join(SHOTS, "phone-welcome.png"), fullPage: true });
+    await page.setViewportSize({ width: 1360, height: 900 });
+    fs.writeFileSync(path.join(home, ".config/blip/config.json"), savedConfig);
+    assert(w <= 392, `welcome page is ${w}px wide on a 390px screen: ${wide.join(", ")}`);
+  });
+
+  await check("Ask Blip: question, answer, and its action button", async () => {
+    await post("master-new", {});
+    setState({ master_reply: `The printer bot needs you.\n[[tell ${S_WAIT} | Yes, go ahead]]\n[[start physics | Check paper 3]]` });
+    await go("#/ask");
+    await page.locator("#summon").click().catch(() => {});
+    await page.fill("#ask", "Who needs me?");
+    await page.keyboard.press("Enter");
+    await until(async () => (await page.locator("#thread").innerText()).includes("The printer bot needs you."), "no answer", 10000);
+    assert(await page.locator("[data-act=tell]").count() === 1, "no Send button for the tell line");
+    assert(await page.locator("[data-act=start]").count() === 1, "no Start button for the start line");
+    await page.screenshot({ path: path.join(SHOTS, "ask.png"), fullPage: true });
+    await page.click("[data-act=start]");
+    const c = await until(() => calls().find(c => c.argv[0] === "--bg"), "start action did nothing");
+    assert(c.argv.join(" ") === "--bg -- Check paper 3" && c.cwd === path.join(home, "work/physics"), JSON.stringify(c));
+    await until(async () => (await page.locator("[data-act=start]").textContent()).includes("Started"), "button not marked done");
+  });
+
+  await check("Ask Blip: new conversation", async () => {
+    await page.waitForTimeout(1500);
+    await page.click("#masterNew");
+    await until(() => !config().master, "master conversation not reset");
+  });
+
+  await check("phone-size screen has no sideways scrolling", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const h of ["#/", "#/p/physics", "#/p/other"]) {
+      await go(h);
+      const w = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert(w <= 392, `${h} is ${w}px wide on a 390px screen`);
+    }
+    await page.screenshot({ path: path.join(SHOTS, "phone.png"), fullPage: true });
+    await page.setViewportSize({ width: 1360, height: 900 });
+  });
+
+  await check("no errors in the browser console", async () => {
+    assert(errors.length === 0, errors.join("\n"));
+  });
+} finally {
+  await browser.close();
+  world.kill();
+}
+const failed = results.filter(r => r[0] === "FAIL");
+console.log(`\n${results.length - failed.length} passed, ${failed.length} failed. Screenshots in ${SHOTS}`);
+process.exit(failed.length ? 1 : 0);

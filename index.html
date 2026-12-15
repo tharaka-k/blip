@@ -53,7 +53,7 @@
   .tnav a.ask.on { background: #fff; color: #0b1024; }
 
   main { width: min(1240px, 100%); margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px) 70px; }
-  .page-home #crumb, .page-home #hero, .page-home #composer { display: none; }
+  .page-home #crumb, .page-home #hero, .page-home #composer, .page-home #lead, .page-ask #lead { display: none; }
   .page-project #intro, .page-project #dive, .page-project #void { display: none; }
   .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
 
@@ -101,6 +101,29 @@
   .block .family .more { font-size: 12px; color: var(--muted); margin-left: 10px; align-self: center; }
   .block.new { --tc: #7c8cff; border-style: dashed; place-items: center; justify-content: center; align-items: center; color: var(--muted); background: transparent; box-shadow: none; min-height: 236px; }
   .block.new::after { opacity: .12; }
+  /* home: one lead bot per project, and its name */
+  .blocks.leads { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: 30px; }
+  .block.leadblock { align-items: center; justify-content: center; gap: 16px; min-height: 250px; text-align: center; }
+  .block.leadblock .bot { --sz: 104px; z-index: 1; }
+  .block.leadblock b { position: relative; z-index: 1; font-size: 1.25rem; }
+  .block.leadblock .say { position: absolute; top: 16px; right: 16px; z-index: 1; font-family: var(--mono); font-size: .7rem; letter-spacing: .06em;
+    padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 20%, transparent); color: var(--c); }
+  .block.leadblock.new { min-height: 250px; }
+  .unsorted-link { display: inline-block; margin-top: 18px; color: var(--muted); font-size: .9rem; }
+  .unsorted-link:hover { color: var(--text); }
+  /* project page: the lead bot and its conversation */
+  .lead-me { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .lead-me .bot { --sz: 92px; }
+  .lead-me small { font-size: .78rem; color: #c4c9e4; }
+  .lead-me small b { color: #fff; }
+  #lead { margin: -6px 0 22px; padding: 16px 18px; border-radius: 22px; border: 1px solid var(--line); background: rgba(0, 0, 0, .18); }
+  #leadThread { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; max-height: 460px; overflow-y: auto; }
+  #leadThread:empty { display: none; }
+  #leadThread .msg.err { background: rgba(244, 114, 182, .12); border: 1px solid rgba(244, 114, 182, .4); color: #ffc2d6; }
+  #leadForm { display: flex; gap: 10px; align-items: flex-end; }
+  #leadAsk { flex: 1; min-height: 44px; max-height: 160px; resize: none; }
+  #leadNote { margin-top: 8px; font-size: .8rem; color: var(--muted); }
+  #leadNote button { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 0; }
 
   /* ---------- the dive cue ---------- */
   .dive { display: flex; flex-direction: column; align-items: center; margin: 60px auto 0; background: none; border: 0; cursor: pointer; color: var(--muted); }
@@ -228,7 +251,8 @@
   .crew .member .bot { --sz: 52px; }
   .crew .member:first-child .bot { --sz: 66px; }
   .crew .member small { font-size: .72rem; color: #c4c9e4; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .suggest { display: grid; gap: 10px; margin-top: 18px; }
+  .suggest { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 18px; }
+  .suggest .row .meta { overflow-wrap: anywhere; }
   .suggest .row { display: flex; align-items: center; gap: 12px; background: rgba(0, 0, 0, .22); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; text-align: left; }
   .suggest .row .grow { flex: 1; min-width: 0; }
 
@@ -427,6 +451,14 @@
   <!-- project page -->
   <div id="crumb"><a href="#/">← All projects</a><span>/</span><b id="crumbName"></b></div>
   <div id="hero"></div>
+  <section id="lead">
+    <div id="leadThread"></div>
+    <form id="leadForm">
+      <textarea id="leadAsk" class="field" rows="1"></textarea>
+      <button class="btn primary" type="submit" id="leadBtn">Ask</button>
+    </form>
+    <div id="leadNote"></div>
+  </section>
   <form class="composer" id="composer">
     <div class="quick" id="quick"></div>
     <textarea id="task"></textarea>
@@ -531,6 +563,7 @@ const OTHER = { id: "other", name: "Unsorted", icon: "📥", color: "#7d8394", f
 const PALETTE = ["#5b8def", "#a77bf3", "#f2a33a", "#3fbf7f", "#ef5a6f", "#e8875b", "#38c3d6", "#d8c24a"];
 let bots = [], projects = [], home = "", openId = null, filter = "all", suggestionsCache = null;
 let master = { messages: [], busy: false, version: 0 }, pendingAsk = null;
+let leads = {}, leadConv = null, pendingLead = null;  // project leads: status of all, conversation of the open project
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const short = p => home && (p === home || p.startsWith(home + "/")) ? "~" + p.slice(home.length) : p;
@@ -610,6 +643,17 @@ function avatar(b, extraClass = "") {
 }
 // The master bot is the same round bot as all the others, in white.
 const masterAvatar = () => avatar({ sessionId: "blip-master", project: "other", state: master.busy || pendingAsk ? "working" : "awake" }, "master");
+// Each project has a lead bot. Its mood shows how its team is doing.
+function leadMood(pid) {
+  if (leads[pid]?.busy || (pendingLead && pendingLead.project === pid)) return "working";
+  const team = bots.filter(b => b.project === pid);
+  if (team.some(b => b.state === "needs-you")) return "needs-you";
+  if (team.some(b => b.state === "working")) return "working";
+  return "awake";
+}
+const LEAD_NAMES = ["Atlas", "Orion", "Polaris", "Juniper", "Sage", "Comet", "Titan", "Aurora", "Cosmo", "Maple", "Onyx", "Indigo", "Saturn", "Cedar", "Halley", "Lyra"];  // same list as the server
+const leadName = pid => leads[pid]?.name || LEAD_NAMES[hash("lead-" + pid + "name") % LEAD_NAMES.length];
+const leadAvatar = pid => avatar({ sessionId: "lead-" + pid, project: pid, state: leadMood(pid) }, "lead");
 // Bots look at your mouse when it is near them.
 const LOOK = ".card, .block, .hero, #drawer .head, .void-in, .top, .hit";
 document.addEventListener("mousemove", e => {
@@ -641,8 +685,11 @@ setInterval(tickTimes, 20000);
 
 async function load() {
   try {
-    const [j, m] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json())]);
-    bots = j.bots; projects = j.projects; home = j.home; master = m;
+    const r = route(), pid = r.page === "project" && r.id !== "other" ? r.id : null;
+    const [j, m, l] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json()),
+      pid ? fetch("/api/master?project=" + encodeURIComponent(pid)).then(r => r.ok ? r.json() : null) : null]);
+    bots = j.bots; projects = j.projects; home = j.home; master = m; leads = j.leads || {};
+    leadConv = l ? { ...l, project: pid } : null;
     render();
     if (openId) refreshDrawer(false);
   } catch { toast("Can't reach the dashboard server. Run `blip` in a terminal.", true); }
@@ -661,6 +708,7 @@ function render() {
   renderVoid(r.page);
   if (r.page === "home") renderHome();
   if (r.page === "project") renderProject(proj(r.id));
+  renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
   tickTimes();
 }
 
@@ -671,25 +719,17 @@ function renderHome() {
     : working ? `<span class="eyebrow"><i></i>${working} working right now</span>` : `<span class="eyebrow"><i></i>All quiet</span>`;
   if (!projects.length) { renderWelcome(pulse); return; }
   setHTML($("#intro"), `${pulse}<h1>Your bots, <span class="gtext">sorted.</span></h1>
-    <p>Pick a project to go in. Every Claude Code session is a bot inside it. Lost something? Ask Blip below.</p>`);
-  const shown = allProjects().filter(p => p.id !== "other" || byP("other").length);
+    <p>Each project has a lead bot that looks after its bots. Blip, the white bot, coordinates the leads. Pick a project to go in.</p>`);
+  const unsorted = byP("other").length;
   setHTML($("#view"),
-    (needs.length ? `<div class="sec"><h2>Waiting for you</h2><small>${needs.length}</small></div><div class="grid">${needs.map(b => card(b, true)).join("")}</div>` : "") +
-    `<div class="sec"><h2>Projects</h2><small>${projects.length}</small></div>
-     <div class="blocks">${shown.map(block).join("")}<div class="block new" data-newproject>＋ New project</div></div>`);
+    `<div class="blocks leads">${projects.map(block).join("")}<div class="block leadblock new" data-newproject>＋ New project</div></div>` +
+    (unsorted ? `<a class="unsorted-link" href="#/p/other">📥 ${plural(unsorted, "bot")} not in a project yet →</a>` : ""));
 }
 
 function block(p) {
-  const list = bots.filter(b => b.project === p.id);
-  const n = s => list.filter(b => b.state === s).length;
-  const last = list.length ? `<span data-t="${Math.max(...list.map(b => b.updated))}"></span>` : "never";
-  const fam = [...list].sort((a, b) => (active(b) - active(a)) || b.updated - a.updated).slice(0, 6);
-  return `<a class="block" style="--tc:${esc(p.color)}" href="#/p/${encodeURIComponent(p.id)}">
-    <span class="ico">${esc(p.icon)}</span><span class="go">→</span>
-    <b>${esc(p.name)}</b><span class="about">${esc(p.about || "")}</span>
-    <span class="family">${fam.map(b => avatar(b)).join("")}${list.length > fam.length ? `<span class="more">+${list.length - fam.length}</span>` : ""}</span>
-    <span class="nums">${n("needs-you") ? `<span class="n">${n("needs-you")} need you</span>` : ""}${n("working") ? `<span class="w">${n("working")} working</span>` : ""}${n("done") ? `<span class="d">${n("done")} done</span>` : ""}
-      <span>${plural(list.length, "bot")}</span><span>${last}</span></span></a>`;
+  const mood = leadMood(p.id), say = { working: "working", "needs-you": "needs you" }[mood];
+  return `<a class="block leadblock" style="--tc:${esc(p.color)}" href="#/p/${encodeURIComponent(p.id)}" title="${esc(leadName(p.id))}, lead of ${esc(p.name)}">
+    ${say ? `<span class="say" style="--c:${STATES[mood].c}">${say}</span>` : ""}${leadAvatar(p.id)}<b>${esc(p.name)}</b></a>`;
 }
 
 async function renderWelcome(pulse) {
@@ -762,7 +802,8 @@ function hero(p, list) {
           <div class="stat"><b style="font-size:.95rem;padding-top:5px">${last}</b><span>last activity</span></div>
         </div>
       </div>
-      <div class="crew">${crew.map(b => `<div class="member" data-id="${b.sessionId}" title="${esc(botName(b))}: ${esc(b.title)}">${avatar(b)}<small>${esc(botName(b))}</small></div>`).join("")}</div>
+      ${p.id === "other" ? `<div class="crew">${crew.map(b => `<div class="member" data-id="${b.sessionId}" title="${esc(botName(b))}: ${esc(b.title)}">${avatar(b)}<small>${esc(botName(b))}</small></div>`).join("")}</div>`
+        : `<div class="lead-me">${leadAvatar(p.id)}<small><b>${esc(leadName(p.id))}</b> · project lead</small></div>`}
     </div>
     <div class="links">${links}</div>
   </section>`;
@@ -812,7 +853,7 @@ function renderThread() {
 }
 // Turn the master's [[tell ID | text]] / [[start PROJECT | text]] lines into buttons.
 function withActs(html) {
-  return html.replace(/\n*\[\[(tell|start|stop)\s+([\w.-]+)\s*\|\s*([\s\S]*?)\]\]\n*/g, (all, kind, id, text) => {
+  return html.replace(/\n*\[\[(tell|start|stop|ask)\s+([\w.-]+)\s*\|\s*([\s\S]*?)\]\]\n*/g, (all, kind, id, text) => {
     const raw = text.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
     const key = String(hash(kind + id + raw)), sent = doneActs.has(key);
     if (kind === "tell" || kind === "stop") {
@@ -825,6 +866,8 @@ function withActs(html) {
     }
     const p = projects.find(x => x.id === id);
     if (!p) return `<div class="act"><div class="what"><small>Unknown project</small>${text}</div></div>`;
+    if (kind === "ask") return `<div class="act ${sent ? "sent" : ""}">${leadAvatar(p.id)}<div class="what"><small>Ask ${esc(leadName(p.id))} · lead of ${esc(p.name)}</small>${text}</div>
+      <button class="btn white" data-act="ask" data-id="${esc(id)}" data-key="${key}" data-text="${esc(raw)}" ${sent ? "disabled" : ""}>${sent ? "Asked ✓" : "Ask"}</button></div>`;
     return `<div class="act ${sent ? "sent" : ""}" style="--tc:${esc(p.color)}"><span class="newdot">${esc(p.icon)}</span><div class="what"><small>New bot in ${esc(p.name)}</small>${text}</div>
       <button class="btn white" data-act="start" data-id="${esc(id)}" data-key="${key}" data-text="${esc(raw)}" ${sent ? "disabled" : ""}>${sent ? "Started ✓" : "Start"}</button></div>`;
   });
@@ -843,6 +886,41 @@ function renderFound() {
       <div class="meta"><b>${esc(botName(b))}</b> · ${esc(proj(b.project).name)} · <span data-t="${b.updated}"></span></div></div><span class="pill" style="--c:${STATES[b.state].c}">${STATES[b.state].label}</span></div>`).join("") + `</div>`);
   tickTimes();
 }
+function renderLead(p) {
+  $("#lead").hidden = !p || p.id === "other";
+  if (!p || p.id === "other") return;
+  const conv = leadConv && leadConv.project === p.id ? leadConv : { messages: [], busy: leads[p.id]?.busy };
+  const pending = pendingLead && pendingLead.project === p.id ? pendingLead.text : null;
+  const busy = conv.busy || pending, name = leadName(p.id);
+  const html = conv.messages.map(m => m.role === "assistant" ? `<div class="msg assistant">${withActs(fmt(m.text))}</div>` : `<div class="msg user">${esc(m.text)}</div>`).join("")
+    + (pending && !conv.messages.some(m => m.role === "user" && m.text === pending) ? `<div class="msg user">${esc(pending)}</div>` : "")
+    + (busy ? `<div class="thinking"><span class="dots"><i></i><i></i><i></i></span>${esc(name)} is looking through the project's bots…</div>` : "")
+    + (conv.error && !conv.busy ? `<div class="msg err">${esc(name)} couldn't answer: ${esc(conv.error)}</div>` : "");
+  const box = $("#leadThread"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  setHTML(box, html);
+  if (atEnd) box.scrollTop = box.scrollHeight;
+  $("#leadAsk").placeholder = `Ask ${name}, the lead of ${p.name}… e.g. what is everyone working on?`;
+  $("#leadBtn").disabled = !!busy;
+  $("#leadBtn").textContent = busy ? "Thinking…" : "Ask";
+  setHTML($("#leadNote"), conv.messages.length && !busy ? `<button type="button" id="leadNew">Start a new conversation with ${esc(name)}</button>` : "");
+}
+async function askLead(text) {
+  const r = route(); text = text.trim();
+  if (!text || r.page !== "project" || r.id === "other" || pendingLead || leadConv?.busy) return;
+  pendingLead = { project: r.id, text }; $("#leadAsk").value = ""; render();
+  try { await post("ask", { project: r.id, text }); }
+  catch (e) { toast(e.message, true); }
+  finally { setTimeout(() => { pendingLead = null; pollLead(); }, 600); }
+}
+let leadTimer = null;
+async function pollLead() {
+  clearTimeout(leadTimer);
+  const r = route(); if (r.page !== "project" || r.id === "other") return;
+  try { const l = await (await fetch("/api/master?project=" + encodeURIComponent(r.id))).json(); leadConv = { ...l, project: r.id }; render(); } catch {}
+  if (leadConv?.busy) leadTimer = setTimeout(pollLead, 1500);
+}
+$("#leadForm").addEventListener("submit", e => { e.preventDefault(); askLead($("#leadAsk").value); });
+$("#leadAsk").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askLead($("#leadAsk").value); } });
 async function askMaster(text) {
   text = text.trim(); if (!text || master.busy || pendingAsk) return;
   pendingAsk = text; $("#ask").value = ""; autosize(); document.body.classList.remove("lockon");
@@ -1076,6 +1154,7 @@ document.addEventListener("click", async e => {
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
   if (t(".member")) return openDrawer(t(".member").dataset.id);
   if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
+  if (t("#leadNew")) { const pid = route().id; try { await post("master-new", { project: pid }); leadConv = { messages: [], busy: false, project: pid }; render(); $("#leadAsk").focus(); } catch (err) { toast(err.message, true); } return; }
   if (t("#masterNew")) { try { await post("master-new", {}); master = { messages: [], busy: false }; render(); $("#ask").focus(); } catch (err) { toast(err.message, true); } return; }
   const act = t("[data-act]");
   if (act && !act.disabled) {
@@ -1084,6 +1163,7 @@ document.addEventListener("click", async e => {
     try {
       if (kind === "tell") { await post("message", { sessionId: id, text }); toast(`Sent to ${botName(bot(id))}`); }
       else if (kind === "stop") { toast(await post("stop", { sessionId: id }) || `Stopped ${botName(bot(id))}`); }
+      else if (kind === "ask") { await post("ask", { project: id, text }); leads[id] = { ...leads[id], busy: true }; toast(`Asked ${leadName(id)}. Open ${proj(id).name} to see the answer.`); }
       else { const p = proj(id); await post("new", { task: text, cwd: p.path || p.folder }); toast(`New ${p.name} bot started`); }
       doneActs.add(key); localStorage.setItem("blip:acts", JSON.stringify([...doneActs].slice(-300)));
       $("#thread")._html = null; setTimeout(load, 1200);
@@ -1097,6 +1177,7 @@ $("#view").addEventListener("click", e => {
 });
 $("#view").addEventListener("input", e => { if (e.target.id === "search2") render(); });
 window.addEventListener("hashchange", () => {
+  leadConv = null; if (route().page === "project") pollLead();
   filter = "all"; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
   const s2 = $("#search2"); if (s2) s2.value = "";
   render(); window.scrollTo(0, 0);

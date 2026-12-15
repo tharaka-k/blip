@@ -1,0 +1,548 @@
+"""Tests for server.py, against a fake home and a fake `claude` (see world.py).
+
+Run:  python3 -m unittest discover -s tests -v
+"""
+import http.client
+import json
+import socket
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from world import S_BUSY, S_MASTER, S_NIGHT, S_PHYS, S_SUB, S_WAIT, S_XSS, World
+
+W = None
+
+
+def setUpModule():
+    global W
+    W = World().start()
+
+
+def tearDownModule():
+    W.stop()
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        W.reset()
+
+    def ok(self, action, body=None, **kw):
+        code, res = W.post(action, body, **kw)
+        self.assertEqual(code, 200, res)
+        self.assertTrue(res["ok"], res)
+        return res["output"]
+
+    def fails(self, action, body=None, contains="", **kw):
+        code, res = W.post(action, body, **kw)
+        self.assertEqual(code, 400, res)
+        self.assertFalse(res["ok"])
+        self.assertIn(contains.lower(), res["error"].lower())
+        return res["error"]
+
+
+# ---------------------------------------------------------------- security
+class Security(Base):
+    def test_page_is_served(self):
+        code, body = W.get("/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"<html", body.lower())
+
+    def test_foreign_host_header_is_refused(self):
+        # DNS rebinding: a site that points its own name at 127.0.0.1.
+        self.assertEqual(W.get("/api/bots", headers={"Host": "evil.example:8799"})[0], 403)
+        self.assertEqual(W.post("project-save", {"name": "x"}, headers={"Host": "evil.example"})[0], 403)
+
+    def test_post_needs_x_blip_header(self):
+        code, _ = W.request("POST", "/api/project-save", raw=b'{"name":"x"}',
+                            headers={"Content-Type": "text/plain", "X-Blip": "0"})
+        self.assertEqual(code, 403)
+        self.assertEqual(len(W.config()["projects"]), 2)
+
+    def test_listens_on_localhost_only(self):
+        ips = {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)} - {"127.0.0.1", "127.0.1.1"}
+        for ip in ips:
+            with self.assertRaises(OSError):
+                socket.create_connection((ip, W.port), timeout=0.5).close()
+
+    def test_unknown_get_and_action(self):
+        self.assertEqual(W.get("/api/nothing")[0], 404)
+        self.fails("explode", {}, "unknown action")
+
+    def test_bad_json_is_a_clean_error(self):
+        code, res = W.request("POST", "/api/assign", raw=b"{not json")
+        self.assertEqual(code, 400)
+        self.assertFalse(res["ok"])
+
+
+# ---------------------------------------------------------------- reading sessions
+class Bots(Base):
+    def test_titles_states_and_projects(self):
+        bots = W.bots()
+        p = bots[S_PHYS]
+        self.assertEqual(p["title"], "Physics paper")          # custom title beats the AI title
+        self.assertEqual(p["state"], "sleeping")
+        self.assertEqual(p["project"], "physics")
+        self.assertEqual(p["turns"], 1)                        # noise and sidechain lines don't count
+        self.assertEqual(p["lastPrompt"], "Write ten MCQs about waves\nwith traps")
+        self.assertEqual(p["lastReply"], "Second part of the answer.")
+        self.assertEqual(bots[S_SUB]["state"], "working")
+        self.assertEqual(bots[S_SUB]["project"], "sub")         # the deepest matching project wins
+        self.assertEqual(bots[S_SUB]["title"], "Sub project bot")
+        self.assertEqual(bots[S_WAIT]["state"], "needs-you")
+        self.assertEqual(bots[S_WAIT]["title"], "Fix the printer")  # first line of the first prompt
+        self.assertEqual(bots[S_WAIT]["project"], "other")
+        self.assertEqual(bots[S_NIGHT]["state"], "done")           # live only, no transcript yet
+        self.assertEqual(bots[S_NIGHT]["title"], "Night job")
+        self.assertEqual(bots[S_BUSY]["state"], "working")
+
+    def test_master_sessions_are_hidden(self):
+        self.assertNotIn(S_MASTER, W.bots())
+
+    def test_sorted_newest_first(self):
+        updated = [b["updated"] for b in W.get("/api/bots")[1]["bots"]]
+        self.assertEqual(updated, sorted(updated, reverse=True))
+
+    def test_projects_in_response(self):
+        _, j = W.get("/api/bots")
+        ids = [p["id"] for p in j["projects"]]
+        self.assertEqual(ids, ["physics", "sub"])
+        self.assertEqual(j["projects"][0]["path"], str(W.physics))
+
+    def test_new_lines_are_picked_up(self):
+        W.bots()
+        path = W.session_path(S_PHYS, W.physics)
+        with open(path, "a") as f:
+            f.write(json.dumps({"type": "user", "cwd": str(W.physics), "message": {"content": "Another question"}}) + "\n")
+            f.write('{"type": "assistant", "message": {"content": [{"type": "text", "text": "half')  # unfinished line
+        b = W.bots()[S_PHYS]
+        self.assertEqual((b["turns"], b["lastPrompt"]), (2, "Another question"))
+        with open(path, "a") as f:
+            f.write(' done"}]}}\n')
+        self.assertEqual(W.bots()[S_PHYS]["lastReply"], "half done")
+
+    def test_rewritten_file_is_read_again(self):
+        W.bots()
+        W.write_session(S_PHYS, W.physics, [{"type": "user", "cwd": str(W.physics), "message": {"content": "Fresh"}}])
+        b = W.bots()[S_PHYS]
+        self.assertEqual((b["title"], b["turns"]), ("Fresh", 1))
+
+    def test_file_rewritten_in_place_with_more_text(self):
+        W.bots()
+        path = W.session_path(S_WAIT, W.misc)
+        with open(path, "w") as f:  # same file (same inode), new and longer content
+            for i in range(5):
+                f.write(json.dumps({"type": "user", "cwd": str(W.misc), "message": {"content": f"Rewritten question {i}"}}) + "\n")
+        b = W.bots()[S_WAIT]
+        self.assertEqual((b["title"], b["turns"]), ("Rewritten question 0", 5))
+
+    def test_broken_lines_are_skipped(self):
+        path = W.session_path(S_PHYS, W.physics)
+        with open(path, "a") as f:
+            f.write("this is not json\n\n")
+        self.assertEqual(W.get("/api/bots")[0], 200)
+
+    def test_claude_agents_failing_still_lists_saved_sessions(self):
+        W.set_state(responses={"agents": {"out": "boom", "code": 1}})
+        bots = W.bots()
+        self.assertIn(S_PHYS, bots)
+        self.assertEqual(bots[S_WAIT]["state"], "sleeping")
+
+    def test_transcript(self):
+        _, j = W.get(f"/api/transcript?id={S_PHYS}")
+        self.assertEqual([m["role"] for m in j["messages"]], ["user", "assistant"])
+        self.assertEqual(j["messages"][1]["text"], "Here are ten questions.\n\nSecond part of the answer.")
+        self.assertGreater(j["version"], 0)
+
+    def test_transcript_rejects_odd_ids(self):
+        for bad in ("../../etc/passwd", "*", "", "zzzzzzzz"):
+            _, j = W.get("/api/transcript?id=" + bad)
+            self.assertEqual(j["messages"], [], bad)
+
+    def test_suggestions(self):
+        _, j = W.get("/api/suggest")
+        self.assertEqual([s["path"] for s in j["suggestions"]], [str(W.misc)])
+        self.assertEqual(j["suggestions"][0]["folder"], "~/misc")
+
+
+# ---------------------------------------------------------------- settings
+class Projects(Base):
+    def test_create_edit_delete(self):
+        pid = self.ok("project-save", {"name": "My Trading!", "folder": "~/trade", "color": "#112233",
+                                       "links": [{"label": "Site", "target": "https://example.com"}, {"label": "", "target": "x"}],
+                                       "tasks": ["  a  ", "", "b"]})
+        self.assertEqual(pid, "my-trading")
+        self.assertTrue((W.home / "trade").is_dir())
+        p = next(p for p in W.config()["projects"] if p["id"] == pid)
+        self.assertEqual(p["folder"], "~/trade")
+        self.assertEqual(p["links"], [{"label": "Site", "target": "https://example.com"}])
+        self.assertEqual(p["tasks"], ["a", "b"])
+        self.assertEqual(self.ok("project-save", {"id": pid, "name": "Renamed", "folder": "~/trade"}), pid)
+        self.assertEqual(next(p for p in W.config()["projects"] if p["id"] == pid)["name"], "Renamed")
+        self.ok("assign", {"sessionId": S_WAIT, "project": pid})
+        self.ok("project-delete", {"id": pid})
+        self.assertNotIn(pid, [p["id"] for p in W.config()["projects"]])
+        self.assertNotIn(S_WAIT, W.config()["sessions"])
+        self.assertTrue((W.home / "trade").is_dir())  # files are untouched
+
+    def test_slugs_are_unique_and_never_other(self):
+        self.assertEqual(self.ok("project-save", {"name": "Physics"}), "physics-2")
+        self.assertEqual(self.ok("project-save", {"name": "Other"}), "other-2")
+        self.assertEqual(self.ok("project-save", {"name": "!!!"}), "project")
+
+    def test_validation(self):
+        self.fails("project-save", {"name": "  "}, "name")
+        self.fails("project-save", {"name": "x", "color": "red"}, "colour")
+        self.fails("project-save", {"name": "x", "color": "#12345"}, "colour")
+        self.fails("project-save", {"name": "x", "uploadFolder": "../outside"}, "upload folder")
+        self.ok("project-save", {"name": "x", "uploadFolder": "/tmp"})  # becomes tmp inside the project
+        self.assertEqual(W.config()["projects"][-1]["uploadFolder"], "tmp")
+        W.reset()
+        self.assertEqual(len(W.config()["projects"]), 2)
+
+    def test_assign_and_unassign(self):
+        self.ok("assign", {"sessionId": S_WAIT, "project": "physics"})
+        self.assertEqual(W.bots()[S_WAIT]["project"], "physics")
+        self.ok("assign", {"sessionId": S_PHYS, "project": "other"})
+        self.assertEqual(W.bots()[S_PHYS]["project"], "other")
+        self.fails("assign", {"sessionId": S_WAIT, "project": "nope"}, "unknown project")
+
+    def test_bot_names(self):
+        self.ok("bot-name", {"sessionId": S_PHYS, "name": "  Newton  "})
+        self.assertEqual(W.bots()[S_PHYS]["botName"], "Newton")
+        self.ok("bot-name", {"sessionId": S_PHYS, "name": ""})
+        self.assertIsNone(W.bots()[S_PHYS]["botName"])
+
+    def test_broken_settings_file_does_not_crash(self):
+        (W.blip_home / "config.json").write_text("{oops")
+        self.assertEqual(W.get("/api/bots")[0], 200)
+
+    def test_parallel_saves_lose_nothing(self):
+        # The page can send several changes at once (e.g. renaming while moving a bot).
+        sids = [f"{i:08x}-0000-4000-8000-000000000000" for i in range(30)]
+        errors = []
+
+        def rename(sid):
+            code, res = W.post("bot-name", {"sessionId": sid, "name": "n" + sid[:4]})
+            if code != 200:
+                errors.append(res)
+        threads = [threading.Thread(target=rename, args=(s,)) for s in sids]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        saved = W.config()["bots"]
+        self.assertEqual(errors, [])
+        self.assertEqual(sorted(saved), sorted(sids), f"{len(sids) - len(saved)} of {len(sids)} renames were lost")
+
+
+# ---------------------------------------------------------------- actions on bots
+class BotActions(Base):
+    def test_new_bot(self):
+        self.ok("new", {"cwd": "~/misc", "task": "Do it", "name": "Helper"})
+        [c] = W.actions()
+        self.assertEqual(c["argv"], ["--bg", "-n", "Helper", "--", "Do it"])
+        self.assertEqual(c["cwd"], str(W.misc))
+
+    def test_new_bot_task_starting_with_dash_is_not_an_option(self):
+        self.ok("new", {"cwd": "~/misc", "task": "--dangerously-skip-permissions"})
+        self.assertEqual(W.actions()[0]["argv"], ["--bg", "--", "--dangerously-skip-permissions"])
+
+    def test_new_bot_validation(self):
+        self.fails("new", {"cwd": "~/misc", "task": " "}, "task")
+        self.fails("new", {"cwd": "~/does-not-exist", "task": "x"}, "does not exist")
+
+    def test_message_sleeping_bot_resumes_it(self):
+        self.ok("message", {"sessionId": S_PHYS, "text": "Next one"})
+        [c] = W.actions()
+        self.assertEqual(c["argv"], ["--bg", "--resume", S_PHYS, "--", "Next one"])
+        self.assertEqual(c["cwd"], str(W.physics))
+
+    def test_message_waiting_bot_stops_then_resumes(self):
+        self.ok("message", {"sessionId": S_WAIT, "text": "yes"})
+        self.assertEqual([c["argv"] for c in W.actions()], [["stop", "bg-wait"], ["--bg", "--resume", S_WAIT, "--", "yes"]])
+
+    def test_message_waiting_bot_that_wont_stop_is_not_resumed(self):
+        W.set_state(responses={"stop": {"out": "ok"}})  # says ok but stays in the list
+        W.set_state(agents=[{"sessionId": S_WAIT, "id": "bg-wait", "kind": "background", "status": "busy", "cwd": str(W.misc)}])
+        # It is busy now, so the server refuses straight away instead of resuming a running bot.
+        self.fails("message", {"sessionId": S_WAIT, "text": "yes"}, "still working")
+        self.assertEqual(W.actions(), [])
+
+    def test_message_refusals(self):
+        self.fails("message", {"sessionId": S_PHYS, "text": "  "}, "empty")
+        self.fails("message", {"sessionId": S_SUB, "text": "hi"}, "open in a terminal")
+        self.fails("message", {"sessionId": S_BUSY, "text": "hi"}, "still working")
+        self.fails("message", {"sessionId": "deadbeef-0000", "text": "hi"}, "not found")
+        self.assertEqual(W.actions(), [])
+
+    def test_message_untrusted_folder_explains(self):
+        W.set_state(responses={"--bg": {"out": "Error: this folder is not trusted", "code": 1}})
+        self.fails("message", {"sessionId": S_PHYS, "text": "hi"}, "doesn't trust the folder")
+
+    def test_message_copy_is_reported(self):
+        W.set_state(responses={"--bg": {"out": "Session is in use; started a copy as abc"}})
+        self.fails("message", {"sessionId": S_PHYS, "text": "hi"}, "copy")
+
+    def test_double_send_is_blocked(self):
+        W.set_state(responses={"--bg": {"out": "started", "delay": 1.5}})
+        results = []
+        threads = [threading.Thread(target=lambda: results.append(W.post("message", {"sessionId": S_PHYS, "text": "hi"})[0]))
+                   for _ in range(2)]
+        [t.start() for t in threads]
+        [t.join() for t in threads]
+        self.assertEqual(sorted(results), [200, 400])
+        self.assertEqual(len([c for c in W.actions() if c["argv"][0] == "--bg"]), 1)
+
+    def test_stop_and_logs_background_only(self):
+        self.assertEqual(self.ok("stop", {"sessionId": S_BUSY}), "Stopped bg-busy")
+        self.assertEqual(self.ok("logs", {"sessionId": S_WAIT}), "log line for bg-wait")
+        self.fails("stop", {"sessionId": S_PHYS}, "only background")
+        self.fails("stop", {"sessionId": S_SUB}, "only background")
+        self.fails("logs", {"sessionId": S_PHYS}, "only")
+
+
+# ---------------------------------------------------------------- terminals, links, files
+class Desktop(Base):
+    def terminal_call(self):
+        [c] = W.calls("gnome-terminal")
+        return c
+
+    def test_terminal_resumes_sleeping_bot(self):
+        self.ok("terminal", {"sessionId": S_PHYS})
+        c = self.terminal_call()
+        self.assertEqual(c["argv"][0], f"--working-directory={W.physics}")
+        self.assertEqual(c["argv"][-3:], [str(Path(W.env()["BLIP_CLAUDE"])), "--resume", S_PHYS][-3:])
+        self.assertEqual(c["argv"][-2:], ["--resume", S_PHYS])
+
+    def test_terminal_ignores_a_closed_parent_terminal(self):
+        # The bug from 2026-12-14: GNOME_TERMINAL_SCREEN of a closed tab made every window fail.
+        self.ok("terminal", {"sessionId": S_PHYS})
+        self.assertIsNone(self.terminal_call()["gnome_screen"])
+
+    def test_terminal_attaches_background_bot(self):
+        self.ok("terminal", {"sessionId": S_WAIT})
+        self.assertEqual(self.terminal_call()["argv"][-2:], ["attach", "bg-wait"])
+
+    def test_terminal_refuses_bot_already_in_a_terminal(self):
+        self.fails("terminal", {"sessionId": S_SUB}, "already open")
+        self.assertEqual(W.calls("gnome-terminal"), [])
+
+    def test_terminal_failure_is_reported(self):
+        W.set_tool_exit(gnome_terminal=1)
+        self.fails("terminal", {"sessionId": S_PHYS}, "simulated failure")
+
+    def test_project_terminal(self):
+        self.ok("project-terminal", {"id": "physics"})
+        c = self.terminal_call()
+        self.assertEqual(c["argv"][0], f"--working-directory={W.physics}")
+        self.assertTrue(c["argv"][-1].endswith("fake_claude.py"))
+        self.fails("project-terminal", {"id": "nope"}, "unknown project")
+
+    def test_open_web_link(self):
+        self.ok("open", {"target": "https://example.com/a?b=1"})
+        time.sleep(0.5)
+        self.assertEqual(W.calls("browser")[0]["argv"], ["https://example.com/a?b=1"])
+
+    def test_open_file_inside_project(self):
+        (W.physics / "notes.txt").write_text("hi")
+        self.ok("open", {"target": "~/work/physics/notes.txt"})
+        time.sleep(0.5)
+        self.assertEqual(W.calls("xdg-open")[0]["argv"], [str(W.physics / "notes.txt")])
+
+    def test_open_refuses_outside_paths(self):
+        (W.home / "secret.txt").write_text("x")
+        self.fails("open", {"target": "~/secret.txt"}, "inside a project")
+        self.fails("open", {"target": "~/work/physics/../../secret.txt"}, "inside a project")
+        self.fails("open", {"target": "/etc/passwd"}, "inside a project")
+        self.fails("open", {"target": "file:///etc/passwd"}, "inside a project")
+        self.fails("open", {"target": "javascript:alert(1)"}, "inside a project")
+        (W.physics / "escape").symlink_to(W.home / "secret.txt")
+        self.fails("open", {"target": "~/work/physics/escape"}, "inside a project")
+        self.fails("open", {"target": "~/work/physics/missing.txt"}, "not found")
+        time.sleep(0.3)
+        self.assertEqual(W.calls("xdg-open") + W.calls("browser"), [])
+
+
+class Uploads(Base):
+    def upload(self, name, data, project="physics"):
+        return W.request("POST", "/api/upload", raw=data,
+                         headers={"X-Project": project, "X-Filename": name, "Content-Type": "application/octet-stream"})
+
+    def test_upload_and_never_overwrite(self):
+        for _ in range(3):
+            code, res = self.upload("paper%201.pdf", b"PDF")
+            self.assertEqual(code, 200, res)
+        names = sorted(p.name for p in (W.physics / "inbox").iterdir())
+        self.assertEqual(names, ["paper 1-2.pdf", "paper 1-3.pdf", "paper 1.pdf"])
+
+    def test_upload_names_cannot_escape(self):
+        for name in ("../../evil.txt", "..%2F..%2Fevil2.txt", "/etc/evil3", "..", ".bashrc", "a\\..\\..\\b.txt"):
+            code, res = self.upload(name, b"x")
+            self.assertEqual(code, 200, res)
+            target = (W.physics / res["output"]["path"]).resolve()
+            self.assertIn(W.physics / "inbox", target.parents, name)
+        self.assertFalse((W.home / "work" / "evil.txt").exists())
+
+    def test_upload_errors(self):
+        self.assertEqual(self.upload("a.txt", b"x", project="nope")[0], 400)
+        self.assertEqual(self.upload("a.txt", b"")[0], 400)
+
+    def test_interrupted_upload_leaves_nothing(self):
+        s = socket.create_connection(("127.0.0.1", W.port))
+        s.sendall(b"POST /api/upload HTTP/1.1\r\nHost: localhost\r\nX-Blip: 1\r\nX-Project: physics\r\n"
+                  b"X-Filename: big.bin\r\nContent-Length: 1000\r\n\r\nonly a bit")
+        s.shutdown(socket.SHUT_WR)
+        reply = b""
+        while chunk := s.recv(4096):  # read until the server closes the connection
+            reply += chunk
+        s.close()
+        self.assertIn(b"interrupted", reply)
+        self.assertEqual(list((W.physics / "inbox").glob("big*")), [])
+
+
+# ---------------------------------------------------------------- the master bot
+class Master(Base):
+    def wait_idle(self):
+        for _ in range(100):
+            m = W.get("/api/master")[1]
+            if not m["busy"]:
+                return m
+            time.sleep(0.1)
+        self.fail("master stayed busy")
+
+    def test_ask_and_continue(self):
+        W.set_state(master_reply="Two bots need you.\n[[tell %s | yes]]" % S_WAIT)
+        sid = self.ok("ask", {"text": "What needs me?"})
+        m = self.wait_idle()
+        self.assertIsNone(m["error"])
+        self.assertEqual(m["sessionId"], sid)
+        self.assertEqual([x["role"] for x in m["messages"]], ["user", "assistant"])
+        [call] = [c for c in W.actions() if c["argv"][0] == "-p"]
+        argv = call["argv"]
+        self.assertEqual(call["cwd"], str(W.blip_home / "master"))
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob")  # read-only
+        self.assertIn("--strict-mcp-config", argv)
+        self.assertIn("--session-id", argv)
+        self.assertEqual(argv[-2:], ["--", "What needs me?"])
+        snapshot = (W.blip_home / "master" / "bots.md").read_text()
+        self.assertIn(S_WAIT, snapshot)
+        self.assertIn("needs-you", snapshot)
+        self.assertNotIn(sid, W.bots())  # the master's own session is not a bot
+
+        W.clear_calls()
+        self.assertEqual(self.ok("ask", {"text": "And now?"}), sid)
+        self.wait_idle()
+        argv = [c for c in W.actions() if c["argv"][0] == "-p"][0]["argv"]
+        self.assertEqual(argv[argv.index("--resume") + 1], sid)
+
+    def test_one_question_at_a_time(self):
+        W.set_state(master_delay=1.5)
+        self.ok("ask", {"text": "first"})
+        self.fails("ask", {"text": "second"}, "still thinking")
+        self.fails("master-new", {}, "wait")
+        self.wait_idle()
+
+    def test_empty_question(self):
+        self.fails("ask", {"text": "  "}, "type a question")
+
+    def test_new_conversation(self):
+        sid = self.ok("ask", {"text": "hi"})
+        self.wait_idle()
+        self.ok("master-new", {})
+        self.assertIsNone(W.get("/api/master")[1]["sessionId"])
+        self.assertNotEqual(self.ok("ask", {"text": "hi again"}), sid)
+        self.wait_idle()
+
+    def test_master_failure_is_shown(self):
+        W.set_state(responses={"-p": {"out": "Error: rate limited", "code": 1}})
+        self.ok("ask", {"text": "hi"})
+        self.assertIn("rate limited", self.wait_idle()["error"])
+
+
+# ---------------------------------------------------------------- project lead bots
+class Leads(Base):
+    def wait_idle(self, project):
+        for _ in range(100):
+            m = W.get("/api/master?project=" + project)[1]
+            if not m["busy"]:
+                return m
+            time.sleep(0.1)
+        self.fail(project + " lead stayed busy")
+
+    def test_every_project_has_a_lead(self):
+        leads = W.get("/api/bots")[1]["leads"]
+        self.assertEqual(sorted(leads), ["physics", "sub"])
+        self.assertTrue(leads["physics"]["name"])
+        self.assertFalse(leads["physics"]["busy"])
+
+    def test_lead_sees_only_its_project(self):
+        W.set_state(master_reply="Newton is idle.")
+        sid = self.ok("ask", {"project": "physics", "text": "What is my team doing?"})
+        m = self.wait_idle("physics")
+        self.assertIsNone(m["error"])
+        self.assertEqual([x["text"] for x in m["messages"]], ["What is my team doing?", "Newton is idle."])
+        [call] = [c for c in W.actions() if c["argv"][0] == "-p"]
+        argv = call["argv"]
+        self.assertEqual(call["cwd"], str(W.blip_home / "leads" / "physics"))
+        self.assertEqual(argv[argv.index("--tools") + 1], "Read,Grep,Glob")
+        dirs = argv[argv.index("--add-dir") + 1:argv.index("--")]
+        self.assertEqual(dirs, [str(W.home / ".claude" / "projects"), str(W.physics)])
+        prompt = argv[argv.index("--append-system-prompt") + 1]
+        self.assertIn('lead bot of the project "Physics"', prompt)
+        self.assertIn("[[start physics |", prompt)
+        snapshot = (W.blip_home / "leads" / "physics" / "bots.md").read_text()
+        self.assertIn(S_PHYS, snapshot)
+        self.assertNotIn(S_WAIT, snapshot)   # another project's bot
+        self.assertNotIn(S_SUB, snapshot)
+        self.assertNotIn(sid, W.bots())      # the lead's own session is not a bot
+        self.assertEqual(W.config()["leads"]["physics"]["sessionId"], sid)
+
+    def test_lead_continues_its_conversation(self):
+        sid = self.ok("ask", {"project": "physics", "text": "one"})
+        self.wait_idle("physics")
+        W.clear_calls()
+        self.assertEqual(self.ok("ask", {"project": "physics", "text": "two"}), sid)
+        self.wait_idle("physics")
+        argv = [c for c in W.actions() if c["argv"][0] == "-p"][0]["argv"]
+        self.assertEqual(argv[argv.index("--resume") + 1], sid)
+
+    def test_leads_and_blip_think_at_the_same_time(self):
+        W.set_state(master_delay=1.0)
+        self.ok("ask", {"project": "physics", "text": "a"})
+        self.ok("ask", {"project": "sub", "text": "b"})
+        self.ok("ask", {"text": "c"})
+        self.fails("ask", {"project": "physics", "text": "again"}, "still thinking")
+        self.assertTrue(W.get("/api/bots")[1]["leads"]["physics"]["busy"])
+        self.wait_idle("physics"); self.wait_idle("sub"); self.wait_idle("master")
+
+    def test_blip_knows_the_leads(self):
+        W.set_state(master_reply="Paper 3 is done.")
+        self.ok("ask", {"project": "physics", "text": "status?"})
+        self.wait_idle("physics")
+        self.ok("ask", {"text": "overview"})
+        self.wait_idle("master")
+        snapshot = (W.blip_home / "master" / "bots.md").read_text()
+        self.assertIn("Lead bot: ", snapshot)
+        self.assertIn("last said: Paper 3 is done.", snapshot)
+        argv = [c for c in W.actions() if c["argv"][0] == "-p"][-1]["argv"]
+        self.assertIn("[[ask PROJECT_ID |", argv[argv.index("--append-system-prompt") + 1])
+
+    def test_unknown_project_lead(self):
+        self.fails("ask", {"project": "nope", "text": "hi"}, "unknown project")
+        self.assertEqual(W.get("/api/master?project=nope")[0], 404)
+        self.assertEqual(W.get("/api/master?project=../../etc")[0], 404)
+
+    def test_new_conversation_and_project_removal(self):
+        self.ok("ask", {"project": "physics", "text": "hi"})
+        self.wait_idle("physics")
+        self.ok("master-new", {"project": "physics"})
+        self.assertNotIn("physics", W.config().get("leads", {}))
+        self.assertIsNone(W.get("/api/master?project=physics")[1]["sessionId"])
+        self.ok("ask", {"project": "sub", "text": "hi"})
+        self.wait_idle("sub")
+        self.ok("project-delete", {"id": "sub"})
+        self.assertNotIn("sub", W.config().get("leads", {}))
+
+
+if __name__ == "__main__":
+    unittest.main()
