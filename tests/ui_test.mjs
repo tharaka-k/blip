@@ -263,15 +263,19 @@ try {
     try {
       await go("#/p/physics");
       await tab("ctx");
-      await page.locator(".cx").nth(2).waitFor();
-      assert((await page.locator(".cx h3").allInnerTexts()).join("|") === "Every bot reads this|Links|Where bots can go", "three context panels expected");
-      await page.locator("[data-ctxshare]").first().click();
+      await page.locator(".headzone .orb").first().waitFor();
+      assert(await page.locator(".shelf .orb.shelfitem").count() >= 1, "unshared links should wait on the shelf");
+      await page.locator(".shelf .orb").first().hover();
+      await page.locator(".shelf .mv").first().click();
       await until(() => config().projects.find(p => p.id === "physics").links[0].share === true, "link not shared");
+      await until(async () => (await page.locator(".headzone .orb.link").count()) >= 1, "a shared link should move into the head");
+      await page.click("[data-ctxteachopen]");
       await page.fill("[data-ctxteach] input", "Use SI units");
       await page.keyboard.press("Enter");
       await until(() => fs.existsSync(notes) && fs.readFileSync(notes, "utf8").includes("- Use SI units"), "note not added to CLAUDE.md");
       await page.locator('[data-ctxread$="CLAUDE.md"]').first().click();
       await until(async () => (await page.locator(".cx-text").innerText()).includes("Use SI units"), "notes not shown in the reader");
+      await page.click("[data-raddopen=deny]");
       await page.fill("[data-radd=deny] input", "secrets/");
       await page.keyboard.press("Enter");
       assert((await page.locator(".rreview").innerText()).includes("Read(./secrets/**)"), "no review before saving");
@@ -295,7 +299,7 @@ try {
   await check("project link and Claude-in-terminal buttons", async () => {
     await go("#/p/physics");
     await tab("ctx");
-    await page.locator("[data-open='https://example.com']").click();
+    await page.locator("[data-open='https://example.com']").first().click();
     await until(() => calls().some(c => c.tool === "browser" && c.argv[0] === "https://example.com"), "link not opened");
     await page.click("[data-pterm=physics]");
     await until(() => calls().some(c => c.tool === "gnome-terminal"), "project terminal not opened");

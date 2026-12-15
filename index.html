@@ -231,6 +231,46 @@
   #crumb select { margin-left: auto; }
   .context { margin: 0 0 20px; padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .cxv { padding: 26px 18px 18px; border-radius: 24px; border: 1px solid var(--line); background: radial-gradient(50% 60% at 50% 34%, color-mix(in srgb, var(--pc) 10%, transparent), transparent 70%), var(--surface);
+         backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
+  .headzone { position: relative; width: 420px; max-width: 100%; height: 400px; margin: 0 auto; border-radius: 50%; transition: background .2s; }
+  .headzone.over { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 65%); }
+  .ring { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; transform: translate(-50%, -50%); border-radius: 50%;
+          border: 1px dashed color-mix(in srgb, var(--pc) 45%, transparent); animation: spin 60s linear infinite; }
+  .ring.r2 { width: 210px; height: 210px; border-style: solid; border-color: rgba(255, 255, 255, .05); animation-duration: 90s; animation-direction: reverse; }
+  @keyframes spin { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+  .core { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 2; }
+  .core .bot { --sz: 86px; } .core small { font: .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .core .cx-teach { margin-top: 6px; width: 230px; } .core .cx-teach .field { padding: 6px 10px; font-size: .82rem; }
+  .orb { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border-radius: 99px; cursor: pointer; white-space: nowrap; font-size: .82rem; font-weight: 600; color: var(--text);
+         background: color-mix(in srgb, var(--solid) 88%, transparent); border: 1px solid var(--line); box-shadow: 0 8px 20px -12px #000; transition: border-color .15s, box-shadow .15s, transform .25s; }
+  .orb span { font-size: 1rem; }
+  .orb .mv { width: 0; overflow: hidden; font-style: normal; font-size: .8rem; text-align: center; border-radius: 50%; background: var(--surface-2); transition: width .15s; }
+  .orb:hover .mv, .orb:focus-visible .mv { width: 20px; height: 20px; line-height: 20px; margin-left: 2px; }
+  .orb .mv:hover { background: var(--pc); color: #0b1024; }
+  @media (hover: none) { .orb .mv { width: 20px; height: 20px; line-height: 20px; } }
+  .headzone .orb { position: absolute; left: 50%; top: 50%; z-index: 3; animation: pop .35s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--i) * 40ms);
+                   transform: translate(-50%, -50%) rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); }
+  .headzone .orb:hover { z-index: 4; border-color: var(--pc); box-shadow: 0 0 18px -4px var(--pc); }
+  @keyframes pop { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+  .orb.note { border-color: rgba(167, 139, 250, .5); } .orb.mem { border-color: rgba(236, 72, 153, .45); } .orb.link { border-color: rgba(34, 211, 238, .55); }
+  .orb.teach { border-style: dashed; color: var(--muted); font-weight: 500; }
+  .orb.on, .orb[aria-pressed=true] { border-color: var(--pc); }
+  .shelf { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px auto 0; padding: 12px 14px; max-width: 760px; border-radius: 18px;
+           border: 1px dashed rgba(255, 255, 255, .1); transition: background .2s, border-color .2s; }
+  .shelf.over { border-color: var(--muted); background: rgba(255, 255, 255, .03); }
+  .shelf-l { font: .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  .shelf small { color: var(--muted); font-size: .78rem; }
+  .orb.shelfitem { opacity: .8; } .orb.shelfitem:hover { opacity: 1; border-color: rgba(34, 211, 238, .55); }
+  .orb.addlink { border-style: dashed; color: var(--muted); font-weight: 500; }
+  .reachbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 18px auto 0; max-width: 900px; }
+  .reachbar .rlab { width: auto; font-size: 1.1rem; }
+  .rplus { padding: 4px 10px; border-radius: 99px; cursor: pointer; font-size: .78rem; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
+  .rplus:hover { color: var(--text); } .rplus.ok:hover { border-color: rgba(52, 211, 153, .6); } .rplus.no:hover { border-color: rgba(244, 63, 94, .6); }
+  .cxv .rreview { max-width: 640px; margin: 12px auto 0; align-items: center; }
+  .cxv .rreview ul { flex: 1; margin: 0; font-family: var(--mono); font-size: .78rem; }
+  .cxv .cx-read { max-width: 760px; margin: 8px auto 0; }
+  @media (max-width: 720px) { .headzone { transform: scale(.78); margin: -40px auto; } }
   .cxwrap { display: grid; gap: 14px; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .cx { position: relative; padding: 16px 18px 18px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
   .cx::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 0 3px 3px 0; background: var(--k); box-shadow: 0 0 14px var(--k); }
@@ -1692,41 +1732,43 @@ async function loadContext(pid) {
 }
 const NOTE_LABEL = { project: "Project notes", local: "Your private notes", above: "Notes from a folder above", global: "Your notes for every project", rule: "Rule", folder: "Folder notes" };
 const relTo = (base, f) => f.startsWith(base + "/") ? f.slice(base.length + 1) : short(f);
+// Context as a picture: a bot's head. Everything inside the ring goes into every bot of this project
+// (notes, memory, links you share); links on the shelf below are only for you. Click or drag a link to move it.
+let ctxTeach = false, ctxAdd = null;  // the teach box is open; which reach input is open ("dirs" / "deny")
+const short1 = t => t.length > 22 ? t.slice(0, 20) + "…" : t;
 function context(p) {
   if (p.id === "other") return "";
   const d = ctxData[p.id];
-  if (!d) { if (ptabOf(p) === "ctx") loadContext(p.id); return `<section class="context"><div class="ctx-empty">Looking at what this project's bots read…</div></section>`; }
-  const start = d.notes.filter(n => n.when === "start"), later = d.notes.filter(n => n.when === "later");
-  const mem = d.memory, memNotes = mem.files.filter(f => !f.index);
-  const noteTile = n => `<button class="ctx ${ctxOpen?.path === n.path ? "on" : ""}" data-ctxread="${esc(n.path)}" title="${esc(n.path)}">
-      <span class="ico">${n.kind === "global" ? "🌐" : n.kind === "rule" ? "📏" : "📒"}</span>
-      <span class="txt"><b>${esc(NOTE_LABEL[n.kind] || "Notes")}</b><small><em>${n.lines} lines</em>${esc(relTo(d.path, n.path))}</small></span></button>`;
-  const memTile = `<button class="ctx ${ctxOpen?.memory ? "on" : ""}" data-ctxmem title="${esc(mem.dir)}">
-      <span class="ico">🧠</span>
-      <span class="txt"><b>Memory</b><small><em>${mem.enabled ? plural(memNotes.length, "note") : "off"}</em>${mem.enabled ? "what bots wrote down to remember" : "turned off in Claude settings"}</small></span></button>`;
-  const reads = `<section class="cx" style="--k:#a78bfa">
-    <header><span class="cx-ico">🧠</span><div><h3>Every bot reads this</h3><small>Loaded into each bot that starts in this project, before your first message</small></div></header>
-    <div class="ctx-grid">${start.map(noteTile).join("")}${memTile}</div>
-    ${!start.some(n => n.kind === "project") ? `<div class="ctx-empty">This project has no CLAUDE.md yet. Teach the bots something below and Blip creates it.</div>` : ""}
-    ${later.length ? `<details class="cx-later"><summary>${plural(later.length, "more note")} load when a bot works in a subfolder</summary>
-      <div class="ctx-grid">${later.map(noteTile).join("")}</div></details>` : ""}
+  if (!d) { if (ptabOf(p) === "ctx") loadContext(p.id); return `<section class="context"><div class="ctx-empty">…</div></section>`; }
+  const notes = d.notes.filter(n => n.when === "start"), mem = d.memory.files.filter(f => !f.index), links = p.links || [];
+  const inside = [
+    ...notes.map(n => ({ cls: "note", icon: n.kind === "global" ? "🌐" : n.kind === "rule" ? "📏" : "📒", label: n.kind === "project" ? "Notes" : NOTE_LABEL[n.kind] || "Notes",
+      tip: `${n.path} · ${n.lines} lines · click to read`, attr: `data-ctxread="${esc(n.path)}"` })),
+    ...(d.memory.enabled ? [{ cls: "mem", icon: "🧠", label: `Memory${mem.length ? " · " + mem.length : ""}`, tip: "What bots wrote down to remember · click to see", attr: "data-ctxmem" }] : []),
+    ...links.filter(l => l.share).map(l => ({ cls: "link", icon: contextItem(l.target, p).icon, label: short1(l.label), tip: `${l.label} → ${l.target} · click to open, drag out to keep it for you only`,
+      attr: `data-open="${esc(l.target)}" data-drag="${esc(l.target)}" draggable="true"`, move: `<i class="mv" data-ctxshare="${esc(l.target)}" title="Keep it for you only">↓</i>` })),
+    { cls: "teach", icon: "＋", label: "Teach", tip: "Add a line every bot here will read (saved in CLAUDE.md)", attr: "data-ctxteachopen" },
+  ];
+  const n = inside.length, R = 150;
+  const orbit = inside.map((it, i) => {
+    const a = -90 + 360 * i / n;
+    return `<button type="button" class="orb ${it.cls}" style="--a:${a}deg;--r:${R}px;--i:${i}" title="${esc(it.tip)}" ${it.attr}><span>${it.icon}</span>${esc(it.label)}${it.move || ""}</button>`;
+  }).join("");
+  const shelf = links.filter(l => !l.share).map(l => `<button type="button" class="orb shelfitem" draggable="true" data-open="${esc(l.target)}" data-drag="${esc(l.target)}"
+      title="${esc(l.label)} → ${esc(l.target)} · click to open, drag into the head to give it to every bot"><span>${contextItem(l.target, p).icon}</span>${esc(short1(l.label))}<i class="mv" data-ctxshare="${esc(l.target)}" title="Give it to every bot">↑</i></button>`).join("");
+  const bot = avatar({ sessionId: "ctx-" + p.id, project: p.id, state: "awake" });
+  return `<section class="context cxv" style="--pc:${esc(p.color)}">
+    <div class="headzone" data-ctxdrop="in" title="">
+      <div class="ring"></div><div class="ring r2"></div>
+      <div class="core">${bot}<small>every bot here knows</small>
+        ${ctxTeach ? `<form class="cx-teach" data-ctxteach="${esc(p.id)}"><input class="field" name="t" maxlength="500" placeholder="e.g. Always use SI units" autofocus><button class="btn primary" type="submit">Teach</button></form>` : ""}</div>
+      ${orbit}
+    </div>
     ${reader(p, d)}
-    <form class="cx-teach" data-ctxteach="${esc(p.id)}"><input class="field" name="t" maxlength="500" placeholder="Teach every bot something… e.g. Always mark answers out of 10">
-      <button class="btn" type="submit">Teach</button></form>
+    <div class="shelf" data-ctxdrop="out"><span class="shelf-l" title="Links only you see. Bots don't get these.">🔒 only you</span>${shelf || `<small>drag a link here to keep it private</small>`}
+      <button type="button" class="orb addlink" data-editproject="${esc(p.id)}" title="Add a link"><span>＋</span>link</button></div>
+    ${reachSec(p, d)}
   </section>`;
-
-  const links = p.links || [];
-  const linkTile = l => { const i = contextItem(l.target, p); return `<div class="ctx link ${l.share ? "shared" : ""}">
-      <button class="lopen" data-open="${esc(l.target)}" title="Open ${esc(l.target)}"><span class="ico">${i.icon}</span>
-        <span class="txt"><b>${esc(l.label)}</b><small><em>${esc(i.kind)}</em>${esc(i.where)}</small></span></button>
-      <button class="sw ${l.share ? "on" : ""}" type="button" role="switch" aria-checked="${!!l.share}" data-ctxshare="${esc(l.target)}"
-        title="${l.share ? "Bots get this link. Click to keep it for you only" : "Only you see this. Click to give it to the bots"}"><i></i><span>${l.share ? "Bots get it" : "Only you"}</span></button></div>`; };
-  const linksSec = `<section class="cx" style="--k:#22d3ee">
-    <header><span class="cx-ico">🔗</span><div><h3>Links</h3><small>Switch one on and every bot here gets it with its instructions</small></div>
-      <button class="btn ghost" data-editproject="${esc(p.id)}">＋ Add link</button></header>
-    ${links.length ? `<div class="ctx-grid">${links.map(linkTile).join("")}</div>` : `<div class="ctx-empty">No links yet. Add past papers, docs or websites you use for this project.</div>`}
-  </section>`;
-  return `<section class="context cxwrap" style="--pc:${esc(p.color)}">${reads}${linksSec}${reachSec(p, d)}</section>`;
 }
 
 function reader(p, d) {
@@ -1752,25 +1794,25 @@ function reachSec(p, d) {
   const local = k => r[k].filter(x => x.source === "local").map(x => x.value);
   const cur = mine || { dirs: local("dirs"), deny: local("deny"), allow: local("allow") };
   const fixed = k => r[k].filter(x => x.source !== "local");
-  const src = { you: "from your Claude settings", project: "from the project's shared settings" };
-  const chip = (k, v, cls, icon) => `<span class="rchip ${cls}" title="${esc(v)}">${icon} ${esc(short(v))}<button type="button" data-rdel="${k}" data-v="${esc(v)}" title="Remove">✕</button></span>`;
-  const fixedChip = (x, cls, icon) => `<span class="rchip ${cls} fixed" title="${esc(x.value)} (${src[x.source]})">${icon} ${esc(short(x.value))}<small>${x.source === "you" ? "you" : "shared"}</small></span>`;
-  const diff = mine ? ["dirs", "deny", "allow"].flatMap(k => [
-    ...cur[k].filter(v => !local(k).includes(v)).map(v => `<li class="add">+ ${k === "dirs" ? "folder" : k === "deny" ? "block" : "approval"} <code>${esc(v)}</code></li>`),
-    ...local(k).filter(v => !cur[k].includes(v)).map(v => `<li class="del">− ${k === "dirs" ? "folder" : k === "deny" ? "block" : "approval"} <code>${esc(v)}</code></li>`)]) : [];
-  return `<section class="cx" style="--k:#34d399">
-    <header><span class="cx-ico">🧭</span><div><h3>Where bots can go</h3><small>Claude Code enforces this for every bot that starts here</small></div></header>
-    <div class="reach">
-      <div class="rrow"><span class="rlab">Works in</span><span class="rchip home">📁 ${esc(short(d.path))}</span><small>reads here freely; asks you before going anywhere else</small></div>
-      <div class="rrow"><span class="rlab">May also read</span>${fixed("dirs").map(x => fixedChip(x, "ok", "📂")).join("")}${cur.dirs.map(v => chip("dirs", v, "ok", "📂")).join("")}
-        <form class="radd" data-radd="dirs"><input class="field" name="v" placeholder="＋ folder, e.g. ~/datasets"></form></div>
-      <div class="rrow"><span class="rlab">Blocked</span>${fixed("deny").map(x => fixedChip(x, "no", "⛔")).join("")}${cur.deny.map(v => chip("deny", v, "no", "⛔")).join("")}
-        <form class="radd" data-radd="deny"><input class="field" name="v" placeholder="＋ block a path, e.g. secrets/ or ~/.ssh"></form></div>
-      ${r.allow.length ? `<div class="rrow"><span class="rlab">Approved before</span>${fixed("allow").map(x => fixedChip(x, "", "✓")).join("")}${cur.allow.map(v => chip("allow", v, "", "✓")).join("")}</div>` : ""}
-    </div>
-    ${diff.length ? `<div class="rreview"><div class="grow"><b>Review before saving</b><small>Written to <code>${esc(short(r.file))}</code>. New bots follow it; running bots after they restart.</small>
-      <ul>${diff.join("")}</ul></div><button class="btn primary" type="button" data-rsave="${esc(p.id)}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}
-  </section>`;
+  const nice = v => short(v.replace(/^(Read|Edit)\((.*)\)$/, "$2").replace(/\/\*\*$/, "").replace(/^\.\//, "").replace(/^\/\//, "/"));
+  const tipOf = { dirs: "may also read this folder", deny: "blocked: bots can't read this", allow: "approved before (don't ask again)" };
+  const icon = { dirs: "📂", deny: "⛔", allow: "✓" }, cls = { dirs: "ok", deny: "no", allow: "" };
+  const chip = (k, v) => `<span class="rchip ${cls[k]}" title="${esc(v)} · ${tipOf[k]}">${icon[k]} ${esc(nice(v))}<button type="button" data-rdel="${k}" data-v="${esc(v)}" title="Remove">✕</button></span>`;
+  const fixedChip = (k, x) => `<span class="rchip ${cls[k]} fixed" title="${esc(x.value)} · ${tipOf[k]} · set in ${x.source === "you" ? "your Claude settings" : "the project's shared settings"}">${icon[k]} ${esc(nice(x.value))}</span>`;
+  const changes = mine ? ["dirs", "deny", "allow"].flatMap(k => [
+    ...cur[k].filter(v => !local(k).includes(v)).map(v => `<li class="add">+ ${esc(v)}</li>`),
+    ...local(k).filter(v => !cur[k].includes(v)).map(v => `<li class="del">− ${esc(v)}</li>`)]) : [];
+  const adder = k => ctxAdd === k
+    ? `<form class="radd" data-radd="${k}"><input class="field" name="v" autofocus placeholder="${k === "dirs" ? "~/datasets" : "secrets/ or ~/.ssh"}"></form>`
+    : `<button type="button" class="rplus ${cls[k]}" data-raddopen="${k}" title="${k === "dirs" ? "Let bots read another folder" : "Block a file or folder"}">＋${icon[k]}</button>`;
+  return `<div class="reachbar" title="">
+    <span class="rlab" title="Where bots can go. Claude Code enforces this.">🧭</span>
+    <span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">📁 ${esc(short(d.path))}</span>
+    ${["dirs", "deny", "allow"].map(k => fixed(k).map(x => fixedChip(k, x)).join("") + cur[k].map(v => chip(k, v)).join("")).join("")}
+    ${adder("dirs")}${adder("deny")}
+  </div>
+  ${changes.length ? `<div class="rreview"><ul title="Will be written to ${esc(short(r.file))}">${changes.join("")}</ul>
+    <button class="btn primary" type="button" data-rsave="${esc(p.id)}" title="Write to ${esc(short(r.file))}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}`;
 }
 // "secrets/" → Read(./secrets/**), "~/.ssh" → Read(~/.ssh/**), "/etc/x.txt" → Read(//etc/x.txt)
 function blockRule(t) {
@@ -1809,10 +1851,21 @@ document.addEventListener("submit", async e => {
   if (!teach && !add) return;
   e.preventDefault();
   const pid = route().id, v = e.target.elements[teach ? "t" : "v"].value.trim(); if (!v) return;
-  if (teach) { try { toast(await post("context-note", { project: pid, text: v })); e.target.reset(); ctxOpen = null; loadContext(pid); load(); } catch (err) { toast(err.message, true); } return; }
+  if (teach) { try { toast(await post("context-note", { project: pid, text: v })); ctxTeach = false; ctxOpen = null; loadContext(pid); load(); } catch (err) { toast(err.message, true); } return; }
   const kind = add.dataset.radd, cur = reachDraft(pid), val = kind === "deny" ? blockRule(v) : v.replace(/\/+$/, "");
   if (val && !cur[kind].includes(val)) cur[kind].push(val);
-  e.target.reset(); render();
+  ctxAdd = null; render();
+});
+// Drag a link into the head to share it with every bot, or onto the shelf to keep it for you.
+document.addEventListener("dragstart", e => { const el = e.target.closest?.("[data-drag]"); if (el) e.dataTransfer.setData("text/blip-link", el.dataset.drag); });
+document.addEventListener("dragover", e => { const z = e.target.closest?.("[data-ctxdrop]"); if (z && e.dataTransfer.types.includes("text/blip-link")) { e.preventDefault(); z.classList.add("over"); } });
+document.addEventListener("dragleave", e => e.target.closest?.("[data-ctxdrop]")?.classList.remove("over"));
+document.addEventListener("drop", async e => {
+  const z = e.target.closest?.("[data-ctxdrop]"), target = e.dataTransfer.getData("text/blip-link"); if (!z || !target) return;
+  e.preventDefault(); z.classList.remove("over");
+  const r = route(), l = (proj(r.id).links || []).find(x => x.target === target), share = z.dataset.ctxdrop === "in";
+  if (!l || !!l.share === share) return;
+  try { toast(await post("context-share", { project: r.id, target, share })); l.share = share; render(); load(); } catch (err) { toast(err.message, true); }
 });
 // Keep a bot's hover card inside the window: near an edge it opens toward the middle.
 document.addEventListener("pointerover", e => {
@@ -2146,6 +2199,8 @@ document.addEventListener("click", async e => {
   const t = e.target.closest.bind(e.target);
   if (t("[data-newproject]")) return openProjectEditor(null);
   if (t("[data-suggest]")) { const el = t("[data-suggest]"); return openProjectEditor(null, { folder: el.dataset.suggest, name: el.dataset.sname }); }
+  if (t(".mv[data-ctxshare]")) { const r = route(), el = t(".mv[data-ctxshare]"), l = (proj(r.id).links || []).find(x => x.target === el.dataset.ctxshare);
+    try { toast(await post("context-share", { project: r.id, target: el.dataset.ctxshare, share: !l?.share })); if (l) l.share = !l.share; render(); load(); } catch (err) { toast(err.message, true); } return; }
   if (t("[data-editproject]")) return openProjectEditor(t("[data-editproject]").dataset.editproject);
   if (t("[data-open]")) { post("open", { target: t("[data-open]").dataset.open }).catch(err => toast(err.message, true)); return; }
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
@@ -2159,6 +2214,8 @@ document.addEventListener("click", async e => {
   if (t("[data-ctxread]")) { const r = route(), path = t("[data-ctxread]").dataset.ctxread; ctxOpen = { project: r.id, path, text: null }; render();
     try { const res = await (await fetch(`/api/context-file?project=${encodeURIComponent(r.id)}&path=${encodeURIComponent(path)}`)).json(); if (ctxOpen?.path === path) { ctxOpen.text = res.text ?? res.error; render(); } } catch {}
     return; }
+  if (t("[data-ctxteachopen]")) { ctxTeach = !ctxTeach; render(); setTimeout(() => $("[data-ctxteach] input")?.focus(), 0); return; }
+  if (t("[data-raddopen]")) { ctxAdd = t("[data-raddopen]").dataset.raddopen; render(); setTimeout(() => $("[data-radd] input")?.focus(), 0); return; }
   if (t("[data-ctxmem]")) { ctxOpen = ctxOpen?.memory ? null : { project: route().id, memory: true }; return render(); }
   if (t("[data-ctxclose]")) { ctxOpen = null; return render(); }
   if (t("[data-ctxforget]")) { const r = route(), name = t("[data-ctxforget]").dataset.ctxforget;
@@ -2198,7 +2255,7 @@ $("#view").addEventListener("click", e => {
 $("#view").addEventListener("input", e => { if (e.target.id === "search2") render(); });
 window.addEventListener("hashchange", () => {
   leadConv = null; if (route().page === "project") pollLead();
-  filter = "all"; showEarlier = false; ctxOpen = null; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
+  filter = "all"; showEarlier = false; ctxOpen = null; ctxTeach = false; ctxAdd = null; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
   const s2 = $("#search2"); if (s2) s2.value = "";
   render(); window.scrollTo(0, 0);
 });
