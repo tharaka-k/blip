@@ -233,12 +233,28 @@
              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
   .cxv { padding: 26px 18px 18px; border-radius: 24px; border: 1px solid var(--line); background: radial-gradient(50% 60% at 50% 34%, color-mix(in srgb, var(--pc) 10%, transparent), transparent 70%), var(--surface);
          backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
+  .cxv { position: relative; }
+  .step { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 6px; font: 600 .72rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #c4c9e4; }
+  .step b { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font: 700 .78rem var(--font); letter-spacing: 0;
+            color: #0b1024; background: var(--pc); box-shadow: 0 0 12px -2px var(--pc); }
+  .step small { font: .7rem var(--font); letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .step:not(:first-of-type) { margin-top: 22px; }
+  .cxq { position: absolute; right: 16px; top: 16px; z-index: 6; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 700;
+         color: var(--muted); background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
+  .cxq:hover { color: var(--text); border-color: var(--pc); }
+  .cxhelp { position: absolute; right: 16px; top: 54px; z-index: 6; width: 300px; display: grid; gap: 9px; padding: 14px 16px; border-radius: 16px; font-size: .84rem; color: #dfe3f7;
+            background: color-mix(in srgb, var(--solid) 96%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 50%, var(--line)); box-shadow: 0 20px 40px -16px #000;
+            animation: pop .3s ease both; }
+  .cxhelp b { color: var(--pc); margin-right: 4px; } .cxhelp u { text-decoration: none; color: #fff; font-weight: 600; }
+  .cxhelp .btn { justify-self: end; padding: 5px 14px; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 10px; font-size: .74rem; color: var(--muted); }
+  @media (max-width: 720px) { .cxhelp { left: 12px; right: 12px; width: auto; } }
   .headzone { position: relative; width: 420px; max-width: 100%; height: 400px; margin: 0 auto; border-radius: 50%; transition: background .2s; }
   .headzone.over { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 65%); }
   .ring { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; transform: translate(-50%, -50%); border-radius: 50%;
-          border: 1px dashed color-mix(in srgb, var(--pc) 45%, transparent); animation: spin 60s linear infinite; }
+          border: 1px dashed color-mix(in srgb, var(--pc) 45%, transparent); animation: ringspin 60s linear infinite; }
   .ring.r2 { width: 210px; height: 210px; border-style: solid; border-color: rgba(255, 255, 255, .05); animation-duration: 90s; animation-direction: reverse; }
-  @keyframes spin { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+  @keyframes ringspin { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
   .core { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 2; }
   .core .bot { --sz: 86px; } .core small { font: .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .core .cx-teach { margin-top: 6px; width: 230px; } .core .cx-teach .field { padding: 6px 10px; font-size: .82rem; }
@@ -1734,7 +1750,7 @@ const NOTE_LABEL = { project: "Project notes", local: "Your private notes", abov
 const relTo = (base, f) => f.startsWith(base + "/") ? f.slice(base.length + 1) : short(f);
 // Context as a picture: a bot's head. Everything inside the ring goes into every bot of this project
 // (notes, memory, links you share); links on the shelf below are only for you. Click or drag a link to move it.
-let ctxTeach = false, ctxAdd = null;  // the teach box is open; which reach input is open ("dirs" / "deny")
+let ctxTeach = false, ctxAdd = null, ctxHelp = !localStorage.getItem("blip:ctxhelp");  // the guide shows until "Got it"  // the teach box is open; which reach input is open ("dirs" / "deny")
 const short1 = t => t.length > 22 ? t.slice(0, 20) + "…" : t;
 function context(p) {
   if (p.id === "other") return "";
@@ -1757,15 +1773,24 @@ function context(p) {
   const shelf = links.filter(l => !l.share).map(l => `<button type="button" class="orb shelfitem" draggable="true" data-open="${esc(l.target)}" data-drag="${esc(l.target)}"
       title="${esc(l.label)} → ${esc(l.target)} · click to open, drag into the head to give it to every bot"><span>${contextItem(l.target, p).icon}</span>${esc(short1(l.label))}<i class="mv" data-ctxshare="${esc(l.target)}" title="Give it to every bot">↑</i></button>`).join("");
   const bot = avatar({ sessionId: "ctx-" + p.id, project: p.id, state: "awake" });
+  const help = ctxHelp ? `<div class="cxhelp">
+      <div><b>1</b> Inside the circle: what <u>every new bot</u> in this project knows before you say a word.</div>
+      <div><b>2</b> Your private links. <u>Drag one up</u> into the circle and every bot gets it.</div>
+      <div><b>3</b> Where bots may look on your computer.</div>
+      <button class="btn primary" type="button" data-ctxhelp="0">Got it</button></div>` : "";
   return `<section class="context cxv" style="--pc:${esc(p.color)}">
+    <button class="cxq" type="button" data-ctxhelp="1" title="How this works">?</button>
+    ${help}
+    <div class="step"><b>1</b> Every bot knows</div>
     <div class="headzone" data-ctxdrop="in" title="">
       <div class="ring"></div><div class="ring r2"></div>
-      <div class="core">${bot}<small>every bot here knows</small>
+      <div class="core">${bot}<small>a new bot</small>
         ${ctxTeach ? `<form class="cx-teach" data-ctxteach="${esc(p.id)}"><input class="field" name="t" maxlength="500" placeholder="e.g. Always use SI units" autofocus><button class="btn primary" type="submit">Teach</button></form>` : ""}</div>
       ${orbit}
     </div>
     ${reader(p, d)}
-    <div class="shelf" data-ctxdrop="out"><span class="shelf-l" title="Links only you see. Bots don't get these.">🔒 only you</span>${shelf || `<small>drag a link here to keep it private</small>`}
+    <div class="step"><b>2</b> Only you <small>drag ↑ to share</small></div>
+    <div class="shelf" data-ctxdrop="out">${shelf || `<small>no private links</small>`}
       <button type="button" class="orb addlink" data-editproject="${esc(p.id)}" title="Add a link"><span>＋</span>link</button></div>
     ${reachSec(p, d)}
   </section>`;
@@ -1805,12 +1830,13 @@ function reachSec(p, d) {
   const adder = k => ctxAdd === k
     ? `<form class="radd" data-radd="${k}"><input class="field" name="v" autofocus placeholder="${k === "dirs" ? "~/datasets" : "secrets/ or ~/.ssh"}"></form>`
     : `<button type="button" class="rplus ${cls[k]}" data-raddopen="${k}" title="${k === "dirs" ? "Let bots read another folder" : "Block a file or folder"}">＋${icon[k]}</button>`;
-  return `<div class="reachbar" title="">
-    <span class="rlab" title="Where bots can go. Claude Code enforces this.">🧭</span>
+  return `<div class="step"><b>3</b> Bots can go</div>
+  <div class="reachbar" title="">
     <span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">📁 ${esc(short(d.path))}</span>
     ${["dirs", "deny", "allow"].map(k => fixed(k).map(x => fixedChip(k, x)).join("") + cur[k].map(v => chip(k, v)).join("")).join("")}
     ${adder("dirs")}${adder("deny")}
   </div>
+  <div class="legend"><span>📁 works here</span><span>📂 can also read</span><span>⛔ blocked</span><span>✓ approved before</span></div>
   ${changes.length ? `<div class="rreview"><ul title="Will be written to ${esc(short(r.file))}">${changes.join("")}</ul>
     <button class="btn primary" type="button" data-rsave="${esc(p.id)}" title="Write to ${esc(short(r.file))}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}`;
 }
@@ -2214,6 +2240,7 @@ document.addEventListener("click", async e => {
   if (t("[data-ctxread]")) { const r = route(), path = t("[data-ctxread]").dataset.ctxread; ctxOpen = { project: r.id, path, text: null }; render();
     try { const res = await (await fetch(`/api/context-file?project=${encodeURIComponent(r.id)}&path=${encodeURIComponent(path)}`)).json(); if (ctxOpen?.path === path) { ctxOpen.text = res.text ?? res.error; render(); } } catch {}
     return; }
+  if (t("[data-ctxhelp]")) { ctxHelp = t("[data-ctxhelp]").dataset.ctxhelp === "1" ? !ctxHelp : false; if (!ctxHelp) localStorage.setItem("blip:ctxhelp", "1"); return render(); }
   if (t("[data-ctxteachopen]")) { ctxTeach = !ctxTeach; render(); setTimeout(() => $("[data-ctxteach] input")?.focus(), 0); return; }
   if (t("[data-raddopen]")) { ctxAdd = t("[data-raddopen]").dataset.raddopen; render(); setTimeout(() => $("[data-radd] input")?.focus(), 0); return; }
   if (t("[data-ctxmem]")) { ctxOpen = ctxOpen?.memory ? null : { project: route().id, memory: true }; return render(); }

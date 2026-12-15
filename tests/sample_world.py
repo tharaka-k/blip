@@ -5,6 +5,7 @@ Built on the fake world in world.py, so nothing real is read, changed or opened.
     node tests/shots.mjs                     takes the screenshots in docs/
 """
 import json
+import re
 import os
 import signal
 import sys
@@ -133,7 +134,7 @@ class SampleWorld(World):
         shop = self.home / "work" / "shop"
         (shop / "CLAUDE.md").write_text("# Shop website\n\nNext.js store. Run `npm test` before you say a change is done.\n\n"
                                         "## Notes from Blip\n- Prices are in EUR, always with VAT\n- Never touch the payment keys in .env\n")
-        mem = self.home / ".claude" / "projects" / str(shop).replace("/", "-") / "memory"
+        mem = self.home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(shop)) / "memory"
         mem.mkdir(parents=True, exist_ok=True)
         (mem / "MEMORY.md").write_text("- [Checkout flow](checkout.md) — discount runs before shipping\n- [Test data](test-data.md) — fixtures live in tests/fixtures\n")
         (mem / "checkout.md").write_text("---\nname: checkout\ndescription: The discount is applied before shipping is added\n---\nShipping resets the total, so discounts must be re-applied.\n")
