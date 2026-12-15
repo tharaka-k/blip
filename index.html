@@ -247,15 +247,20 @@
             animation: pop .3s ease both; }
   .cxhelp b { color: var(--pc); margin-right: 4px; } .cxhelp u { text-decoration: none; color: #fff; font-weight: 600; }
   .cxhelp .btn { justify-self: end; padding: 5px 14px; }
-  .reachmap { display: grid; gap: 10px; max-width: 760px; margin: 6px auto 0; }
-  .rway { display: grid; grid-template-columns: 130px 60px 1fr; align-items: center; }
-  .rl { text-align: right; font-weight: 600; font-size: .86rem; color: #dfe3f7; }
-  .rarrow { position: relative; height: 2px; margin: 0 10px; background: linear-gradient(90deg, transparent, var(--c)); }
-  .rarrow::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--c); border-right: 0; }
-  .rway.home { --c: var(--pc); } .rway.dirs { --c: #34d399; } .rway.deny { --c: #f43f5e; } .rway.allow { --c: #9aa3c7; }
-  .rchips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .rway.deny .rl { color: #fecdd3; }
-  @media (max-width: 720px) { .rway { grid-template-columns: 1fr; gap: 4px; } .rl { text-align: left; } .rarrow { display: none; } }
+  .fan { max-width: 900px; margin: 4px auto 0; }
+  .fan-src { width: max-content; margin: 0 auto; padding: 3px 14px; border-radius: 99px; font: 600 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase;
+             color: #0b1024; background: var(--pc); box-shadow: 0 0 16px -4px var(--pc); }
+  .fan-svg { display: block; width: 100%; height: 72px; overflow: visible; }
+  .fan-svg path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; opacity: .85; }
+  .fan-cols { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 10px; }
+  .rcol { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; }
+  .rhead { width: 0; height: 0; margin-top: -2px; border: 6px solid transparent; border-top: 9px solid var(--c); border-bottom: 0; }
+  .rcol.deny .rhead { width: 22px; height: 3px; border: 0; border-radius: 2px; background: var(--c); margin-top: 0; }
+  .rcol .rl { font-size: .86rem; color: var(--c); }
+  .rcol.home .rl { color: #fff; }
+  .rcol .rchips { flex-direction: column; align-items: center; }
+  .rcol .rchip { max-width: 100%; }
+  @media (max-width: 720px) { .fan-svg, .rhead { display: none; } .fan-cols { grid-template-columns: 1fr 1fr; gap: 18px 10px; margin-top: 12px; } }
   @media (max-width: 720px) { .cxhelp { left: 12px; right: 12px; width: auto; } }
   .headzone { position: relative; width: 420px; max-width: 100%; height: 400px; margin: 0 auto; border-radius: 50%; transition: background .2s; }
   .headzone.over { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 65%); }
@@ -1838,14 +1843,23 @@ function reachSec(p, d) {
   const adder = k => ctxAdd === k
     ? `<form class="radd" data-radd="${k}"><input class="field" name="v" autofocus placeholder="${k === "dirs" ? "~/datasets" : "secrets/ or ~/.ssh"}"></form>`
     : `<button type="button" class="rplus ${cls[k]}" data-raddopen="${k}" title="${k === "dirs" ? "Let bots read another folder" : "Block a file or folder"}">＋ ${k === "dirs" ? "folder" : "block"}</button>`;
-  const row = (label, k, inner) => `<div class="rway ${k}"><span class="rl">${label}</span><span class="rarrow"></span><div class="rchips">${inner}</div></div>`;
+  // A fan: curved arrows from the bots to each place, side by side. Blocked ends in a bar instead of a head.
   const list = k => fixed(k).map(x => fixedChip(k, x)).join("") + cur[k].map(v => chip(k, v)).join("");
+  const cols = [
+    ["Works here", "home", `<span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">${esc(short(d.path))}</span>`],
+    ["Can also read", "dirs", list("dirs") + adder("dirs")],
+    ["Blocked", "deny", list("deny") + adder("deny")],
+    ...(r.allow.length ? [["Approved before", "allow", list("allow")]] : []),
+  ];
+  const n = cols.length, COLOR = { home: "var(--pc)", dirs: "#34d399", deny: "#f43f5e", allow: "#9aa3c7" };
+  const paths = cols.map(([, k], i) => { const x = (i + .5) / n * 1000;
+    return `<path d="M500 6 C 500 50, ${x} 26, ${x} 70" style="stroke:${COLOR[k]}" ${k === "deny" ? `stroke-dasharray="6 5"` : ""}/>`; }).join("");
   return `<div class="step"><b>3</b> Bots can go</div>
-  <div class="reachmap">
-    ${row("Works here", "home", `<span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">${esc(short(d.path))}</span>`)}
-    ${row("Can also read", "dirs", list("dirs") + adder("dirs"))}
-    ${row("Blocked", "deny", list("deny") + adder("deny"))}
-    ${r.allow.length ? row("Approved before", "allow", list("allow")) : ""}
+  <div class="fan">
+    <div class="fan-src">bots</div>
+    <svg class="fan-svg" viewBox="0 0 1000 72" preserveAspectRatio="none" aria-hidden="true">${paths}</svg>
+    <div class="fan-cols" style="--n:${n}">${cols.map(([label, k, inner]) => `<div class="rcol ${k}" style="--c:${COLOR[k]}">
+      <span class="rhead"></span><b class="rl">${label}</b><div class="rchips">${inner}</div></div>`).join("")}</div>
   </div>
   ${changes.length ? `<div class="rreview"><ul title="Will be written to ${esc(short(r.file))}">${changes.join("")}</ul>
     <button class="btn primary" type="button" data-rsave="${esc(p.id)}" title="Write to ${esc(short(r.file))}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}`;
