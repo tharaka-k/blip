@@ -32,6 +32,10 @@ elif first == "stop":
     state["agents"] = [a for a in state.get("agents", []) if a.get("id") != args[1]]
     state_file.write_text(json.dumps(state))
     print("Stopped " + args[1])
+elif first == "rm":
+    state["agents"] = [a for a in state.get("agents", []) if a.get("id") != args[1]]
+    state_file.write_text(json.dumps(state))
+    print("Removed " + args[1])
 elif first == "logs":
     print("log line for " + args[1])
 elif first == "--bg" and state.get("simulate_bg"):

@@ -414,6 +414,23 @@ try {
     await until(() => !config().master, "master conversation not reset");
   });
 
+  await check("delete a bot: asks first, then its chat is gone", async () => {
+    const S_DEL = "dededede-1111-4111-8111-dededededede", phys = path.join(home, "work/physics");
+    const file = path.join(home, ".claude/projects", phys.replace(/\//g, "-"), S_DEL + ".jsonl");
+    fs.writeFileSync(file, JSON.stringify({ type: "user", cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role: "user", content: "Throwaway job" } }) + "\n");
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_DEL}"]`).click();
+    await page.click("#dDel");
+    assert((await page.locator("#dConfirm").innerText()).includes("can't be undone"), "no warning before deleting");
+    await page.click("#dDelNo");
+    assert(!(await page.locator("#dConfirm").isVisible()) && fs.existsSync(file), "cancel should keep the bot");
+    await page.click("#dDel");
+    await page.click("#dDelYes");
+    await until(() => !fs.existsSync(file), "chat file not deleted");
+    await until(async () => (await page.locator(`.card[data-id="${S_DEL}"]`).count()) === 0, "bot still on the page");
+    assert(!(await page.locator("#drawer").evaluate(d => d.classList.contains("open"))), "drawer should close");
+  });
+
   await check("phone-size screen has no sideways scrolling", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const h of ["#/", "#/p/physics", "#/p/other"]) {

@@ -757,3 +757,74 @@ class Workflows(Base):
                                                      dict(arrow("a", "goal"), when="weird", approve=True)])
         e = self.flow(fid)["edges"]
         self.assertEqual([(x["when"], x["approve"]) for x in e], [("always", False), ("always", False)])
+
+
+# ---------------------------------------------------------------- deleting a bot
+class DeleteBot(Base):
+    OTHER = "99999999-9999-4999-8999-999999999999"
+
+    def seed(self, sid):
+        """Give the session everything Claude Code keeps for one: extra folders, a job record, plans, history lines."""
+        c = W.home / ".claude"
+        convo = W.session_path(sid, W.physics)
+        for f in (convo.with_suffix("") / "subagents" / "agent-1.jsonl", c / "file-history" / sid / "abc@v1",
+                  c / "session-env" / sid / "env", c / "todos" / f"{sid}-agent-{sid}.json", c / "plans" / f"plan-of-{sid}.md",
+                  c / "file-history" / self.OTHER / "keep@v1", c / "paste-cache" / "shared.txt"):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("x")
+        for job, owner in (("aaaa1111", sid), ("bbbb2222", self.OTHER)):
+            (c / "jobs" / job).mkdir(parents=True)
+            (c / "jobs" / job / "state.json").write_text(json.dumps({"sessionId": owner}))
+        rows = [{"display": "mine 1", "sessionId": sid}, {"display": "other", "sessionId": self.OTHER},
+                {"display": "mine 2", "sessionId": sid}, {"display": "old line without a session"}]
+        (c / "history.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return c
+
+    def test_delete_erases_what_claude_keeps_for_that_bot_only(self):
+        c = self.seed(S_PHYS)
+        cfg = W.config(); cfg["bots"][S_PHYS] = {"name": "Newton"}; cfg["sessions"][S_PHYS] = "sub"; W.set_config(cfg)
+        out = self.ok("delete", {"sessionId": S_PHYS})
+        self.assertIn("2 lines of prompt history", out)
+        self.assertNotIn(S_PHYS, W.bots())
+        self.assertEqual([p for p in c.rglob("*") if S_PHYS in str(p)], [])
+        self.assertEqual([json.loads(l)["display"] for l in (c / "history.jsonl").read_text().splitlines()],
+                         ["other", "old line without a session"])
+        for kept in (c / "file-history" / self.OTHER / "keep@v1", c / "jobs" / "bbbb2222" / "state.json", c / "paste-cache" / "shared.txt"):
+            self.assertTrue(kept.exists(), kept)
+        self.assertNotIn(S_PHYS, W.config()["bots"])
+        self.assertNotIn(S_PHYS, W.config()["sessions"])
+        self.assertIn(S_SUB, W.bots())  # other bots are untouched
+
+    def test_links_out_of_the_claude_folder_are_not_followed(self):
+        outside = W.root / "outside"; outside.mkdir(); (outside / "precious.txt").write_text("keep me")
+        link = W.home / ".claude" / "file-history" / S_PHYS
+        link.parent.mkdir(parents=True, exist_ok=True); link.symlink_to(outside)
+        self.ok("delete", {"sessionId": S_PHYS})
+        self.assertFalse(link.is_symlink())
+        self.assertEqual((outside / "precious.txt").read_text(), "keep me")
+
+    def test_background_bot_is_stopped_and_removed_from_claude_first(self):
+        self.ok("delete", {"sessionId": S_WAIT})
+        argv = [c["argv"][:2] for c in W.actions()]
+        self.assertIn(["stop", "bg-wait"], argv)
+        self.assertIn(["rm", "bg-wait"], argv)
+        self.assertNotIn(S_WAIT, W.bots())
+
+    def test_refuses_bots_that_are_busy_open_or_in_a_workflow(self):
+        self.fails("delete", {"sessionId": S_SUB}, "open in a terminal")
+        self.fails("delete", {"sessionId": S_BUSY}, "still working")
+        fid = self.ok("flow-new", {"project": "physics", "name": "Pair"})
+        self.ok("flow-save", {"id": fid, "nodes": [{"id": "a", "kind": "bot", "sid": S_PHYS, "role": "Coder", "x": 1, "y": 1}], "edges": []})
+        self.fails("delete", {"sessionId": S_PHYS}, "part of the workflow Pair")
+        self.assertIn(S_PHYS, W.bots())
+        for sid in (S_SUB, S_BUSY, S_PHYS):
+            self.assertTrue(any(W.home.joinpath(".claude", "projects").glob(f"*/{sid}.jsonl")), sid)
+
+    def test_failed_claude_rm_keeps_everything(self):
+        W.set_state(responses={"rm": {"out": "Worktree has unpushed commits", "code": 1}})
+        self.fails("delete", {"sessionId": S_NIGHT}, "unpushed")
+        self.assertIn(S_NIGHT, W.bots())
+
+    def test_lead_and_unknown_sessions_cannot_be_deleted(self):
+        self.fails("delete", {"sessionId": S_MASTER}, "not found")
+        self.fails("delete", {"sessionId": "../../etc"}, "not found")

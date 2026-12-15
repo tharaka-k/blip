@@ -596,6 +596,112 @@ def send_message(sid, bot, live, cwd, data):
     return out
 
 
+# ---------- deleting a bot and everything Claude Code keeps for it ----------
+CLAUDE_HOME = SESSIONS_DIR.parent
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def session_files(sid):
+    """What Claude Code keeps for this one session: its conversation (and the folder of its subagents and
+    tool results), file checkpoints, environment, todos, debug log, plans and background-job record.
+    Shared things (prompt history, paste cache) are not listed here."""
+    if not UUID_RE.fullmatch(sid or ""):
+        raise ValueError("Not a session id")
+    found = []
+    for pattern in (f"projects/*/{sid}.jsonl", f"projects/*/{sid}", f"file-history/{sid}", f"session-env/{sid}",
+                    f"todos/{sid}*", f"debug/{sid}*", f"plans/*{sid}*"):
+        found += CLAUDE_HOME.glob(pattern)
+    for state in CLAUDE_HOME.glob("jobs/*/state.json"):
+        try:
+            job = json.loads(state.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(job, dict) and sid in (job.get("sessionId"), job.get("resumeSessionId")):
+            found.append(state.parent)
+    root = CLAUDE_HOME.resolve()
+    return [f for f in dict.fromkeys(found) if f.is_symlink() or str(f.resolve()).startswith(str(root) + os.sep)]
+
+
+def path_size(f):
+    if f.is_symlink() or f.is_file():
+        return f.lstat().st_size
+    return sum(x.lstat().st_size for x in f.rglob("*") if x.is_file() and not x.is_symlink())
+
+
+def drop_from_history(sid):
+    """Remove this session's lines from ~/.claude/history.jsonl (the prompt history shared by every session).
+    The file is replaced only if nobody wrote to it meanwhile. Returns how many lines went."""
+    f = CLAUDE_HOME / "history.jsonl"
+    for _ in range(5):
+        try:
+            before = f.stat()
+            data = f.read_bytes()
+        except OSError:
+            return 0
+        keep, dropped = [], 0
+        for line in data.splitlines(keepends=True):
+            try:
+                row = json.loads(line)
+            except ValueError:
+                row = None
+            if isinstance(row, dict) and row.get("sessionId") == sid:
+                dropped += 1
+            else:
+                keep.append(line)
+        if not dropped:
+            return 0
+        tmp = f.with_name(f".history.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(b"".join(keep))
+        os.chmod(tmp, before.st_mode & 0o777)
+        now = f.stat()
+        if (now.st_size, now.st_mtime_ns) == (before.st_size, before.st_mtime_ns):
+            os.replace(tmp, f)
+            return dropped
+        tmp.unlink()
+        time.sleep(0.2)
+    return 0
+
+
+def plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def fmt_size(n):
+    return f"{n} B" if n < 1024 else f"{n / 1024:.0f} KB" if n < 1024 ** 2 else f"{n / 1024 ** 2:.1f} MB"
+
+
+def delete_bot(sid, bot, live, cwd):
+    name = f'{bot.get("botName") or bot_name(sid)} ("{bot.get("title") or sid[:8]}")'
+    if live.get("kind") == "interactive":
+        raise ValueError(f"{name} is open in a terminal. Close it there first, then delete it.")
+    if bot["state"] == "working":
+        raise ValueError(f"{name} is still working. Stop it first, then delete it.")
+    cfg = load_config()
+    used = [w.get("name") or "a workflow" for w in cfg.get("workflows", [])
+            if any(n.get("sid") == sid for n in w.get("nodes", []))]
+    if used:
+        raise ValueError(f"{name} is part of the workflow {', '.join(used)}. Take it out of the workflow first.")
+    if live.get("kind") == "background":
+        if bot["state"] != "done":
+            run([CLAUDE, "stop", live["id"]], cwd)
+        run([CLAUDE, "rm", live["id"]], cwd)  # refuses (and we stop) if its worktree has unsaved work
+    files = session_files(sid)
+    size = sum(path_size(f) for f in files)
+    for f in files:
+        if f.is_symlink() or f.is_file():
+            f.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(f, ignore_errors=True)
+    lines = drop_from_history(sid)
+    with _config_lock:
+        cfg = load_config()
+        cfg["sessions"].pop(sid, None)
+        cfg["bots"].pop(sid, None)
+        save_config(cfg)
+    return (f"Deleted {name}: {plural(len(files), 'item')} ({fmt_size(size)})"
+            + (f" and {plural(lines, 'line')} of prompt history" if lines else "") + ". Files it made in your project stay.")
+
+
 def slugify(name, taken):
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "project"
     slug, i = base, 2
@@ -606,7 +712,7 @@ def slugify(name, taken):
 
 SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
-BOT_ACTIONS = {"message", "terminal", "stop", "logs"}
+BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete"}
 
 
 def act(action, data):
@@ -729,6 +835,9 @@ def _act(action, data):
         raise ValueError("Session not found")
     live = bot.get("live") or {}
     cwd = safe_dir(bot.get("cwd") or "~")
+
+    if action == "delete":
+        return delete_bot(sid, bot, live, cwd)
 
     if action == "message":
         # One reply at a time per bot: a double click must not start a second copy of the session.

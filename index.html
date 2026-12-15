@@ -617,6 +617,10 @@
   #drawer { position: fixed; inset: 0 0 0 auto; width: min(660px, 100%); background: rgba(12, 16, 36, .96); border-left: 1px solid var(--line);
             backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transform: translateX(100%); transition: transform .22s; display: flex; flex-direction: column; z-index: 10; }
   #drawer.open { transform: none; }
+  #dConfirm { display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: rgba(244, 63, 94, .1); border-bottom: 1px solid rgba(244, 63, 94, .35); }
+  #dConfirm[hidden] { display: none; }
+  #dConfirm .grow { flex: 1; min-width: 0; display: grid; gap: 2px; } #dConfirm small { color: #f3c2cc; font-size: .78rem; }
+  .btn.danger { background: #f43f5e; color: #fff; border-color: transparent; }
   #drawer .head { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #dName { cursor: text; }
   #dName:hover::after { content: " ✎"; color: var(--muted); font-weight: 400; }
@@ -752,7 +756,14 @@
     </div>
     <select id="dProject" title="Move to project"></select>
     <button class="btn" id="dTerm">Open in terminal</button>
+    <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
     <button class="btn" id="dClose">✕</button>
+  </div>
+  <div id="dConfirm" hidden>
+    <div class="grow"><b id="dConfirmQ"></b>
+      <small>This erases its chat history and everything Claude Code keeps for it on this computer. It can't be undone. Files it made in your project stay.</small></div>
+    <button class="btn danger" type="button" id="dDelYes">Delete forever</button>
+    <button class="btn ghost" type="button" id="dDelNo">Cancel</button>
   </div>
   <div id="msgs"></div>
   <form id="send">
@@ -1803,6 +1814,7 @@ function autosize() { const t = $("#ask"); t.style.height = "44px"; t.style.heig
 const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
+  $("#dConfirm").hidden = true;
   openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
@@ -2039,6 +2051,16 @@ $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
+// Deleting asks once more, right in the drawer, and says what goes and what stays.
+$("#dDel").onclick = () => { const b = bot(openId); if (!b) return; $("#dConfirmQ").textContent = `Delete ${botName(b)} (“${b.title}”) forever?`; $("#dConfirm").hidden = false; };
+$("#dDelNo").onclick = () => { $("#dConfirm").hidden = true; };
+$("#dDelYes").onclick = async () => {
+  const id = openId; if (!id) return;
+  $("#dDelYes").disabled = true;
+  try { toast(await post("delete", { sessionId: id })); chatCache.delete(id); closeDrawer(); bots = bots.filter(b => b.sessionId !== id); render(); setTimeout(load, 600); }
+  catch (e) { toast(e.message, true); }
+  $("#dDelYes").disabled = false; $("#dConfirm").hidden = true;
+};
 $("#dProject").onchange = async e => {
   try { await post("assign", { sessionId: openId, project: e.target.value }); toast(`Moved to ${proj(e.target.value).name}`); load(); }
   catch (err) { toast(err.message, true); }
