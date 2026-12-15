@@ -702,3 +702,37 @@ class Workflows(Base):
         self.assertEqual(self.flow(fid)["status"], "stopped")
         self.assertIn("removed", self.ok("flow-delete", {"id": fid}))
         self.assertEqual(W.config()["workflows"], [])
+
+    def test_arrow_conditions_route_the_reply(self):
+        # The Tester's reply goes to the Coder only if it reports FAIL, and to the Writer only if it doesn't.
+        W.set_state(simulate_bg=True, bg_replies=["Wrote it.", "2 tests FAIL.", "Fixed.", "All good now.", "Docs done."])
+        fid = self.make([bot("c", A_SID, "Coder"), bot("t", B_SID, "Tester"), bot("w", C_SID, "Writer")],
+                        [arrow("start", "c"), arrow("c", "t"),
+                         dict(arrow("t", "c"), when="contains", match="fail"),
+                         dict(arrow("t", "w"), when="not-contains", match="FAIL")])
+        self.ok("flow-run", {"id": fid})
+        w = self.wait(fid, lambda w: w["status"] == "finished", "finished")
+        self.assertEqual(len(self.to(A_SID)), 2)   # back to the Coder once, after the failure
+        self.assertEqual(len(self.to(C_SID)), 1)   # the Writer only after "All good now."
+        self.assertIn("All good now.", self.to(C_SID)[0])
+        self.assertEqual(w["log"][2]["edges"], ["t-c"])
+        self.assertEqual(w["log"][4]["edges"], ["t-w"])
+
+    def test_ask_me_on_one_arrow(self):
+        W.set_state(simulate_bg=True, bg_replies=["Wrote it.", "FAIL", "Fixed.", "APPROVED"])
+        fid = self.coder_tester()
+        w = self.flow(fid)
+        edges = [dict(e, approve=e["id"] == "t-c") for e in w["edges"]]
+        self.ok("flow-save", {"id": fid, "edges": edges, "nodes": w["nodes"]})
+        self.ok("flow-run", {"id": fid})
+        w = self.wait(fid, lambda w: w["status"] == "waiting", "waiting at the Tester -> Coder arrow")
+        self.assertEqual([q["edge"] for q in w["queue"]], ["t-c"])
+        self.assertEqual(len(self.to(B_SID)), 1)   # Coder -> Tester went without asking
+        self.ok("flow-resume", {"id": fid})
+        self.wait(fid, lambda w: w["status"] == "finished", "finished")
+
+    def test_conditions_are_cleaned(self):
+        fid = self.make([bot("a", A_SID, "Coder")], [dict(arrow("start", "a"), when="contains", match="x", approve=True),
+                                                     dict(arrow("a", "goal"), when="weird", approve=True)])
+        e = self.flow(fid)["edges"]
+        self.assertEqual([(x["when"], x["approve"]) for x in e], [("always", False), ("always", False)])

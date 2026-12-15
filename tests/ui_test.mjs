@@ -349,6 +349,31 @@ try {
     setState({ simulate_bg: false });
   });
 
+  await check("workflow canvas: a template fills the canvas, conditions and ✋ show on arrows, undo works", async () => {
+    const id = (await post("flow-new", { project: "physics", name: "From a template" })).output;
+    await go("#/flow/" + id);
+    assert((await page.locator(".fx-checks").innerText()).includes("Write the end goal"), "checklist should ask for the goal");
+    await page.locator('[data-fxtpl="0"]').click();
+    const opts = await page.$$eval("#fxPanel [data-tplbot]", s => s.map(x => x.value));
+    assert(opts.length === 2 && opts.every(Boolean), "template should preselect a bot for each role: " + opts);
+    await page.locator("[data-fxtpl-use]").click();
+    await until(() => (config().workflows.find(w => w.id === id).edges || []).length === 4, "template not saved");
+    const w = config().workflows.find(w => w.id === id);
+    assert(w.nodes.filter(n => n.kind === "bot").map(n => n.role).join() === "Coder,Tester", "roles " + w.nodes.map(n => n.role));
+    const back = w.edges.find(e => e.to !== "goal" && e.from !== "start" && w.nodes.find(n => n.id === e.from).role === "Tester");
+    await page.locator(`[data-edge="${back.id}"] .hit`).dispatchEvent("pointerdown");
+    await page.selectOption("#fxPanel [data-fx=when]", "contains");
+    await page.fill("#fxPanel [data-fx=match]", "FAIL");
+    await page.check("#fxPanel [data-fx=approve]");
+    await until(() => { const e = config().workflows.find(w => w.id === id).edges.find(e => e.id === back.id); return e.when === "contains" && e.match === "FAIL" && e.approve; }, "arrow settings not saved");
+    assert((await page.locator(`[data-edge="${back.id}"] text`).first().textContent()) === "if✋", "arrow badge should show the condition and ✋");
+    await page.locator("#fxCanvas").click({ position: { x: 20, y: 600 } });
+    await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z");
+    await until(() => !config().workflows.find(w => w.id === id).nodes.some(n => n.kind === "bot"), "undo did not go back to the empty canvas");
+    await page.locator("[data-fxact=delete]").click();
+    await until(async () => (await page.evaluate(() => location.hash)) === "#/p/physics", "did not go back to the project");
+  });
+
   await check("Ask Blip: question, answer, and its action button", async () => {
     await post("master-new", {});
     setState({ master_reply: `The printer bot needs you.\n[[tell ${S_WAIT} | Yes, go ahead]]\n[[start physics | Check paper 3]]` });

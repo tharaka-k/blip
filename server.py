@@ -771,8 +771,18 @@ def flow_update(fid, fn):
         return wf
 
 
-def flow_log(wf, frm, to, text):
-    wf.setdefault("log", []).append({"t": int(time.time() * 1000), "from": frm, "to": to, "text": (text or "")[:12000]})
+def flow_log(wf, frm, to, text, edges=()):
+    wf.setdefault("log", []).append({"t": int(time.time() * 1000), "from": frm, "to": to, "text": (text or "")[:12000],
+                                     "edges": list(edges)})
+
+
+def flow_passes(edge, reply):
+    """An arrow's condition: always, or only if the reply does / doesn't contain some text."""
+    when, match = edge.get("when") or "always", (edge.get("match") or "").lower()
+    if when == "always" or not match:
+        return True
+    found = match in (reply or "").lower()
+    return found if when == "contains" else not found
 
 
 def flow_view(wf):
@@ -848,14 +858,15 @@ def flow_tick_one(wf, cfg, bots):
         del active[nid]
         outs = [e for e in wf["edges"] if e["from"] == nid]
         if any(e["to"] == "goal" for e in outs) and re.search(rf"^\W*{FLOW_DONE}\W*$", reply, re.M):
-            log.append((n["role"], "Goal", reply))
+            log.append((n["role"], "Goal", reply, [e["id"] for e in outs if e["to"] == "goal"]))
             extra.update(status="finished", note=f"The {n['role']} approved the work.", ask=None)
             queue = []
             break
-        nexts = [e for e in outs if e["to"] != "goal"]
-        log.append((n["role"], ", ".join(flow_role(wf, e["to"]) for e in nexts) or None, reply))
+        nexts = [e for e in outs if e["to"] != "goal" and flow_passes(e, reply)]
+        log.append((n["role"], ", ".join(flow_role(wf, e["to"]) for e in nexts) or None, reply, [e["id"] for e in nexts]))
         for e in nexts:
-            queue.append({"edge": e["id"], "to": e["to"], "from": nid, "text": flow_message(wf, e, reply), "ok": not wf.get("approve")})
+            queue.append({"edge": e["id"], "to": e["to"], "from": nid, "text": flow_message(wf, e, reply),
+                          "ok": not (wf.get("approve") or e.get("approve"))})
     if extra.get("status") != "finished":
         if not any(bots.get((flow_node(wf, a) or {}).get("sid"), {}).get("state") == "needs-you" for a in active):
             extra.update(ask=None)
@@ -897,8 +908,8 @@ def flow_tick_one(wf, cfg, bots):
 
     def apply(w):
         mine, note = w["status"], w.get("note", "")
-        for frm, to, text in log:
-            flow_log(w, frm, to, text)
+        for frm, to, text, ids in log:
+            flow_log(w, frm, to, text, ids)
         w["active"], w["queue"] = active, queue
         w["handoffs"] = w.get("handoffs", 0) + counted
         w["introduced"] = sorted(set(w.get("introduced") or []) | {s["to"] for s in sent})
@@ -967,8 +978,11 @@ def flow_clean(data, old):
         if f not in ids or t not in ids or f == t or t == "start" or f == "goal" or (f, t) in pairs or (f == "start" and t == "goal"):
             continue
         pairs.add((f, t))
+        when = e.get("when") if e.get("when") in ("contains", "not-contains") and f != "start" and t != "goal" else "always"
         edges.append({"id": str(e.get("id") or f"{f}-{t}")[:40], "from": f, "to": t,
-                      "context": str(e.get("context") or "").strip()[:3000], "passReply": e.get("passReply", True) is not False})
+                      "context": str(e.get("context") or "").strip()[:3000], "passReply": e.get("passReply", True) is not False,
+                      "when": when, "match": str(e.get("match") or "").strip()[:80] if when != "always" else "",
+                      "approve": bool(e.get("approve")) and f != "start" and t != "goal"})
     if len(edges) > 40:
         raise ValueError("Too many arrows")
     return {"name": (str(data.get("name") or "").strip() or old.get("name") or "Workflow")[:40],
@@ -1028,7 +1042,7 @@ def flow_act(action, data):
             w.update(status="running", note="", handoffs=0, active={}, introduced=[], ask=None,
                      queue=[{"edge": e["id"], "to": e["to"], "from": "start", "text": flow_message(w, e, ""), "ok": True}
                             for e in w["edges"] if e["from"] == "start"])
-            flow_log(w, None, ", ".join(flow_role(w, e["to"]) for e in starts), w["goal"])
+            flow_log(w, None, ", ".join(flow_role(w, e["to"]) for e in starts), w["goal"], [e["id"] for e in starts])
         flow_update(fid, run_it)
         _flow_wake.set()
         return "Workflow started"

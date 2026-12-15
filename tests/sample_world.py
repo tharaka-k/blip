@@ -151,12 +151,15 @@ class SampleWorld(World):
                       {"id": "goal", "kind": "goal", "x": 720, "y": 120}],
             "edges": [{"id": "start-c", "from": "start", "to": "c", "context": "Start with the code field in checkout.html.", "passReply": True},
                       {"id": "c-t", "from": "c", "to": "t", "context": "Run pytest -q and report only failures.", "passReply": True},
-                      {"id": "t-c", "from": "t", "to": "c", "context": "", "passReply": True},
+                      {"id": "t-c", "from": "t", "to": "c", "context": "", "passReply": True, "when": "contains", "match": "fail"},
                       {"id": "t-goal", "from": "t", "to": "goal", "context": "", "passReply": True}],
-            "log": [{"t": now - 40 * 60000, "from": None, "to": "Coder", "text": "Customers can enter a discount code at checkout."},
-                    {"t": now - 25 * 60000, "from": "Coder", "to": "Tester", "text": "Added discount codes to the cart: code field, validation and the total."},
-                    {"t": now - 12 * 60000, "from": "Tester", "to": "Coder", "text": "2 of 9 tests fail: expired codes are accepted."},
-                    {"t": now - 1 * 60000, "from": "Coder", "to": "Tester", "text": "Fixed: expired codes are refused with a clear message."}]}]
+            "log": [{"t": now - 40 * 60000, "from": None, "to": "Coder", "text": "Customers can enter a discount code at checkout.", "edges": ["start-c"]},
+                    {"t": now - 25 * 60000, "from": "Coder", "to": "Tester", "text": "Added discount codes to the cart: code field, validation and the total.", "edges": ["c-t"]},
+                    {"t": now - 12 * 60000, "from": "Tester", "to": "Coder", "text": "2 of 9 tests fail: expired codes are accepted.", "edges": ["t-c"]},
+                    {"t": now - 1 * 60000, "from": "Coder", "to": "Tester", "text": "Fixed: expired codes are refused with a clear message.", "edges": ["c-t"]}]},
+            {"id": "draft", "name": "Release notes", "project": "shop", "status": "draft", "note": "", "handoffs": 0, "maxHandoffs": 8,
+             "goal": "", "approve": False, "created": now - 5 * 60000, "ask": None, "introduced": [], "queue": [], "active": {}, "log": [],
+             "nodes": [{"id": "start", "kind": "start", "x": 30, "y": 220}, {"id": "goal", "kind": "goal", "x": 540, "y": 220}], "edges": []}]
         (self.state / "state.json").unlink(missing_ok=True)
         self.set_state(agents=agents, master_reply="")
         self.set_config(cfg)

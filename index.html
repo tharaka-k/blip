@@ -304,7 +304,7 @@
   .fx-bot .bot { --sz: 30px; flex: none; } .fx-bot .txt { flex: 1; min-width: 0; display: grid; }
   .fx-bot .txt b { font-size: .84rem; } .fx-bot .txt small { color: var(--muted); font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fx .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
-  .fx-canvas { position: relative; overflow: auto; border-radius: 20px; border: 1px solid var(--line); touch-action: none;
+  .fx-canvas { position: relative; overflow: auto; min-height: 0; border-radius: 20px; border: 1px solid var(--line); touch-action: none;
                background: radial-gradient(circle, rgba(255, 255, 255, .09) 1px, transparent 1.4px) 0 0 / 22px 22px, color-mix(in srgb, var(--bg) 80%, var(--surface)); }
   .fx-plane { position: relative; width: 2400px; height: 1400px; }
   .fx-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -315,7 +315,7 @@
   .fx-edge.busy .line { stroke-dasharray: 8 6; animation: fxflow .7s linear infinite; opacity: 1; }
   @keyframes fxflow { to { stroke-dashoffset: -14; } }
   .fx-edge circle { fill: var(--solid); stroke: color-mix(in srgb, var(--pc) 70%, #fff); stroke-width: 1.5; cursor: pointer; }
-  .fx-edge text { font-size: 11px; pointer-events: none; }
+  .fx-edge text { font: 700 11px var(--mono); fill: var(--text); pointer-events: none; }
   .fx-temp { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 5 5; opacity: .7; }
   .fx-node { position: absolute; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 26px 10px 12px; min-width: 150px; border-radius: 18px; cursor: grab; user-select: none;
              background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 16%, var(--solid)), var(--solid)); border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); box-shadow: 0 12px 30px -18px #000; }
@@ -348,6 +348,30 @@
   .fx-log b { font-size: .74rem; color: var(--pc); } .fx-log small { color: var(--muted); margin-left: 6px; }
   .fx-log p { margin: 4px 0 0; color: #c4c9e4; white-space: pre-wrap; overflow-wrap: anywhere; }
   .fx-q { min-height: 120px; }
+  .fx-wrap { position: relative; min-width: 0; display: flex; }
+  .fx-wrap .fx-canvas { flex: 1; }
+  .fx-tools { position: absolute; z-index: 3; left: 12px; top: 12px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px;
+              background: color-mix(in srgb, var(--solid) 85%, transparent); border: 1px solid var(--line); backdrop-filter: var(--blur); font-size: .78rem; }
+  .fx-tools button { background: none; border: 0; color: var(--text); padding: 5px 9px; border-radius: 8px; cursor: pointer; font: inherit; }
+  .fx-tools button:hover { background: var(--surface-2); }
+  .fx-tools .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+  #fxZoom { color: var(--muted); min-width: 38px; text-align: center; font-family: var(--mono); font-size: .72rem; }
+  .fx-sizer { position: relative; }
+  .fx-plane { transform-origin: 0 0; }
+  .fx-edge rect { fill: var(--solid); stroke: color-mix(in srgb, var(--pc) 70%, #fff); stroke-width: 1.5; cursor: pointer; }
+  .fx-edge .cnt { font: 600 10px var(--mono); fill: var(--muted); pointer-events: none; }
+  .fx-edge.ask .line { stroke: var(--needs); }
+  .fx-node .snip { display: block; max-width: 210px; margin-top: 4px; font-style: normal; font-size: .7rem; line-height: 1.3; color: #aeb5d6;
+                   white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .fx-tpls { display: grid; gap: 8px; }
+  .fx-tpl { text-align: left; display: grid; gap: 3px; padding: 10px 12px; border-radius: 14px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); color: var(--text); cursor: pointer; font: inherit; }
+  .fx-tpl:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
+  .fx-tpl b { font-size: .86rem; } .fx-tpl small { color: var(--muted); font-size: .74rem; }
+  .fx-panel .hint { font-size: .82rem; color: var(--muted); margin: 0; }
+  .fx-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: .8rem; }
+  .fx-checks .ok { color: var(--done); } .fx-checks .no { color: var(--needs); } .fx-checks .warn { color: var(--working); }
+  .fx-when { display: grid; gap: 6px; }
+  .fx-panel select.field { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; color: var(--text); }
   @media (max-width: 1100px) { .fx-body { grid-template-columns: 1fr; height: auto; } .fx-canvas { height: 520px; } }
 
   /* ---------- map ---------- */
@@ -920,7 +944,7 @@ const fxRole = id => id === "start" ? "Start" : id === "goal" ? "Goal" : fxNode(
 function renderFlowPage(id) {
   const w = flows.find(x => x.id === id);
   if (!w) { fx = null; setHTML($("#view"), `<p class="map-empty" style="padding-top:60px">This workflow is gone. <a href="#/">Back to projects</a></p>`); return; }
-  if (!fx || fx.id !== id || $("#view")._html !== "fx:" + id) { fx = { id, sel: null, dirty: false, model: fxCopy(w) }; fx.w = w; fxShell(w); }
+  if (!fx || fx.id !== id || $("#view")._html !== "fx:" + id) { fx = { id, sel: null, dirty: false, zoom: 1, hist: [], model: fxCopy(w) }; fx.w = w; fxShell(w); fxZoomTo(1); }
   else if (!fx.dirty && !fx.drag) fx.model = fxCopy(w);
   fx.w = w;
   fxPaint();
@@ -944,11 +968,17 @@ function fxShell(w) {
         <label class="fx-lab">Hand-offs at most<input id="fxMax" type="number" min="1" max="50" class="field"></label>
         <label class="fx-check"><input id="fxApprove" type="checkbox"> Let me check each hand-off before it is sent</label>
       </aside>
-      <div class="fx-canvas" id="fxCanvas"><div class="fx-plane" id="fxPlane">
+      <div class="fx-wrap"><div class="fx-tools" id="fxTools">
+        <button type="button" data-fxtool="tidy" title="Arrange the boxes left to right">✨ Tidy up</button>
+        <button type="button" data-fxtool="undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <span class="sep"></span>
+        <button type="button" data-fxtool="out" title="Zoom out">−</button><span id="fxZoom">100%</span><button type="button" data-fxtool="in" title="Zoom in">＋</button>
+        <button type="button" data-fxtool="fit" title="Fit everything in view">Fit</button></div>
+      <div class="fx-canvas" id="fxCanvas"><div class="fx-sizer" id="fxSizer"><div class="fx-plane" id="fxPlane">
         <svg class="fx-edges" id="fxEdges"><defs>
           <marker id="fxArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
         </defs><g id="fxPaths"></g><path id="fxTemp" class="fx-temp"/></svg>
-        <div id="fxNodes"></div></div></div>
+        <div id="fxNodes"></div></div></div></div></div>
       <aside class="fx-panel" id="fxPanel"></aside>
     </div></section>`;
   $("#fxName").oninput = e => { fx.model.name = e.target.value; fxChanged(false); };
@@ -957,6 +987,8 @@ function fxShell(w) {
   $("#fxApprove").onchange = e => { fx.model.approve = e.target.checked; fxChanged(false); };
   const cv = $("#fxCanvas");
   cv.addEventListener("pointerdown", fxDown);
+  cv.addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); fxZoomTo(fx.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+  $("#fxTools").addEventListener("click", e => { const b = e.target.closest("[data-fxtool]"); if (b) fxTool(b.dataset.fxtool); });
   cv.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("text/blip-bot")) e.preventDefault(); });
   cv.addEventListener("drop", e => {
     const sid = e.dataTransfer.getData("text/blip-bot");
@@ -980,7 +1012,49 @@ function fxShell(w) {
   $("#fxPanel").addEventListener("change", fxPanelInput);
 }
 
-function fxPoint(e) { const r = $("#fxPlane").getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function fxPoint(e) { const r = $("#fxPlane").getBoundingClientRect(), z = fx.zoom || 1; return { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z }; }
+function fxZoomTo(z) {
+  fx.zoom = Math.min(1.6, Math.max(.4, Math.round(z * 100) / 100));
+  $("#fxPlane").style.transform = `scale(${fx.zoom})`;
+  $("#fxSizer").style.width = 2400 * fx.zoom + "px"; $("#fxSizer").style.height = 1400 * fx.zoom + "px";
+  $("#fxZoom").textContent = Math.round(fx.zoom * 100) + "%";
+}
+// undo: a copy of the canvas before each change
+function fxSnap() { fx.hist ||= []; fx.hist.push(JSON.stringify({ nodes: fx.model.nodes, edges: fx.model.edges })); if (fx.hist.length > 40) fx.hist.shift(); }
+function fxUndo() {
+  if (!fx.hist?.length) return toast("Nothing to undo");
+  if (fxLocked()) return;
+  Object.assign(fx.model, JSON.parse(fx.hist.pop()));
+  fx.sel = null; fx.panelKey = null; fxChanged();
+}
+// tidy up: columns by distance from Start, rows inside each column
+function fxTidy(save = true) {
+  const m = fx.model, depth = { start: 0 }, order = ["start"];
+  for (let i = 0; i < order.length; i++)
+    for (const e of m.edges.filter(e => e.from === order[i] && e.to !== "goal"))
+      if (!(e.to in depth)) { depth[e.to] = depth[order[i]] + 1; order.push(e.to); }
+  let max = Math.max(0, ...Object.values(depth));
+  m.nodes.filter(n => n.kind === "bot" && !(n.id in depth)).forEach(n => depth[n.id] = ++max);
+  depth.goal = max + 1;
+  const cols = {};
+  m.nodes.forEach(n => (cols[depth[n.id]] ||= []).push(n));
+  for (const [d, list] of Object.entries(cols))
+    list.forEach((n, i) => { n.x = 30 + d * 250; n.y = 60 + (i - (list.length - 1) / 2) * 130 + 140; });
+  if (save) fxChanged();
+}
+function fxFit() {
+  const cv = $("#fxCanvas"), m = fx.model.nodes;
+  const x0 = Math.min(...m.map(n => n.x)), y0 = Math.min(...m.map(n => n.y)), x1 = Math.max(...m.map(n => n.x + 200)), y1 = Math.max(...m.map(n => n.y + 110));
+  fxZoomTo(Math.min(1.2, (cv.clientWidth - 40) / (x1 - x0), (cv.clientHeight - 40) / (y1 - y0)));
+  cv.scrollTo({ left: x0 * fx.zoom - 20, top: y0 * fx.zoom - 20 });
+}
+function fxTool(t) {
+  if (t === "in") return fxZoomTo(fx.zoom * 1.15);
+  if (t === "out") return fxZoomTo(fx.zoom / 1.15);
+  if (t === "fit") return fxFit();
+  if (t === "undo") return fxUndo();
+  if (t === "tidy") { fxSnap(); fxTidy(); fxFit(); }
+}
 function fxSelect(sel) { fx.sel = sel; fx.panelKey = null; fxPaint(); }
 function fxLocked() { if (fxLive()) { toast("Pause or stop the workflow to change it. You can still move things around.", true); return true; } return false; }
 function fxAddBot(sid, x, y) {
@@ -989,6 +1063,7 @@ function fxAddBot(sid, x, y) {
   const used = fx.model.nodes.filter(n => n.kind === "bot").map(n => n.role);
   const role = ROLE_GUESS.find(r => !used.includes(r)) || "Helper";
   const id = "n" + Math.random().toString(36).slice(2, 8);
+  fxSnap();
   fx.model.nodes.push({ id, kind: "bot", sid, role, brief: "", x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) });
   fx.sel = { node: id }; fx.panelKey = null;
   fxChanged();
@@ -999,12 +1074,15 @@ function fxConnect(from, to) {
     : from === "start" && to === "goal" ? "Start needs a bot first" : fx.model.edges.some(e => e.from === from && e.to === to) ? "Those two are already connected" : "";
   if (bad) return toast(bad, true);
   const id = from + "-" + to;
+  fxSnap();
   fx.model.edges.push({ id, from, to, context: "", passReply: true });
   fx.sel = { edge: id }; fx.panelKey = null;
   fxChanged();
 }
 function fxRemoveSel() {
   if (!fx.sel || fxLocked()) return;
+  if (fx.sel.node && fxNode(fx.sel.node)?.kind !== "bot") return;
+  fxSnap();
   if (fx.sel.edge) fx.model.edges = fx.model.edges.filter(e => e.id !== fx.sel.edge);
   if (fx.sel.node) {
     const n = fxNode(fx.sel.node);
@@ -1036,7 +1114,7 @@ function fxDown(e) {
     fx.drag = { kind: "link", from: handle.dataset.handle };
   } else if (node) {
     const n = fxNode(node.dataset.node);
-    fx.drag = { kind: "move", id: n.id, sx: e.clientX, sy: e.clientY, x: n.x, y: n.y, moved: false };
+    fx.drag = { kind: "move", id: n.id, sx: e.clientX, sy: e.clientY, x: n.x, y: n.y, moved: false, before: JSON.stringify({ nodes: fx.model.nodes, edges: fx.model.edges }) };
   } else if (edge) { fxSelect({ edge: edge.dataset.edge }); return; }
   else { if (fx.sel) fxSelect(null); return; }
   e.preventDefault();
@@ -1048,7 +1126,7 @@ function fxMove(e) {
   const d = fx.drag;
   if (!d) return;
   if (d.kind === "move") {
-    const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    const dx = (e.clientX - d.sx) / fx.zoom, dy = (e.clientY - d.sy) / fx.zoom;
     if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
     const n = fxNode(d.id);
     n.x = Math.max(0, Math.round(d.x + dx)); n.y = Math.max(0, Math.round(d.y + dy));
@@ -1064,14 +1142,15 @@ function fxUp(e) {
   const d = fx.drag;
   fx.drag = null;
   if (!d) return;
-  if (d.kind === "move") { if (d.moved) fxChanged(); else fxSelect({ node: d.id }); return; }
+  if (d.kind === "move") { if (d.moved) { (fx.hist ||= []).push(d.before); fxChanged(); } else fxSelect({ node: d.id }); return; }
   $("#fxTemp").setAttribute("d", "");
   const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-node]");
   if (target) fxConnect(d.from, target.dataset.node);
 }
 document.addEventListener("keydown", e => {
-  if (!fx || route().page !== "flow" || !fx.sel || !["Delete", "Backspace"].includes(e.key)) return;
-  if (e.target.closest("input, textarea, select")) return;
+  if (!fx || route().page !== "flow" || e.target.closest("input, textarea, select")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return fxUndo(); }
+  if (!fx.sel || !["Delete", "Backspace"].includes(e.key)) return;
   e.preventDefault(); fxRemoveSel();
 });
 
@@ -1087,7 +1166,8 @@ function fxCurve(a, b, oy = 0) {
   return `M${a.x} ${a.y + oy} C${a.x + dx} ${a.y + oy} ${b.x - dx} ${b.y + oy} ${b.x} ${b.y + oy}`;
 }
 function fxEdges() {
-  const busy = new Set((fx.w.queue || []).map(q => q.edge));
+  const busy = new Set((fx.w.queue || []).map(q => q.edge)), passed = {};
+  for (const l of fx.w.log || []) for (const id of l.edges || []) passed[id] = (passed[id] || 0) + 1;
   const html = fx.model.edges.map(e => {
     if (!fxNode(e.from) || !fxNode(e.to)) return "";
     let a = fxPort(e.from, "out"), b = fxPort(e.to, "in"), d, mx, my;
@@ -1100,10 +1180,13 @@ function fxEdges() {
       const dx = Math.max(70, Math.abs(b.x - a.x) / 2);
       d = fxCurve(a, b); mx = (a.x + 3 * (a.x + dx) + 3 * (b.x - dx) + b.x) / 8; my = (a.y + b.y) / 2;
     }
-    const sel = fx.sel?.edge === e.id, tip = e.context ? "💬" : sel ? "✎" : "";
-    return `<g class="fx-edge${sel ? " sel" : ""}${busy.has(e.id) ? " busy" : ""}${e.to === "goal" ? " goal" : ""}" data-edge="${esc(e.id)}">
+    const sel = fx.sel?.edge === e.id;
+    const tip = (e.context ? "💬" : "") + (e.when && e.when !== "always" ? "if" : "") + (e.approve ? "✋" : "") || (sel ? "✎" : "");
+    const n = passed[e.id] || 0, rw = 11 + Math.max(0, [...tip].length - 1) * 7;
+    return `<g class="fx-edge${sel ? " sel" : ""}${busy.has(e.id) ? " busy" : ""}${e.to === "goal" ? " goal" : ""}${e.approve ? " ask" : ""}" data-edge="${esc(e.id)}">
       <path class="hit" d="${d}"/><path class="line" d="${d}" marker-end="url(#fxArrow)"/>
-      ${tip ? `<circle cx="${mx}" cy="${my}" r="11"/><text x="${mx}" y="${my + 4}" text-anchor="middle">${tip}</text>` : ""}</g>`;
+      ${tip ? `<rect x="${mx - rw}" y="${my - 11}" width="${2 * rw}" height="22" rx="11"/><text x="${mx}" y="${my + 4}" text-anchor="middle">${tip}</text>` : ""}
+      ${n ? `<text class="cnt" x="${mx}" y="${my + (tip ? 26 : 4)}" text-anchor="middle">×${n}</text>` : ""}</g>`;
   }).join("");
   $("#fxPaths").innerHTML = html;
 }
@@ -1141,7 +1224,8 @@ function fxPaint() {
       const face = b ? avatar(b) : avatar({ sessionId: n.sid, project: w.project, state: "sleeping" });
       const now = activeIds.has(n.id) && live, next = nextIds.has(n.id) && live;
       return `<div class="fx-node fbot${sel}${now ? " now" : ""}${next ? " next" : ""}${b ? "" : " gone"}" data-node="${esc(n.id)}" ${pos}>
-        ${face}<span class="txt"><b>${esc(n.role)}</b><small>${b ? `${esc(botName(b))} · ${now ? "on it" : next ? "next" : STATES[b.state].label.toLowerCase()}` : "session gone"}</small></span>
+        ${face}<span class="txt"><b>${esc(n.role)}</b><small>${b ? `${esc(botName(b))} · ${now ? "on it" : next ? "next" : STATES[b.state].label.toLowerCase()}` : "session gone"}</small>
+        ${b && w.status !== "draft" && (w.introduced || []).includes(n.id) && b.lastReply ? `<em class="snip" title="Its latest reply">${esc(plain(b.lastReply).slice(0, 110))}</em>` : ""}</span>
         <span class="fx-h" data-handle="${esc(n.id)}" title="Drag to another bot to connect"></span></div>`;
     }).join(""));
   }
@@ -1149,10 +1233,64 @@ function fxPaint() {
   fxPanel();
 }
 
-// the panel on the right: what's selected, or the run (hand-offs waiting for you, history)
+const FLOW_TEMPLATES = [
+  { name: "Coder ⇄ Tester", about: "The Coder builds. The Tester tests and sends failures back, until it approves.",
+    roles: [["Coder", "Write the code for the goal, and fix what the Tester reports."],
+            ["Tester", "Write and run tests for the goal. Report each failure with its output. Don't fix the code yourself."]],
+    edges: [["start", 0, "Start on the goal."], [0, 1, "Run the tests and report what fails, with the output."], [1, 0, ""], [1, "goal", ""]] },
+  { name: "Coder ⇄ Reviewer", about: "The Reviewer reads each change and sends problems back, until it approves.",
+    roles: [["Coder", "Write the code for the goal, and fix what the Reviewer lists."],
+            ["Reviewer", "Read the changes (git diff). List concrete problems: bugs, edge cases, unclear code. Don't change the code yourself."]],
+    edges: [["start", 0, "Start on the goal."], [0, 1, "Review what changed."], [1, 0, ""], [1, "goal", ""]] },
+  { name: "Planner → Coder ⇄ Tester", about: "A plan first, then build and test in a loop.",
+    roles: [["Planner", "Read the project and write a short, numbered plan for the goal. Don't write code."],
+            ["Coder", "Follow the plan. Write the code, and fix what the Tester reports."],
+            ["Tester", "Write and run tests. Report each failure with its output. Don't fix the code yourself."]],
+    edges: [["start", 0, "Make the plan."], [0, 1, "Build this plan step by step."], [1, 2, "Run the tests and report what fails."], [2, 1, ""], [2, "goal", ""]] },
+  { name: "Writer ⇄ Editor", about: "Draft and edit text until the Editor is happy.",
+    roles: [["Writer", "Write or revise the text for the goal, and apply the Editor's notes."],
+            ["Editor", "Give clear, specific notes on content, structure and wording. Don't rewrite it yourself."]],
+    edges: [["start", 0, "Write the first draft."], [0, 1, "Edit this draft."], [1, 0, ""], [1, "goal", ""]] },
+];
+function fxUseTemplate(i) {
+  if (fxLocked()) return;
+  const t = FLOW_TEMPLATES[i], picks = [...document.querySelectorAll("#fxPanel [data-tplbot]")].map(s => s.value);
+  if (picks.some(p => !p)) return toast("Pick a bot for each role", true);
+  if (new Set(picks).size !== picks.length) return toast("Pick a different bot for each role", true);
+  fxSnap();
+  const ids = t.roles.map(() => "n" + Math.random().toString(36).slice(2, 8));
+  fx.model.nodes = fx.model.nodes.filter(n => n.kind !== "bot").concat(t.roles.map(([role, brief], k) => ({ id: ids[k], kind: "bot", sid: picks[k], role, brief, x: 0, y: 0 })));
+  const key = x => typeof x === "number" ? ids[x] : x;
+  fx.model.edges = t.edges.map(([f, to, context]) => ({ id: key(f) + "-" + key(to), from: key(f), to: key(to), context, passReply: true, when: "always", match: "", approve: false }));
+  fx.tpl = null; fx.sel = null; fx.panelKey = null;
+  fxTidy(false); fxChanged(); setTimeout(fxFit, 50);
+}
+// "Ready to run?": what's missing before Run
+function fxChecks() {
+  const m = fx.model, botsOn = m.nodes.filter(n => n.kind === "bot"), reach = new Set(["start"]);
+  for (let grew = true; grew;) { grew = false; for (const e of m.edges) if (reach.has(e.from) && !reach.has(e.to)) { reach.add(e.to); grew = true; } }
+  const live = botsOn.map(n => bots.find(b => b.sessionId === n.sid));
+  return [
+    [!!m.goal.trim(), "The end goal is written", "Write the end goal on the left"],
+    [botsOn.length > 0, "Bots are on the canvas", "Drag at least one bot onto the canvas, or use a template"],
+    [m.edges.some(e => e.from === "start"), "Start points to a bot", "Drag from Start's dot to the first bot"],
+    [botsOn.every(n => reach.has(n.id)), "Every bot can be reached from Start", "Some bots get no work: connect an arrow to them"],
+    [m.edges.some(e => e.to === "goal"), "A bot decides when it's done (→ Goal)", "No bot points to Goal: it runs until the hand-off limit", true],
+    [live.every(b => b && b.live?.kind !== "interactive"), "No bot is open in a terminal", "A bot is open in a terminal or gone: close it first"],
+  ];
+}
+function fxEntry(e) {
+  const sender = e.from && fx.model.nodes.find(n => n.kind === "bot" && n.role === e.from);
+  return `<details class="fx-entry" data-t-open="${e.t}"${fx.openLog?.has(e.t) ? " open" : ""}><summary><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "end"}</b><small data-t="${e.t}"></small>
+    <p>${esc(plain(e.text).slice(0, 220))}${plain(e.text).length > 220 ? "…" : ""}</p><span class="more">Show all</span></summary>
+    <div class="msg assistant fx-full">${fmt(e.text)}</div>
+    ${sender ? `<button type="button" class="btn" data-a-chat="${esc(sender.sid)}">Open ${esc(e.from)}'s chat</button>` : ""}</details>`;
+}
+
+// the panel on the right: what's selected, or the run (templates, checklist, hand-offs waiting for you, history)
 function fxPanel() {
   const w = fx.w, s = fx.sel;
-  const key = JSON.stringify([s, w.status, (w.log || []).length, (w.queue || []).length, fx.model.edges.length, fx.model.nodes.length]);
+  const key = JSON.stringify([s, fx.tpl, w.status, (w.log || []).length, (w.queue || []).length, fx.model.edges.length, fx.model.nodes.length, !!fx.model.goal]);
   if (fx.panelKey === key || ($("#fxPanel").contains(document.activeElement) && fx.panelKey?.startsWith(JSON.stringify([s]).slice(0, -1)))) return;
   fx.panelKey = key;
   const p = proj(w.project), live = fxLive(), dis = live ? "disabled" : "";
@@ -1167,35 +1305,54 @@ function fxPanel() {
         <label class="fx-lab">Role<input class="field" data-fx="role" maxlength="24" value="${esc(n.role)}" ${dis}></label>
         <label class="fx-lab">What it does in this workflow<textarea class="field" data-fx="brief" placeholder="e.g. Write the code and fix what the Tester reports" ${dis}>${esc(n.brief || "")}</textarea></label>
         <p class="hint">${b ? `Bot <b>${esc(botName(b))}</b>: ${esc(b.title)}` : "This bot's session is gone."}</p>
+        ${b?.lastReply ? `<details class="fx-entry"><summary><b>Latest reply</b> <span class="more">Show</span></summary><div class="msg assistant fx-full">${fmt(b.lastReply)}</div></details>` : ""}
         <div class="fx-row">${b ? `<button type="button" class="btn" data-a-chat="${b.sessionId}">Open chat</button>` : ""}
         <button type="button" class="btn ghost" data-fxact="remove" ${dis}>Remove from canvas</button></div>`;
     }
   } else if (s?.edge && fx.model.edges.find(e => e.id === s.edge)) {
     const e = fx.model.edges.find(x => x.id === s.edge), first = e.from === "start", toGoal = e.to === "goal";
     const chips = [...(p.hasClaudeMd ? [{ label: "Project notes", target: (p.path || "") + "/CLAUDE.md" }] : []), ...(p.links || [])];
+    const went = (w.log || []).filter(l => (l.edges || []).includes(e.id));
+    const when = e.when || "always";
     html = `<h4>${esc(fxRole(e.from))} → ${esc(fxRole(e.to))}</h4>` + (toGoal
       ? `<p class="hint">${esc(fxRole(e.from))} decides when the goal is reached. Its instructions tell it to write <b class="mono">APPROVED</b> on a line of its own when nothing is left to fix.</p>`
       : `${first ? "" : `<label class="fx-check"><input type="checkbox" data-fx="passReply" ${e.passReply !== false ? "checked" : ""} ${dis}> Pass on ${esc(fxRole(e.from))}'s reply</label>`}
         <label class="fx-lab">${first ? `First message to ${esc(fxRole(e.to))}` : "Context and instructions sent along"}
           <textarea class="field" data-fx="context" placeholder="${first ? "e.g. Start with the login form. The design is in design/login.pdf" : "e.g. Run the tests with pytest -q and report only failures"}" ${dis}>${esc(e.context || "")}</textarea></label>
-        ${chips.length ? `<div class="fx-lab">Add from Context</div><div class="fx-chips">${chips.map(c => `<button type="button" class="chip" data-fxchip="${esc(c.label + ": " + c.target)}" ${dis}>📎 ${esc(c.label)}</button>`).join("")}</div>` : ""}`)
-      + `<div class="fx-row"><button type="button" class="btn ghost" data-fxact="remove" ${dis}>Delete arrow</button></div>`;
+        ${chips.length ? `<div class="fx-lab">Add from Context</div><div class="fx-chips">${chips.map(c => `<button type="button" class="chip" data-fxchip="${esc(c.label + ": " + c.target)}" ${dis}>📎 ${esc(c.label)}</button>`).join("")}</div>` : ""}
+        ${first ? "" : `<div class="fx-lab">When to send</div>
+        <div class="fx-when"><select class="field" data-fx="when" ${dis}>
+            <option value="always"${when === "always" ? " selected" : ""}>Always</option>
+            <option value="contains"${when === "contains" ? " selected" : ""}>Only if the reply contains…</option>
+            <option value="not-contains"${when === "not-contains" ? " selected" : ""}>Only if it doesn't contain…</option></select>
+          <input class="field" data-fx="match" maxlength="80" placeholder="e.g. FAIL" value="${esc(e.match || "")}" ${when === "always" ? "hidden" : ""} ${dis}></div>
+        <label class="fx-check"><input type="checkbox" data-fx="approve" ${e.approve ? "checked" : ""} ${dis}> ✋ Ask me before sending along this arrow</label>`}`)
+      + `<div class="fx-row"><button type="button" class="btn ghost" data-fxact="remove" ${dis}>Delete arrow</button></div>`
+      + `<h4>Passed along here <span class="n">${went.length}</span></h4>`
+      + (went.length ? `<div class="fx-log">${went.slice().reverse().map(fxEntry).join("")}</div>` : `<p class="hint">Nothing has gone through this arrow yet.</p>`);
   } else {
-    const q = w.queue || [];
-    html = (w.status === "draft" && fx.model.nodes.length <= 2 ? `<h4>How to build it</h4><ol class="fx-how">
-        <li>Write the <b>end goal</b> on the left.</li><li>Drag your <b>bots</b> onto the canvas.</li>
-        <li>Drag from a dot <span class="fx-dot"></span> to connect: <b>Start</b> → first bot → next bot… and back, if they should loop.</li>
-        <li>Connect the bot that decides "done" to <b>🏁 Goal</b>.</li><li>Click an arrow to add context, then press <b>▶ Run</b>.</li></ol>` : "")
-      + (w.status === "waiting" && q.length ? `<h4>Ready to send</h4>${q.map((x, i) => `<label class="fx-lab">${esc(fxRole(x.from))} → ${esc(fxRole(x.to))}
-          <textarea class="field fx-q" data-q="${i}">${esc(x.text)}</textarea></label>`).join("")}<button type="button" class="btn primary" data-fxact="send">Send ${q.length > 1 ? "them" : "it"} on</button>` : "")
-      + `<h4>Hand-offs${(w.log || []).length ? ` <span class="n">${w.log.length}</span>` : ""}</h4>`
-      + ((w.log || []).length ? `<div class="fx-log">${w.log.slice().reverse().map(e => {
-          const sender = e.from && fx.model.nodes.find(n => n.kind === "bot" && n.role === e.from);
-          return `<details class="fx-entry" data-t-open="${e.t}"${fx.openLog?.has(e.t) ? " open" : ""}><summary><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "end"}</b><small data-t="${e.t}"></small>
-            <p>${esc(plain(e.text).slice(0, 220))}${plain(e.text).length > 220 ? "…" : ""}</p><span class="more">Show all</span></summary>
-            <div class="msg assistant fx-full">${fmt(e.text)}</div>
-            ${sender ? `<button type="button" class="btn" data-a-chat="${esc(sender.sid)}">Open ${esc(e.from)}'s chat</button>` : ""}</details>`; }).join("")}</div>`
-        : `<p class="hint">Nothing passed yet. Messages between the bots show up here.</p>`);
+    const q = w.queue || [], empty = !fx.model.nodes.some(n => n.kind === "bot");
+    const mine = bots.filter(b => b.project === w.project).sort((a, b) => (active(b) - active(a)) || b.updated - a.updated);
+    if (fx.tpl != null && !live) {
+      const t = FLOW_TEMPLATES[fx.tpl];
+      html = `<h4>${esc(t.name)}</h4><p class="hint">${esc(t.about)} Pick which of your bots plays each role.</p>
+        ${t.roles.map(([role], k) => `<label class="fx-lab">${esc(role)}<select class="field" data-tplbot>
+          <option value="">Choose a bot…</option>${mine.map((b, j) => `<option value="${b.sessionId}"${j === k ? " selected" : ""}>${esc(botName(b))}: ${esc(b.title)}</option>`).join("")}</select></label>`).join("")}
+        <div class="fx-row"><button type="button" class="btn primary" data-fxtpl-use="${fx.tpl}">Use this template</button><button type="button" class="btn ghost" data-fxtpl-cancel>Back</button></div>
+        ${mine.length < t.roles.length ? `<p class="hint">This project has ${plural(mine.length, "bot")}; this template needs ${t.roles.length}. Start more bots on the project page first.</p>` : ""}`;
+    } else {
+      const checks = fxChecks();
+      html = (empty && !live ? `<h4>Start from a template</h4><div class="fx-tpls">${FLOW_TEMPLATES.map((t, i) => `<button type="button" class="fx-tpl" data-fxtpl="${i}"><b>${esc(t.name)}</b><small>${esc(t.about)}</small></button>`).join("")}</div>
+          <h4>…or build it yourself</h4><ol class="fx-how">
+          <li>Drag your <b>bots</b> onto the canvas.</li>
+          <li>Drag from a dot <span class="fx-dot"></span> to connect: <b>Start</b> → first bot → next bot… and back, if they should loop.</li>
+          <li>Connect the bot that decides "done" to <b>🏁 Goal</b>.</li><li>Click an arrow to add context, a condition, or ✋ to check it yourself.</li></ol>` : "")
+        + (!live && w.status !== "finished" ? `<h4>Ready to run?</h4><ul class="fx-checks">${checks.map(([ok, yes, no, warn]) => `<li class="${ok ? "ok" : warn ? "warn" : "no"}">${ok ? "✓ " + yes : (warn ? "! " : "✗ ") + no}</li>`).join("")}</ul>` : "")
+        + (w.status === "waiting" && q.length ? `<h4>Ready to send ✋</h4>${q.map((x, i) => `<label class="fx-lab">${esc(fxRole(x.from))} → ${esc(fxRole(x.to))}
+            <textarea class="field fx-q" data-q="${i}">${esc(x.text)}</textarea></label>`).join("")}<button type="button" class="btn primary" data-fxact="send">Send ${q.length > 1 ? "them" : "it"} on</button>` : "")
+        + `<h4>Hand-offs${(w.log || []).length ? ` <span class="n">${w.log.length}</span>` : ""}</h4>`
+        + ((w.log || []).length ? `<div class="fx-log">${w.log.slice().reverse().map(fxEntry).join("")}</div>` : `<p class="hint">Nothing passed yet. Messages between the bots show up here.</p>`);
+    }
   }
   $("#fxPanel").innerHTML = html;
   tickTimes();
@@ -1207,7 +1364,8 @@ function fxPanelInput(e) {
   if (!item) return;
   item[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   if (k === "role") { const t = $(`#fxNodes [data-node="${item.id}"] .txt b`); if (t) t.textContent = item.role; }
-  if (k === "context") fxEdges();
+  if (["context", "when", "approve", "match"].includes(k)) fxEdges();
+  if (k === "when") { const m = $("#fxPanel [data-fx=match]"); if (m) { m.hidden = item.when === "always"; if (!m.hidden) m.focus(); } }
   fxChanged(false);
 }
 async function fxAct(a, el) {
@@ -1720,6 +1878,9 @@ document.addEventListener("click", async e => {
   if (t("[data-editproject]")) return openProjectEditor(t("[data-editproject]").dataset.editproject);
   if (t("[data-open]")) { post("open", { target: t("[data-open]").dataset.open }).catch(err => toast(err.message, true)); return; }
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
+  if (t("[data-fxtpl]")) { fx.tpl = +t("[data-fxtpl]").dataset.fxtpl; fx.panelKey = null; return fxPanel(); }
+  if (t("[data-fxtpl-cancel]")) { fx.tpl = null; fx.panelKey = null; return fxPanel(); }
+  if (t("[data-fxtpl-use]")) return fxUseTemplate(+t("[data-fxtpl-use]").dataset.fxtplUse);
   if (t("[data-fxact]")) return fxAct(t("[data-fxact]").dataset.fxact, t("[data-fxact]"));
   if (t("[data-fxchip]")) { const ta = $("#fxPanel [data-fx=context]"); if (ta) { ta.value = (ta.value ? ta.value + "\n" : "") + "See " + t("[data-fxchip]").dataset.fxchip; ta.dispatchEvent(new Event("input", { bubbles: true })); } return; }
   if (t("[data-newflow]")) { try { const id = await post("flow-new", { project: t("[data-newflow]").dataset.newflow, name: "New workflow" }); await load(); location.hash = "#/flow/" + id; } catch (err) { toast(err.message, true); } return; }
