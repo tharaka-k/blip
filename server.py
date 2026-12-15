@@ -30,6 +30,7 @@ CONFIG_DIR = Path(os.environ.get("BLIP_HOME", HOME / ".config" / "blip"))
 CONFIG_FILE = CONFIG_DIR / "config.json"
 CLAUDE = os.environ.get("BLIP_CLAUDE") or shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
+PROC = Path(os.environ.get("BLIP_PROC", "/proc"))  # tests point this at a fake /proc
 
 MASTER_DIR = CONFIG_DIR / "master"  # where the master bot (the white one) runs
 LEADS_DIR = CONFIG_DIR / "leads"    # where each project's lead bot runs: leads/<project id>
@@ -514,6 +515,32 @@ def open_terminal(cwd, args):
     raise ValueError("No terminal app found. Run this in a terminal: cd " + str(cwd) + " && " + " ".join(cmd))
 
 
+def focus_terminal(pid):
+    """Bring the gnome-terminal tab that runs process `pid` to the front. True if it worked.
+    The process's GNOME_TERMINAL_SCREEN names its tab; gnome-terminal's search provider (the one
+    GNOME's overview search uses) can switch to a tab by that id."""
+    gdbus = shutil.which("gdbus")
+    if IS_MAC or IS_WIN or not gdbus or not pid:
+        return False
+    try:
+        env = (PROC / str(int(pid)) / "environ").read_bytes().split(b"\0")
+    except (OSError, ValueError):
+        return False
+    screen = next((e.split(b"=", 1)[1].decode(errors="replace") for e in env
+                   if e.startswith(b"GNOME_TERMINAL_SCREEN=")), "")
+    tab = screen.rsplit("/", 1)[-1].replace("_", "-")
+    if not re.fullmatch(r"[0-9a-f-]{36}", tab):
+        return False
+    try:
+        r = subprocess.run([gdbus, "call", "--session", "--dest", "org.gnome.Terminal",
+                            "--object-path", "/org/gnome/Terminal/SearchProvider",
+                            "--method", "org.gnome.Shell.SearchProvider2.ActivateResult", tab, "[]", "0"],
+                           capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
 def open_path(target):
     if IS_MAC:
         subprocess.Popen(["open", target])
@@ -717,7 +744,10 @@ def _act(action, data):
 
     if action == "terminal":
         if live.get("kind") == "interactive":
-            raise ValueError(f"Already open in a terminal window (process {live.get('pid')}).")
+            if focus_terminal(live.get("pid")):
+                return "Switched to its terminal window"
+            raise ValueError(f"Already open in a terminal window (process {live.get('pid')}), "
+                             "but Blip can't bring that window to the front. Look for it in your open windows.")
         open_terminal(cwd, ["attach", live["id"]] if live.get("kind") == "background" else ["--resume", sid])
         return "Opened in a new terminal"
 

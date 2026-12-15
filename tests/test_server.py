@@ -323,9 +323,30 @@ class Desktop(Base):
         self.ok("terminal", {"sessionId": S_WAIT})
         self.assertEqual(self.terminal_call()["argv"][-2:], ["attach", "bg-wait"])
 
+    def fake_proc(self, pid, env):
+        d = W.root / "proc" / str(pid)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "environ").write_bytes(b"\0".join(f"{k}={v}".encode() for k, v in env.items()) + b"\0")
+        self.addCleanup(lambda: (d / "environ").unlink())
+
     def test_terminal_refuses_bot_already_in_a_terminal(self):
         self.fails("terminal", {"sessionId": S_SUB}, "already open")
         self.assertEqual(W.calls("gnome-terminal"), [])
+        self.assertEqual(W.calls("gdbus"), [])
+
+    def test_terminal_switches_to_the_open_tab(self):
+        tab = "da42dc92-18d1-45bf-8a72-97473a35f814"
+        self.fake_proc(4242, {"HOME": "/x", "GNOME_TERMINAL_SCREEN": "/org/gnome/Terminal/screen/" + tab.replace("-", "_")})
+        self.assertIn("Switched", self.ok("terminal", {"sessionId": S_SUB}))
+        [c] = W.calls("gdbus")
+        self.assertIn("org.gnome.Shell.SearchProvider2.ActivateResult", c["argv"])
+        self.assertIn(tab, c["argv"])
+        self.assertEqual(W.calls("gnome-terminal"), [])
+
+    def test_terminal_not_in_gnome_terminal_explains(self):
+        self.fake_proc(4242, {"HOME": "/x", "TERM": "xterm"})
+        self.fails("terminal", {"sessionId": S_SUB}, "can't bring that window")
+        self.assertEqual(W.calls("gdbus"), [])
 
     def test_terminal_failure_is_reported(self):
         W.set_tool_exit(gnome_terminal=1)

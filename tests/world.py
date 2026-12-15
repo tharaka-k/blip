@@ -44,7 +44,7 @@ class World:
         self.blip_home = self.home / ".config" / "blip"
         for d in (self.home, self.state, self.bin, self.blip_home):
             d.mkdir(parents=True)
-        for tool in ("gnome-terminal", "xdg-open", "browser"):
+        for tool in ("gnome-terminal", "xdg-open", "browser", "gdbus"):
             (self.bin / tool).symlink_to(TESTS / "fake_tool.py")
         self.physics = self.home / "work" / "physics"
         self.sub = self.physics / "sub"
@@ -136,7 +136,7 @@ class World:
                 # Pretend blip was started from a terminal tab that has since been closed.
                 "GNOME_TERMINAL_SCREEN": "/org/gnome/Terminal/screen/dead", "GNOME_TERMINAL_SERVICE": ":1.999",
                 "DISPLAY": ":0", "PYTHONDONTWRITEBYTECODE": "1",
-                "BLIP_FLOW_TICK": "0.2", "BLIP_FLOW_SETTLE": "0"}
+                "BLIP_FLOW_TICK": "0.2", "BLIP_FLOW_SETTLE": "0", "BLIP_PROC": str(self.root / "proc")}
 
     def start(self):
         self.proc = subprocess.Popen([sys.executable, str(SERVER)], env=self.env(), cwd=str(self.home),
