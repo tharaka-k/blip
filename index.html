@@ -448,36 +448,36 @@
   .page-project:not(.ptab-bots) #composer, .page-project:not(.ptab-bots) #view { display: none; }
   .page-project:not(.ptab-lead) #lead, .page-project:not(.ptab-flows) #flows { display: none; }
   #pctx { display: none; } .page-project.ptab-ctx #pctx { display: block; }
-  .phead { position: relative; margin: 22px 0 18px; padding: 18px 20px 0; border-radius: 24px; border: 1px solid var(--line);
-           background: linear-gradient(120deg, color-mix(in srgb, var(--pc) 14%, transparent), transparent 55%), var(--surface);
+  .phead { position: relative; margin: 22px 0 18px; padding: 14px 16px 0; border-radius: 24px; border: 1px solid var(--line);
+           background: radial-gradient(60% 90% at 50% 10%, color-mix(in srgb, var(--pc) 16%, transparent), transparent 70%), var(--surface);
            backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
   .phead::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, var(--pc), transparent); opacity: .7; }
-  .prow { display: flex; align-items: center; gap: 12px; }
-  .pico { font-size: 1.6rem; line-height: 1; }
-  .ptitle { flex: 1; min-width: 0; }
-  .ptitle h1 { font-size: 1.45rem; letter-spacing: -.03em; }
-  .psub { display: flex; gap: 10px; color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; }
-  .psub span:first-child:not(.mono) { overflow: hidden; text-overflow: ellipsis; }
-  .psub .mono { opacity: .7; }
+  .prow { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; }
+  .pabout { flex: 1; min-width: 0; color: #c4c9e4; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ib { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; cursor: pointer; color: var(--muted);
         background: rgba(0, 0, 0, .2); border: 1px solid rgba(255, 255, 255, .07); transition: color .15s, border-color .15s, background .15s; }
   .ib:hover { color: var(--text); border-color: color-mix(in srgb, var(--pc, var(--primary)) 60%, transparent); background: color-mix(in srgb, var(--pc, var(--primary)) 14%, rgba(0, 0, 0, .2)); }
   .ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .ptools { display: flex; gap: 6px; }
-  .prow2 { display: flex; align-items: center; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
-  .pulse { display: flex; align-items: center; gap: 14px; font: .78rem var(--mono); color: var(--muted); flex-wrap: wrap; }
-  .pdot { display: inline-flex; align-items: center; gap: 7px; color: color-mix(in srgb, var(--c) 80%, #fff); }
-  .pdot i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent), 0 0 12px var(--c); }
-  .plast { opacity: .75; }
-  .lead-me { margin-left: auto; display: flex; align-items: center; gap: 10px; max-width: min(520px, 100%); min-width: 0; text-align: left; cursor: pointer;
-             padding: 4px 14px 4px 4px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .07); background: rgba(0, 0, 0, .22); transition: border-color .15s; }
-  .lead-me:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
-  .lead-me .bot { --sz: 34px; }
-  .whisper { min-width: 0; display: flex; gap: 8px; font-size: .82rem; color: #c4c9e4; }
-  .whisper b { color: #fff; flex: none; }
-  .whisper span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .whisper .busy { color: var(--working); }
-  .ptabs { display: flex; gap: 2px; margin: 14px -20px 0; padding: 0 14px; border-top: 1px solid var(--line); overflow-x: auto; }
+  /* the lead holds the project's name board */
+  .stage { display: flex; justify-content: center; margin: -6px 0 18px; }
+  .lead-me { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer; padding: 0; color: inherit; }
+  .lead-me .bot { --sz: 118px; margin-bottom: 30px; }
+  .lead-me .bot .mark { top: 0; bottom: auto; right: 2%; }
+  .lead-me small { font-size: .76rem; color: var(--muted); } .lead-me:hover small { color: var(--text); }
+  .board { position: absolute; left: 50%; top: 64%; transform: translateX(-50%) rotate(-2deg); z-index: 3; white-space: nowrap;
+           display: flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 12px; font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; color: #fff;
+           background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 30%, #141a36), color-mix(in srgb, var(--pc) 12%, #0b1024));
+           border: 1px solid color-mix(in srgb, var(--pc) 70%, transparent);
+           box-shadow: 0 10px 26px -10px #000, 0 0 22px -6px var(--pc), inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .board::before, .board::after { content: ""; position: absolute; top: -7px; width: 15px; height: 15px; border-radius: 50%;
+           background: radial-gradient(circle at 35% 30%, hsl(var(--h) var(--s) calc(var(--l) + 22%)), hsl(var(--h) var(--s) var(--l)) 60%, hsl(var(--h) var(--s) calc(var(--l) - 14%)));
+           box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
+  .board::before { left: 14px; } .board::after { right: 14px; }
+  .board.solo { position: static; transform: rotate(-1.5deg); margin: 18px 0 4px; }
+  .board.solo::before, .board.solo::after { display: none; }
+  .ptab:first-child { margin-left: auto; } .ptab:last-child { margin-right: auto; }
+  .ptabs { display: flex; gap: 2px; margin: 0 -16px; padding: 0 14px; border-top: 1px solid var(--line); overflow-x: auto; }
   .ptab { position: relative; display: flex; align-items: center; gap: 7px; padding: 12px 14px 13px; background: none; border: 0; cursor: pointer;
           color: var(--muted); font-weight: 500; white-space: nowrap; }
   .ptab:hover { color: var(--text); }
@@ -486,8 +486,10 @@
   .ptab.on { color: var(--text); }
   .ptab.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--pc); box-shadow: 0 0 12px var(--pc); }
   .ptab.on b { color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, transparent); }
-  .page-project #view { position: relative; }
-  #pTop { position: absolute; right: 0; top: 13px; z-index: 1; }
+  .page-project #view { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 16px; }
+  #pTop { flex: none; margin-top: 18px; }
+  #pBody { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 34px; }
+  #pBody > .empty { flex: 1; margin-top: 18px; }
   #search2 { width: 150px; height: 28px; padding: 2px 12px; font-size: .82rem; transition: width .2s; background: transparent; }
   .page-project .flows > .ctx-head h3, .page-project .flows > .ctx-head .n, .context > .ctx-head h3, .context > .ctx-head .n { display: none; }
   #search2:focus { width: 240px; }
@@ -507,38 +509,40 @@
   .rows { display: flex; flex-direction: column; gap: 6px; }
   .more { margin: 8px 0 0 6px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .82rem; padding: 0; }
   .more:hover { color: var(--text); }
-  .card { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 9px 14px 9px 12px; cursor: pointer; border-radius: 16px;
-          background: var(--surface); border: 1px solid var(--line); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: border-color .15s, background .15s; }
-  .card:hover { border-color: rgba(165, 180, 255, .35); background: color-mix(in srgb, var(--c) 6%, var(--surface)); }
-  .card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); opacity: 0; }
-  .card.s-needs-you::before, .card.s-working::before { opacity: 1; box-shadow: 0 0 12px var(--c); }
-  .card.s-working::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--working) 9%, transparent) 50%, transparent 70%); background-size: 250% 100%; animation: sweep 3.2s linear infinite; }
-  @keyframes sweep { from { background-position: 150% 0; } to { background-position: -100% 0; } }
-  @media (prefers-reduced-motion: reduce) { .card.s-working::after { animation: none; } }
-  .card.s-needs-you { border-color: color-mix(in srgb, var(--needs) 45%, transparent); box-shadow: 0 12px 34px -24px var(--needs); align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
-  .card.s-sleeping { background: transparent; border-color: rgba(255, 255, 255, .05); }
-  .card.s-sleeping .name { color: #c4c9e4; font-weight: 600; }
-  .card .bot { --sz: 36px; }
-  .cmain { flex: 1; min-width: 0; }
-  .cl1 { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-  .cl1 .name { flex: none; max-width: 55%; }
-  .cl1 .meta { min-width: 0; }
+  /* bots: characters in a row, name below; the details card shows on hover */
+  .rows { flex-direction: row; flex-wrap: wrap; gap: 6px 4px; }
+  .card { position: relative; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; cursor: pointer;
+          border-radius: 18px; outline: none; transition: background .15s; }
+  .card:hover, .card:focus-visible { background: color-mix(in srgb, var(--c) 9%, transparent); z-index: 5; }
+  .card .bot { --sz: 74px; }
+  .card.s-sleeping .bot { opacity: .72; }
+  .card.s-needs-you .bot::before { content: ""; position: absolute; inset: 4% -2% 10%; border-radius: 50%; box-shadow: 0 0 0 2px var(--needs), 0 0 22px var(--needs);
+          opacity: .55; animation: ping 2.2s ease-out infinite; }
+  @keyframes ping { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.25); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .card.s-needs-you .bot::before { animation: none; } }
+  .cname { max-width: 100%; font-weight: 700; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card.s-sleeping .cname { color: #b9bfdc; font-weight: 600; }
+  .crole { font: .68rem var(--mono); color: var(--pc, var(--primary)); margin-top: -2px; }
+  .pop { position: absolute; top: 100%; left: 50%; width: 340px; transform: translate(-50%, -4px); padding-top: 4px; z-index: 6;
+         opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .14s, transform .14s, visibility .14s; }
+  .card:hover .pop, .card:focus-within .pop { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
+  .card.pop-l .pop { left: 0; transform: translate(0, -4px); } .card.pop-l:hover .pop, .card.pop-l:focus-within .pop { transform: translate(0, 0); }
+  .card.pop-r .pop { left: auto; right: 0; transform: translate(0, -4px); } .card.pop-r:hover .pop, .card.pop-r:focus-within .pop { transform: translate(0, 0); }
+  .card.pop-up .pop { top: auto; bottom: 100%; padding: 0 0 4px; }
+  .pop-in { text-align: left; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--solid) 94%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line));
+            box-shadow: 0 18px 40px -14px #000, 0 0 30px -18px var(--c); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .pop .pstate { color: var(--c); font-family: var(--mono); }
   .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta b { color: #d6daf0; font-weight: 600; }
   .pill { margin-left: auto; font-size: .74rem; padding: 3px 10px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap; font-family: var(--mono); }
   .tag { font-size: .78rem; color: var(--muted); }
-  .snippet { color: #aeb5d6; font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
-  .s-needs-you .snippet { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; color: #dfe3f7; margin-top: 4px; }
+  .snippet { color: #c4c9e4; font-size: .85rem; margin: 6px 0 10px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .snippet .you { color: var(--muted); }
-  .actions { flex: none; display: flex; gap: 6px; align-items: center; opacity: 0; transition: opacity .15s; }
-  .card:hover .actions, .card:focus-within .actions, .s-needs-you .actions { opacity: 1; }
-  @media (hover: none) { .actions { opacity: 1; } }
-  @media (hover: hover) and (max-width: 720px) { .actions { display: none; } .card:hover .actions, .card:focus-within .actions, .s-needs-you .actions { display: flex; } }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .actions .btn { padding: 4px 10px; font-size: .8rem; }
   .actions .btn.primary { background: var(--needs); color: #2a0718; border-color: transparent; }
-  @media (max-width: 720px) { .card { flex-wrap: wrap; } .actions { width: 100%; justify-content: flex-end; } .psub .mono { display: none; } .cl1 { flex-direction: column; gap: 0; } .cl1 .name { max-width: 100%; } .lead-me { margin-left: 0; } }
+  @media (max-width: 720px) { .page-project #view { flex-direction: column; } #pTop { margin-top: 12px; } #pBody { display: block; } .card { width: 100px; } .card .bot { --sz: 64px; } .pop { width: min(320px, 92vw); } }
   .empty { color: var(--muted); padding: 34px; text-align: center; border: 1px dashed var(--line); border-radius: 20px; }
 
   /* ----- dot bots: 3D floating characters ----- */
@@ -1544,13 +1548,13 @@ function renderProject(p) {
   const body = LANES.map(([s, label]) => {
     let g = shown.filter(b => b.state === s).sort((a, b) => b.updated - a.updated);
     if (!g.length) return "";
-    const total = g.length, fold = s === "sleeping" && anyActive && !showEarlier && !q && total > 3;
-    if (fold) g = g.slice(0, 3);
+    const total = g.length, fold = s === "sleeping" && anyActive && !showEarlier && !q && total > 8;
+    if (fold) g = g.slice(0, 8);
     const focus = filter === s;
     return `<section class="lane" style="--c:${STATES[s].c}"><h2 class="lane-h"><button type="button" data-f="${focus ? "all" : s}"
       title="${focus ? "Show every lane" : "Show only this lane"}"><i></i>${label}<b>${total}</b>${focus ? `<u>show all ✕</u>` : ""}</button></h2>
       <div class="rows">${g.map(b => card(b)).join("")}</div>
-      ${fold ? `<button class="more" type="button" data-earlier>Show ${total - 3} more</button>` : ""}</section>`;
+      ${fold ? `<button class="more" type="button" data-earlier>Show ${total - 8} more</button>` : ""}</section>`;
   }).join("") || `<div class="empty">${q ? "No bots match." : filter !== "all" ? `None left here. <button class="more" type="button" data-f="all">Show all</button>` : "No bots here yet. Give this project its first job above."}</div>`;
   // keep the search box (and its focus) alive between refreshes
   if (!$("#search2") || !$("#pTop")) setHTML($("#view"), `<div id="pTop"><input id="search2" class="field" placeholder="Search…" aria-label="Search this project"></div><div id="pBody"></div>`);
@@ -1566,24 +1570,17 @@ const ICON = {
 };
 function hero(p, list) {
   const n = s => list.filter(b => b.state === s).length;
-  const pulse = [["needs-you", "need you"], ["working", "working"], ["done", "done"]].filter(([s]) => n(s))
-    .map(([s, l]) => `<span class="pdot" style="--c:${STATES[s].c}"><i></i>${n(s)} ${l}</span>`).join("")
-    || `<span class="pdot" style="--c:var(--sleeping)"><i></i>${list.length ? "All quiet" : "No bots yet"}</span>`;
-  const last = list.length ? `<span class="plast">active <span data-t="${Math.max(...list.map(b => b.updated))}"></span></span>` : "";
   const other = p.id === "other";
   const tools = other ? "" : `<div class="ptools">
       <button class="ib" type="button" data-open="${esc(p.path)}" title="Open the folder">${ICON.folder}</button>
       <button class="ib" type="button" data-pterm="${esc(p.id)}" title="Open Claude in a terminal here">${ICON.term}</button>
       <button class="ib" type="button" data-editproject="${esc(p.id)}" title="Edit project: name, notes, links">${ICON.gear}</button></div>`;
-  let lead = "";
-  if (!other) {
-    const name = leadName(p.id), conv = leadConv && leadConv.project === p.id ? leadConv : null;
-    const busy = conv?.busy || leads[p.id]?.busy || (pendingLead && pendingLead.project === p.id);
-    const lastA = [...(conv?.messages || [])].reverse().find(m => m.role === "assistant");
-    const say = busy ? `${name} is thinking…` : lastA ? plain(lastA.text).replace(/\[\[[^\]]*\]\]/g, "").slice(0, 160) : `Ask me what's going on here`;
-    lead = `<button class="lead-me" type="button" data-ptab="lead" title="Ask ${esc(name)}, the lead of this project">${leadAvatar(p.id)}
-      <span class="whisper"><b>${esc(name)}</b><span class="${busy ? "busy" : ""}">${esc(say)}</span></span></button>`;
-  }
+  const board = `<div class="board"><span>${esc(p.icon)}</span>${esc(p.name)}</div>`;
+  // The lead holds the project's name board; the board floats with it. Click the lead to ask it something.
+  const stage = other ? `<div class="stage"><div class="board solo">${esc(p.icon)} ${esc(p.name)}</div></div>`
+    : `<div class="stage"><button class="lead-me" type="button" data-ptab="lead" title="Ask ${esc(leadName(p.id))}, the lead of this project">
+        ${leadAvatar(p.id).replace('<div class="float">', '<div class="float">' + board)}
+        <small>${esc(leadName(p.id))} · project lead</small></button></div>`;
   const tab = ptabOf(p), mine = flows.filter(w => w.project === p.id);
   const ctxN = (p.hasClaudeMd ? 1 : 0) + (p.links || []).length;
   const tabs = other ? "" : `<nav class="ptabs" role="tablist">${[
@@ -1595,12 +1592,10 @@ function hero(p, list) {
   return `<section class="phead" style="--pc:${esc(p.color)}">
     <div class="prow">
       <a class="ib back" href="#/" title="All projects">${ICON.back}</a>
-      <span class="pico">${esc(p.icon)}</span>
-      <div class="ptitle"><h1>${esc(p.name)}</h1>
-        <div class="psub">${p.about ? `<span>${esc(p.about)}</span>` : ""}<span class="mono">${esc(short(p.path || p.folder))}</span></div></div>
+      <div class="pabout" title="${esc(short(p.path || p.folder))}">${esc(p.about || short(p.path || p.folder))}</div>
       ${tools}
     </div>
-    <div class="prow2"><div class="pulse">${pulse}${last}</div>${lead}</div>
+    ${stage}
     ${tabs}
   </section>`;
 }
@@ -1638,23 +1633,32 @@ function context(p) {
 }
 
 const plain = t => t.replace(/```[\s\S]*?```/g, " ").replace(/\|?\s*:?-{2,}:?\s*/g, " ").replace(/[*`#>|]+/g, " ").replace(/\s+/g, " ").trim();
-function card(b) {  // one compact row in a lane; buttons show on hover, always for bots that need you
+function card(b) {  // a bot as a character with its name; hover (or focus) shows what it's doing and its buttons
   const st = STATES[b.state], bg = b.live?.kind === "background", needs = b.state === "needs-you";
   const snippet = b.lastReply ? esc(plain(b.lastReply)) : `<span class="you">You: ${esc(b.lastPrompt)}</span>`;
-  return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}">
+  return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}" tabindex="0">
     ${avatar(b)}
-    <div class="cmain">
-      <div class="cl1"><span class="name">${esc(b.title)}</span>
-        <span class="meta"><b>${esc(botName(b))}</b> · ${b.flow ? `<span class="flowtag">⇄ ${esc(b.flow.role)}</span>` : botTrait(b)} · <span data-t="${b.updated}"></span></span></div>
+    <div class="cname">${esc(botName(b))}</div>
+    ${b.flow ? `<div class="crole">⇄ ${esc(b.flow.role)}</div>` : ""}
+    <div class="pop"><div class="pop-in">
+      <div class="name">${esc(b.title)}</div>
+      <div class="meta"><span class="pstate">${st.label}</span> · ${botTrait(b)} · <span data-t="${b.updated}"></span> · ${plural(b.turns, "message")}</div>
       <div class="snippet">${snippet}</div>
-    </div>
-    <div class="actions">
-      <button class="btn ${needs ? "primary" : ""}" data-a="chat">${needs ? "Reply" : "Chat"}</button>
-      <button class="btn" data-a="terminal">Terminal</button>
-      ${bg && b.state !== "done" ? `<button class="btn" data-a="stop">Stop</button>` : ""}
-      ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
-    </div></div>`;
+      <div class="actions">
+        <button class="btn ${needs ? "primary" : ""}" data-a="chat">${needs ? "Reply" : "Chat"}</button>
+        <button class="btn" data-a="terminal">Terminal</button>
+        ${bg && b.state !== "done" ? `<button class="btn" data-a="stop">Stop</button>` : ""}
+        ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
+      </div></div></div></div>`;
 }
+// Keep a bot's hover card inside the window: near an edge it opens toward the middle.
+document.addEventListener("pointerover", e => {
+  const c = e.target.closest?.(".rows .card"); if (!c) return;
+  const r = c.getBoundingClientRect(), half = 170;
+  c.classList.toggle("pop-l", r.left + r.width / 2 - half < 8);
+  c.classList.toggle("pop-r", r.left + r.width / 2 + half > innerWidth - 8);
+  c.classList.toggle("pop-up", r.bottom + 230 > innerHeight && r.top > 260);
+});
 
 // ----- the void: ask the master bot, and find bots instantly while typing -----
 const matchText = b => (b.title + " " + b.cwd + " " + b.lastPrompt + " " + b.lastReply + " " + botName(b) + " " + proj(b.project).name).toLowerCase();

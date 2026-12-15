@@ -56,6 +56,8 @@ const post = (action, body) => fetch(URL + "api/" + action, { method: "POST", he
 const toast = () => page.locator("#toast").textContent();
 // Each visit starts on a project's Bots tab (the open tab is remembered in localStorage).
 const go = async hash => { await page.goto(URL + hash); await page.evaluate(() => localStorage.removeItem("blip:ptabs")); await page.reload(); await page.waitForTimeout(700); };
+// A bot's buttons live in the card that shows when you point at it.
+const act = async (card, a) => { await card.hover(); await card.locator(`[data-a=${a}]`).click(); };
 const tab = async k => { await page.click(`[data-ptab=${k}]`); await page.waitForTimeout(100); };
 
 try {
@@ -133,7 +135,11 @@ try {
       assert(await page.evaluate(() => window.__xss) === undefined, "the title's onerror ran on " + h);
       assert(await page.locator('img[src="x"]').count() === 0, "an <img> from a title got into the page on " + h);
     }
-    assert((await page.locator("main").innerText()).includes('Title <img src=x onerror="window.__xss=1"> & "quotes"'), "title text not shown literally");
+    // the title is in the bot's hover card: point at that bot, then read it
+    const id = await page.evaluate(() => [...document.querySelectorAll(".card")].find(c => c.textContent.includes("Title <img"))?.dataset.id);
+    assert(id, "no bot with that title on the page");
+    await page.locator(`.card[data-id="${id}"]`).hover(); await page.waitForTimeout(250);
+    assert((await page.locator(`.card[data-id="${id}"] .pop`).innerText()).includes('Title <img src=x onerror="window.__xss=1"> & "quotes"'), "title text not shown literally");
   });
 
   await check("project page lists its bot and the quick task fills the job box", async () => {
@@ -160,7 +166,7 @@ try {
 
   await check("Terminal button opens a terminal resuming the bot", async () => {
     await go("#/p/physics");
-    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=terminal]`).click();
+    await act(page.locator(`.card[data-id="${S_PHYS}"]`), "terminal");
     const c = await until(() => calls().find(c => c.tool === "gnome-terminal"), "no terminal opened");
     assert(c.argv.slice(-2).join(" ") === "--resume " + S_PHYS, "argv " + JSON.stringify(c.argv));
     assert(c.gnome_screen === null, "terminal inherited a stale GNOME_TERMINAL_SCREEN");
@@ -170,14 +176,14 @@ try {
   await check("a broken terminal shows an error instead of 'Opened'", async () => {
     fs.writeFileSync(path.join(stateDir, "tool_exit.json"), '{"gnome-terminal": 1}');
     await go("#/p/physics");
-    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=terminal]`).click();
+    await act(page.locator(`.card[data-id="${S_PHYS}"]`), "terminal");
     await until(async () => (await toast()).includes("simulated failure"), "error toast not shown");
     fs.unlinkSync(path.join(stateDir, "tool_exit.json"));
   });
 
   await check("chat panel shows the conversation and sends a reply", async () => {
     await go("#/p/physics");
-    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=chat]`).click();
+    await act(page.locator(`.card[data-id="${S_PHYS}"]`), "chat");
     await until(async () => (await page.locator("#msgs").innerText()).includes("Here are ten questions."), "transcript not shown");
     await page.fill("#sendText", "Now make it harder");
     await page.click("#send button[type=submit]");
@@ -197,7 +203,7 @@ try {
 
   await check("moving a bot to another project", async () => {
     await go("#/p/other");
-    await page.locator(`.card[data-id="${S_WAIT}"] [data-a=chat]`).click();
+    await act(page.locator(`.card[data-id="${S_WAIT}"]`), "chat");
     await page.selectOption("#dProject", "sub");
     await until(() => config().sessions[S_WAIT] === "sub", "move not saved");
     await page.keyboard.press("Escape");
@@ -207,7 +213,7 @@ try {
 
   await check("waiting bot: reply stops it and continues the same session", async () => {
     await go("#/p/sub");
-    await page.locator(`.card[data-id="${S_WAIT}"] [data-a=chat]`).click();
+    await act(page.locator(`.card[data-id="${S_WAIT}"]`), "chat");
     await page.fill("#sendText", "yes go ahead");
     await page.click("#send button[type=submit]");
     await until(() => calls().some(c => c.argv[0] === "--bg"), "reply not sent", 10000);
@@ -219,10 +225,10 @@ try {
   await check("Stop and Logs on background bots", async () => {
     await go("#/p/other");
     const busy = page.locator('.card[data-id="55555555-5555-4555-8555-555555555555"]');
-    await busy.locator("[data-a=logs]").click();
+    await act(busy, "logs");
     await until(async () => (await page.locator("#msgs").innerText()).includes("log line for bg-busy"), "logs not shown");
     await page.keyboard.press("Escape");
-    await busy.locator("[data-a=stop]").click();
+    await act(busy, "stop");
     await until(() => calls().some(c => c.argv.join(" ") === "stop bg-busy"), "stop not called");
   });
 

@@ -5,7 +5,7 @@
 Blip is a small dashboard for people who use [Claude Code](https://claude.com/claude-code) for many different kinds of work.
 It shows every Claude Code session as a little **bot**, sorted into your **projects**, so you can see what is running, what is finished and what needs you, and jump straight into any of them.
 
-- **Projects:** one page per kind of work (for example "School papers", "Website", "Trading"), each with its own folder, colour, quick links and team of bots. A project page shows one thing at a time: a slim header with live counts and the lead bot's latest answer, then tabs for **Bots**, **Ask** the lead, **Workflows** and **Context**. Bots sit in lanes (Needs you, Working, Done, Earlier); click a lane's title to see only that lane.
+- **Projects:** one page per kind of work (for example "School papers", "Website", "Trading"), each with its own folder, colour, quick links and team of bots. A project page shows one thing at a time: one line saying what the project is, its lead bot holding the project's name board, then tabs for **Bots**, **Ask** the lead, **Workflows** and **Context**. Bots stand in lanes (Needs you, Working, Done, Earlier) with their names below; point at one to see what it's doing and its buttons.
 - **Bots:** every session gets a floating 3D character with its own shape, colour, name and personality. Its mood shows its status: working, needs you, done, open or sleeping.
 - **Start work:** type a job, pick a project and press **Start bot**. It runs in the background in that project's folder.
 - **Hand over files:** drag files onto the job box (or click 📎). They're saved in the project's upload folder and the bot is told exactly which files to use.

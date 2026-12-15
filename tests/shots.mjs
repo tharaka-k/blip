@@ -32,7 +32,7 @@ try {
   await go("#/p/shop");
   await page.screenshot({ path: path.join(OUT, "project.png"), fullPage: true });
 
-  await page.locator(`.card [data-a=chat]`).first().click();
+  await page.locator(`.card`).first().click();
   await page.waitForTimeout(1200);
   await shot("chat.png");
 
