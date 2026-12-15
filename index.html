@@ -1153,7 +1153,7 @@ function renderFlowPage(id) {
   const w = flows.find(x => x.id === id);
   if (!w) { fx = null; setHTML($("#view"), `<p class="map-empty" style="padding-top:60px">This workflow is gone. <a href="#/">Back to projects</a></p>`); return; }
   if (!fx || fx.id !== id || $("#view")._html !== "fx:" + id) { fx = { id, sel: null, dirty: false, zoom: 1, hist: [], model: fxCopy(w) }; fx.w = w; fxShell(w); fxZoomTo(1); }
-  else if (!fx.dirty && !fx.drag) fx.model = fxCopy(w);
+  else if (!fx.dirty && !fx.drag && Date.now() - (fx.savedAt || 0) > 2500) fx.model = fxCopy(w);  // a load started before the last save may be stale
   fx.w = w;
   fxPaint();
 }
@@ -1305,9 +1305,9 @@ function fxChanged(repaint = true) {
   fx.dirty = true;
   if (repaint) fxPaint();
   clearTimeout(fx.saveT);
-  const id = fx.id;
+  const id = fx.id, model = fx.model;  // saved even if you leave the canvas within the half second
   fx.saveT = setTimeout(async () => {
-    try { await post("flow-save", { id, ...fx.model }); if (fx?.id === id) fx.dirty = false; }
+    try { await post("flow-save", { id, ...model }); if (fx?.id === id) { fx.dirty = false; fx.savedAt = Date.now(); } }
     catch (err) { toast(err.message, true); if (fx?.id === id) fx.dirty = false; }
     load();
   }, 500);
@@ -1471,7 +1471,7 @@ function fxUseTemplate(i) {
   const key = x => typeof x === "number" ? ids[x] : x;
   fx.model.edges = t.edges.map(([f, to, context]) => ({ id: key(f) + "-" + key(to), from: key(f), to: key(to), context, passReply: true, when: "always", match: "", approve: false }));
   fx.tpl = null; fx.sel = null; fx.panelKey = null;
-  fxTidy(false); fxChanged(); setTimeout(fxFit, 50);
+  fxTidy(false); fxChanged(); setTimeout(() => fx && fxFit(), 50);
 }
 // "Ready to run?": what's missing before Run
 function fxChecks() {
@@ -1567,7 +1567,7 @@ function fxPanel() {
 }
 function fxPanelInput(e) {
   const k = e.target.dataset.fx;
-  if (!k || !fx.sel) return;
+  if (!fx || !k || !fx.sel) return;  // a late change event after leaving the canvas
   const item = fx.sel.node ? fxNode(fx.sel.node) : fx.model.edges.find(x => x.id === fx.sel.edge);
   if (!item) return;
   item[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;

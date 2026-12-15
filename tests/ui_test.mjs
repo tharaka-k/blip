@@ -460,7 +460,9 @@ try {
     // it is in a workflow: while that runs, the bar only offers to open the workflow
     const fid = (await post("flow-new", { project: "physics", name: "Throwaway flow" })).output;
     await post("flow-save", { id: fid, nodes: [{ id: "a", kind: "bot", sid: S_DEL, role: "Helper", x: 100, y: 100 }], edges: [{ from: "start", to: "a" }] });
-    const setStatus = st => { const f = path.join(home, ".config/blip/config.json"), c = config(); c.workflows.find(w => w.id === fid).status = st; fs.writeFileSync(f, JSON.stringify(c)); };
+    // a running workflow waiting on the bot's 99th reply, so the engine leaves it running
+    const setStatus = st => { const f = path.join(home, ".config/blip/config.json"), c = config(), w = c.workflows.find(w => w.id === fid);
+      Object.assign(w, { status: st, active: st === "running" ? { a: { turns: 99, since: 0 } } : {} }); fs.writeFileSync(f, JSON.stringify(c)); };
     setStatus("paused"); setStatus("running");
     await go("#/p/physics");
     await page.locator(`.card[data-id="${S_DEL}"]`).click();
