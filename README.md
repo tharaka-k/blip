@@ -10,6 +10,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Start work:** type a job, pick a project and press **Start bot**. It runs in the background in that project's folder.
 - **Hand over files:** drag files onto the job box (or click 📎). They're saved in the project's upload folder and the bot is told exactly which files to use.
 - **Quick tasks:** one-click task buttons per project for the jobs you give often. Set them in **Edit project**.
+- **Context:** each project's Context tab shows what its bots know and where they may go. **Every bot reads this:** the project's CLAUDE.md notes (and ones above it) and the memory Claude Code keeps for the folder; read them, forget a memory, or type a line under **Teach** to add it to CLAUDE.md. **Links:** switch one on and every bot here gets it with its instructions (the job box shows "Gets N shared links"; click to leave them out). **Where bots can go:** extra folders they may read, paths they may not (e.g. `secrets/`, `~/.ssh`), and approvals given before, which you can take back; Blip shows exactly what it will write to the project's `.claude/settings.local.json` before saving, and Claude Code enforces it. In a bot's chat, 🧠 shows what that bot knows: the notes it loaded, files it looked at and changed (anything outside the project is flagged) and how full its memory window is.
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal. The 🗑 button deletes a bot for good: its chat history and everything Claude Code keeps for it on your computer (files it made in your project stay). Blip asks first, and won't delete a bot that is working, open in a terminal or in a running workflow; from a workflow that isn't running it is taken out, with its arrows.
 - **Ask Blip:** a white master bot on its own page. It can read every bot and every project folder, so you can ask "which bot made that PDF?" or "what needs me?". It also suggests jobs: tell a bot something, stop a bot, or start a new one. Each suggestion is a button, and nothing happens until you click it.
 - **Workflows:** connect your bots on a canvas so they pass work to each other. Drag a project's bots in, draw arrows from **Start** to the first bot, between bots (loops are fine, like Coder ⇄ Tester) and from the bot that decides "done" to **🏁 Goal**. Start from a template (Coder ⇄ Tester, Coder ⇄ Reviewer, Planner → Coder ⇄ Tester, Writer ⇄ Editor) or build it yourself. Click an arrow to add context or instructions that travel with each hand-off (or links from the project's Context), a condition ("only if the reply contains FAIL"), or ✋ to check that hand-off yourself; it also shows everything that went through it. Press **Run**: each reply goes along its arrows until the deciding bot writes APPROVED, or a hand-off limit is reached. You can check each hand-off before it is sent.
@@ -21,6 +22,8 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 | A project page with its lead bot | Chatting with a bot |
 |---|---|
 | ![Project page](docs/project.png) | ![Chat panel](docs/chat.png) |
+
+![Context: what every bot reads, links you share with bots, and where bots can go](docs/context.png)
 
 ![A workflow: a Coder and a Tester connected on the canvas](docs/workflow.png)
 

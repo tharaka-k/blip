@@ -253,8 +253,43 @@ try {
     await page.fill("#projForm [name=links]", "Docs | https://example.com\nbroken line");
     await page.click("#projForm button[value=save]");
     await until(() => config().projects[0].about === "Edited from the UI", "edit not saved");
-    assert(JSON.stringify(config().projects[0].links) === '[{"label":"Docs","target":"https://example.com"}]', "links " + JSON.stringify(config().projects[0].links));
+    assert(JSON.stringify(config().projects[0].links) === '[{"label":"Docs","target":"https://example.com","share":false}]', "links " + JSON.stringify(config().projects[0].links));
     await until(async () => (await page.locator("main").innerText()).includes("Edited from the UI"), "new description not shown");
+  });
+
+  await check("context tab: share a link, teach every bot, block a path, read the notes; a bot shows what it knows", async () => {
+    const phys = path.join(home, "work/physics"), notes = path.join(phys, "CLAUDE.md"), local = path.join(phys, ".claude/settings.local.json");
+    const hadNotes = fs.existsSync(notes) ? fs.readFileSync(notes, "utf8") : null;
+    try {
+      await go("#/p/physics");
+      await tab("ctx");
+      await page.locator(".cx").nth(2).waitFor();
+      assert((await page.locator(".cx h3").allInnerTexts()).join("|") === "Every bot reads this|Links|Where bots can go", "three context panels expected");
+      await page.locator("[data-ctxshare]").first().click();
+      await until(() => config().projects.find(p => p.id === "physics").links[0].share === true, "link not shared");
+      await page.fill("[data-ctxteach] input", "Use SI units");
+      await page.keyboard.press("Enter");
+      await until(() => fs.existsSync(notes) && fs.readFileSync(notes, "utf8").includes("- Use SI units"), "note not added to CLAUDE.md");
+      await page.locator('[data-ctxread$="CLAUDE.md"]').first().click();
+      await until(async () => (await page.locator(".cx-text").innerText()).includes("Use SI units"), "notes not shown in the reader");
+      await page.fill("[data-radd=deny] input", "secrets/");
+      await page.keyboard.press("Enter");
+      assert((await page.locator(".rreview").innerText()).includes("Read(./secrets/**)"), "no review before saving");
+      assert(!fs.existsSync(local), "saved before you pressed Save");
+      await page.click("[data-rsave]");
+      await until(() => fs.existsSync(local) && JSON.parse(fs.readFileSync(local, "utf8")).permissions.deny.includes("Read(./secrets/**)"), "block not saved");
+      await until(async () => (await page.locator(".rreview").count()) === 0, "review bar should go after saving");
+      await tab("bots");
+      await page.locator(`.card[data-id="${S_PHYS}"]`).click();
+      await page.click("#dKnow");
+      await until(async () => (await page.locator("#dKnowBox").innerText()).includes("STARTED WITH"), "what it knows not shown");
+      assert((await page.locator("#dKnowBox").innerText()).includes("SHARED LINKS"), "shared link not listed for the bot");
+      await page.click("#dClose");
+    } finally {
+      if (hadNotes === null) fs.rmSync(notes, { force: true }); else fs.writeFileSync(notes, hadNotes);
+      fs.rmSync(path.join(phys, ".claude"), { recursive: true, force: true });
+      await post("context-share", { project: "physics", target: config().projects.find(p => p.id === "physics").links[0].target, share: false });
+    }
   });
 
   await check("project link and Claude-in-terminal buttons", async () => {

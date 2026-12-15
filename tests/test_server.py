@@ -176,7 +176,7 @@ class Projects(Base):
         self.assertTrue((W.home / "trade").is_dir())
         p = next(p for p in W.config()["projects"] if p["id"] == pid)
         self.assertEqual(p["folder"], "~/trade")
-        self.assertEqual(p["links"], [{"label": "Site", "target": "https://example.com"}])
+        self.assertEqual(p["links"], [{"label": "Site", "target": "https://example.com", "share": False}])
         self.assertEqual(p["tasks"], ["a", "b"])
         self.assertEqual(self.ok("project-save", {"id": pid, "name": "Renamed", "folder": "~/trade"}), pid)
         self.assertEqual(next(p for p in W.config()["projects"] if p["id"] == pid)["name"], "Renamed")
@@ -859,3 +859,113 @@ class DeleteBot(Base):
             w = next(x for x in W.config()["workflows"] if x["id"] == fid)
             self.assertEqual(len(w["nodes"]), 4)
         self.assertIn(S_PHYS, W.bots())
+
+
+# ---------------------------------------------------------------- context: what bots read, reach and remember
+class Context(Base):
+    def put(self, f, text):
+        f = Path(f)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+        self.addCleanup(lambda: f.unlink(missing_ok=True))
+        return f
+
+    def view(self):
+        code, res = W.get("/api/context?project=physics")
+        self.assertEqual(code, 200, res)
+        return res
+
+    def memdir(self):
+        return W.home / ".claude" / "projects" / str(W.physics).replace("/", "-").replace(".", "-") / "memory"
+
+    def test_lists_the_notes_every_bot_loads_and_those_that_load_later(self):
+        self.put(W.physics / "CLAUDE.md", "# Physics\nUse SI units.\n")
+        self.put(W.home / "work" / "CLAUDE.md", "above")
+        self.put(W.home / ".claude" / "CLAUDE.md", "global")
+        self.put(W.sub / "CLAUDE.md", "sub notes")
+        notes = {n["path"]: (n["kind"], n["when"]) for n in self.view()["notes"]}
+        self.assertEqual(notes[str(W.physics / "CLAUDE.md")], ("project", "start"))
+        self.assertEqual(notes[str(W.home / "work" / "CLAUDE.md")], ("above", "start"))
+        self.assertEqual(notes[str(W.home / ".claude" / "CLAUDE.md")], ("global", "start"))
+        self.assertEqual(notes[str(W.sub / "CLAUDE.md")], ("folder", "later"))
+
+    def test_memory_notes_are_listed_read_and_forgotten(self):
+        d = self.memdir()
+        self.put(d / "MEMORY.md", "- [Units](units.md) — SI only\n- [Other](other.md) — x\n")
+        self.put(d / "units.md", "---\nname: units\ndescription: Always SI units\n---\nUse metres.\n")
+        mem = self.view()["memory"]
+        self.assertTrue(mem["enabled"])
+        units = next(f for f in mem["files"] if f["name"] == "units.md")
+        self.assertEqual(units["description"], "Always SI units")
+        code, res = W.get("/api/context-file?project=physics&path=" + str(d / "units.md"))
+        self.assertIn("Use metres.", res["text"])
+        self.ok("memory-forget", {"project": "physics", "name": "units.md"})
+        self.assertFalse((d / "units.md").exists())
+        self.assertEqual((d / "MEMORY.md").read_text(), "- [Other](other.md) — x\n")
+        self.fails("memory-forget", {"project": "physics", "name": "MEMORY.md"}, "unknown")
+        self.fails("memory-forget", {"project": "physics", "name": "../../settings.json"}, "unknown")
+
+    def test_only_context_files_can_be_read(self):
+        secret = self.put(W.physics / "secret.txt", "no")
+        for path in (str(secret), "/etc/passwd", str(W.home / ".claude" / "settings.json")):
+            code, res = W.get("/api/context-file?project=physics&path=" + path)
+            self.assertEqual(code, 404, path)
+
+    def test_teach_every_bot_adds_to_claude_md(self):
+        f = self.put(W.physics / "CLAUDE.md", "# Physics\n")
+        self.ok("context-note", {"project": "physics", "text": "Mark  answers\nout of 10"})
+        self.ok("context-note", {"project": "physics", "text": "Use SI units"})
+        self.assertEqual(f.read_text(), "# Physics\n\n## Notes from Blip\n- Mark answers out of 10\n- Use SI units\n")
+        self.fails("context-note", {"project": "physics", "text": "  "}, "write what")
+
+    def test_shared_links_reach_new_bots_and_messages(self):
+        target = "https://example.com"
+        self.ok("context-share", {"project": "physics", "target": "~/work/physics/notes.txt", "share": True})
+        self.assertTrue(W.config()["projects"][0]["links"][0]["share"])
+        # saving the project in the editor (which doesn't know about sharing) keeps it
+        self.ok("project-save", {"id": "physics", "name": "Physics", "folder": "~/work/physics",
+                                 "links": [{"label": "Notes", "target": "~/work/physics/notes.txt"}, {"label": "Site", "target": target}]})
+        links = W.config()["projects"][0]["links"]
+        self.assertEqual([l["share"] for l in links], [True, False])
+        self.ok("new", {"task": "Write a paper", "cwd": str(W.physics)})
+        argv = W.actions()[-1]["argv"]
+        extra = argv[argv.index("--append-system-prompt") + 1]
+        self.assertIn("Notes: ~/work/physics/notes.txt", extra)
+        self.assertNotIn(target, extra)
+        self.ok("new", {"task": "No context please", "cwd": str(W.physics), "shareContext": False})
+        self.assertNotIn("--append-system-prompt", W.actions()[-1]["argv"])
+        self.ok("message", {"sessionId": S_PHYS, "text": "Next"})
+        self.assertIn("--append-system-prompt", W.actions()[-1]["argv"])
+
+    def test_reach_is_saved_in_local_claude_settings(self):
+        f = W.physics / ".claude" / "settings.local.json"
+        self.addCleanup(lambda: (f.unlink(missing_ok=True), f.parent.rmdir() if f.parent.exists() and not any(f.parent.iterdir()) else None))
+        self.put(f, json.dumps({"model": "x", "permissions": {"allow": ["Bash(npm test:*)", "Read(//tmp/**)"], "deny": ["Bash(rm:*)"]}}))
+        self.ok("reach-save", {"project": "physics", "dirs": [str(W.misc)], "deny": ["Bash(rm:*)", "Read(./secrets/**)"],
+                               "allow": ["Read(//tmp/**)", "Bash(curl:*)"]})
+        saved = json.loads(f.read_text())
+        self.assertEqual(saved["model"], "x")
+        self.assertEqual(saved["permissions"], {"additionalDirectories": [str(W.misc)], "deny": ["Bash(rm:*)", "Read(./secrets/**)"],
+                                                "allow": ["Read(//tmp/**)"]})  # approvals can only be taken back
+        reach = self.view()["reach"]
+        self.assertIn({"value": str(W.misc), "source": "local"}, reach["dirs"])
+        self.fails("reach-save", {"project": "physics", "dirs": ["/no/such/folder"]}, "not a folder")
+        self.fails("reach-save", {"project": "physics", "deny": ["Bash(evil)"]}, "not a rule")
+
+    def test_knows_what_a_bot_loaded_read_and_changed(self):
+        p = str(W.physics)
+        tool = lambda name, **inp: {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "name": name, "input": inp}], "usage": {"input_tokens": 5, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 20}}}
+        W.write_session(S_PHYS, p, [
+            {"type": "attachment", "cwd": p, "attachment": {"type": "instructions", "files": [{"path": p + "/CLAUDE.md", "type": "Project", "content": "x"}]}},
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Write ten MCQs"}},
+            tool("Read", file_path=p + "/notes.txt"), tool("Read", file_path=p + "/notes.txt"), tool("Read", file_path="/etc/hosts"),
+            tool("Edit", file_path=p + "/paper.md"), tool("Bash", command="ls"), tool("WebSearch", query="waves")])
+        code, k = W.get("/api/knows?id=" + S_PHYS)
+        self.assertEqual(code, 200, k)
+        self.assertEqual(k["task"], "Write ten MCQs")
+        self.assertEqual(k["loaded"], [{"path": p + "/CLAUDE.md", "type": "Project"}])
+        self.assertEqual(k["read"], [{"path": "/etc/hosts", "times": 1, "where": "outside"}, {"path": p + "/notes.txt", "times": 2, "where": "inside"}])
+        self.assertEqual(k["changed"], [{"path": p + "/paper.md", "times": 1, "where": "inside"}])
+        self.assertEqual((k["commands"], k["web"], k["tokens"]), (1, 1, 1025))
+        self.assertEqual(W.get("/api/knows?id=../../x")[0], 404)

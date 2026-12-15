@@ -231,6 +231,57 @@
   #crumb select { margin-left: auto; }
   .context { margin: 0 0 20px; padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .cxwrap { display: grid; gap: 14px; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .cx { position: relative; padding: 16px 18px 18px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
+  .cx::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 0 3px 3px 0; background: var(--k); box-shadow: 0 0 14px var(--k); }
+  .cx > header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .cx > header > div { flex: 1; min-width: 0; }
+  .cx h3 { font-size: 1rem; letter-spacing: -.01em; } .cx header small { color: var(--muted); font-size: .8rem; }
+  .cx-ico { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; font-size: 1.1rem; background: color-mix(in srgb, var(--k) 16%, transparent); }
+  .ctx.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 12%, rgba(0, 0, 0, .22)); }
+  .cx-later { margin-top: 10px; } .cx-later summary { cursor: pointer; color: var(--muted); font-size: .82rem; margin-bottom: 8px; }
+  .cx-read { margin-top: 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--k) 40%, var(--line)); background: rgba(0, 0, 0, .25); overflow: hidden; }
+  .cx-read-h { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .cx-read-h b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cx-read-h small { color: var(--muted); }
+  .cx-read-h .btn { padding: 4px 10px; font-size: .8rem; }
+  .cx-text { max-height: 380px; overflow: auto; padding: 12px 16px; font-size: .88rem; color: #d6daf0; }
+  .memrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+  .memrow .grow { flex: 1; min-width: 0; display: grid; } .memrow small { color: var(--muted); font-size: .78rem; }
+  .memrow .btn { padding: 4px 10px; font-size: .8rem; }
+  .cx-teach { display: flex; gap: 8px; margin-top: 14px; } .cx-teach .field { flex: 1; }
+  .cx .ctx-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  .ctx.link { cursor: default; } .ctx.link .lopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; } .ctx.link button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: inherit; }
+  .ctx.link.shared { border-color: color-mix(in srgb, var(--k) 55%, transparent); }
+  .sw { display: inline-flex !important; align-items: center; gap: 7px; flex: none; font-size: .72rem; color: var(--muted) !important; white-space: nowrap; }
+  .sw i { position: relative; width: 30px; height: 17px; border-radius: 99px; background: rgba(255, 255, 255, .12); transition: background .15s; }
+  .sw i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: #cfd4ec; transition: transform .15s; }
+  .sw.on { color: var(--k) !important; } .sw.on i { background: var(--k); } .sw.on i::after { transform: translateX(13px); background: #fff; }
+  .reach { display: grid; gap: 10px; }
+  .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rrow > small { color: var(--muted); font-size: .78rem; }
+  .rlab { width: 116px; flex: none; font: 600 .68rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .rchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 99px; font: .78rem var(--mono); max-width: 320px;
+           border: 1px solid var(--line); background: rgba(0, 0, 0, .22); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rchip.home { padding-right: 10px; border-color: color-mix(in srgb, var(--pc) 55%, transparent); }
+  .rchip.ok { border-color: rgba(52, 211, 153, .45); } .rchip.no { border-color: rgba(244, 63, 94, .5); color: #fecdd3; }
+  .rchip button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; } .rchip button:hover { color: #fff; }
+  .rchip small { font-size: .64rem; color: var(--muted); padding-right: 4px; } .rchip.fixed { opacity: .75; }
+  .radd .field { width: 230px; padding: 4px 10px; font-size: .8rem; background: transparent; }
+  .rreview { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(52, 211, 153, .4); background: rgba(52, 211, 153, .07); }
+  .rreview .grow { flex: 1; min-width: 0; } .rreview small { display: block; color: var(--muted); font-size: .78rem; }
+  .rreview ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: .82rem; } .rreview li.add { color: #a7f3d0; } .rreview li.del { color: #fecdd3; }
+  .sharechip { padding: 5px 11px; border-radius: 99px; font-size: .8rem; cursor: pointer; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
+  .sharechip.on { color: #a5f3fc; border: 1px solid rgba(34, 211, 238, .45); background: rgba(34, 211, 238, .08); }
+  #dKnowBox { padding: 12px 16px; border-bottom: 1px solid var(--line); background: rgba(167, 139, 250, .06); max-height: 46vh; overflow: auto; }
+  #dKnowBox[hidden] { display: none; }
+  .kgrid { display: grid; gap: 8px; }
+  .krow { display: flex; gap: 10px; align-items: baseline; } .krow > div { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+  .klab { width: 104px; flex: none; font: 600 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ktask { font-size: .86rem; color: #dfe3f7; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .kf { font: .74rem var(--mono); padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .06); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kf.note { background: rgba(167, 139, 250, .18); color: #ddd6fe; } .kf.link { background: rgba(34, 211, 238, .14); color: #a5f3fc; }
+  .kf.outside { background: rgba(244, 63, 94, .16); color: #fecdd3; } .kf.extra { background: rgba(52, 211, 153, .14); }
+  .kfoot { font-size: .78rem; color: var(--muted); } .kwarn { color: #fda4af; } .kok { color: #6ee7b7; }
   .ctx-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .ctx-head h3 { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
   .ctx-head .n { font: .72rem var(--mono); color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, transparent); border-radius: 99px; padding: 2px 8px; }
@@ -715,6 +766,7 @@
         <input type="file" id="taskFileInput" multiple hidden>
         <input class="field" id="name" placeholder="Bot name (optional)" style="width:190px">
         <select class="field" id="newProject" hidden></select>
+        <span id="shareChip"></span>
         <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
       </div>
     </div>
@@ -756,9 +808,11 @@
     </div>
     <select id="dProject" title="Move to project"></select>
     <button class="btn" id="dTerm">Open in terminal</button>
+    <button class="btn" id="dKnow" title="What this bot knows: notes it read, files it looked at and changed">🧠</button>
     <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
     <button class="btn" id="dClose">✕</button>
   </div>
+  <div id="dKnowBox" hidden></div>
   <div id="dConfirm" hidden>
     <div class="grow"><b id="dConfirmQ"></b><small id="dConfirmWhy"></small></div>
     <button class="btn" type="button" id="dDelFlow" hidden>Open workflow</button>
@@ -1534,11 +1588,12 @@ async function renderWelcome(pulse) {
 const ptabs = JSON.parse(localStorage.getItem("blip:ptabs") || "{}");
 const ptabOf = p => p.id === "other" ? "bots" : (ptabs[p.id] || "bots");
 function setPtab(id, t) {
+  if (t === "ctx") loadContext(id);
   ptabs[id] = t; localStorage.setItem("blip:ptabs", JSON.stringify(ptabs)); render();
   if (t === "lead") setTimeout(() => $("#leadAsk").focus({ preventScroll: true }), 0);
 }
 const LANES = [["needs-you", "Needs you"], ["working", "Working"], ["done", "Done"], ["awake", "Open"], ["sleeping", "Earlier"]];
-let showEarlier = false;
+let showEarlier = false, shareCtx = true;
 
 function renderProject(p) {
   const list = bots.filter(b => b.project === p.id);
@@ -1548,6 +1603,9 @@ function renderProject(p) {
   $("#composer").style.setProperty("--pc", p.color);
   setHTML($("#quick"), (p.tasks || []).map(t => `<button type="button" data-quick="${esc(t)}">${esc(t.length > 60 ? t.slice(0, 57) + "…" : t)}</button>`).join(""));
   updateHint();
+  const shared = (p.links || []).filter(l => l.share);
+  setHTML($("#shareChip"), shared.length ? `<button type="button" class="sharechip ${shareCtx ? "on" : ""}" data-sharectx
+    title="${esc(shared.map(l => l.label).join(", "))}">🔗 ${shareCtx ? `Gets ${plural(shared.length, "shared link")}` : "No shared links"}</button>` : "");
   setHTML($("#hero"), hero(p, list));
   setHTML($("#pctx"), context(p));
   const q = ($("#search2")?.value || "").toLowerCase();
@@ -1625,22 +1683,101 @@ function contextItem(target, p) {
   const base = [p.folder, short(p.path || "")].find(b => b && target.startsWith(b.replace(/\/+$/, "") + "/"));
   return { icon: ext ? (EXT_ICON[ext] || "📄") : "📁", kind: ext ? ext.toUpperCase() : "Folder", where: base ? target.slice(base.replace(/\/+$/, "").length + 1) : short(target) };
 }
+// The Context tab answers three questions, one panel each: what every bot reads (notes, memory), which links
+// bots get, and where bots may go. Data comes from /api/context when the tab is open.
+const ctxData = {}, ctxReach = {};   // per project: what the server said; your unsaved reach changes
+let ctxOpen = null;                  // the note or memory list shown in the reader: { project, path } or { project, memory: true }
+async function loadContext(pid) {
+  try { const r = await fetch("/api/context?project=" + encodeURIComponent(pid)); if (r.ok) { ctxData[pid] = await r.json(); render(); } } catch {}
+}
+const NOTE_LABEL = { project: "Project notes", local: "Your private notes", above: "Notes from a folder above", global: "Your notes for every project", rule: "Rule", folder: "Folder notes" };
+const relTo = (base, f) => f.startsWith(base + "/") ? f.slice(base.length + 1) : short(f);
 function context(p) {
-  const items = [
-    ...(p.hasClaudeMd ? [{ label: "Project notes", target: (p.path || "") + "/CLAUDE.md", icon: "📒", kind: "Notes", where: "CLAUDE.md" }] : []),
-    ...(p.links || []).map(l => ({ label: l.label, target: l.target, ...contextItem(l.target, p) })),
-  ];
   if (p.id === "other") return "";
-  const tiles = items.map(i => `<button class="ctx" data-open="${esc(i.target)}" title="${esc(i.target)}">
-      <span class="ico">${i.icon}</span>
-      <span class="txt"><b>${esc(i.label)}</b><small><em>${esc(i.kind)}</em>${esc(i.where)}</small></span>
-      <span class="go">↗</span></button>`).join("");
-  return `<section class="context" style="--pc:${esc(p.color)}">
-    <div class="ctx-head"><h3>Context</h3><span class="n">${items.length}</span>
-      <span class="hint">Notes and links for this project</span>
-      <button class="btn ghost" data-editproject="${esc(p.id)}">＋ Add link</button></div>
-    ${items.length ? `<div class="ctx-grid">${tiles}</div>` : `<div class="ctx-empty">No notes or links yet. Add past papers, docs or websites you use for this project.</div>`}
+  const d = ctxData[p.id];
+  if (!d) { if (ptabOf(p) === "ctx") loadContext(p.id); return `<section class="context"><div class="ctx-empty">Looking at what this project's bots read…</div></section>`; }
+  const start = d.notes.filter(n => n.when === "start"), later = d.notes.filter(n => n.when === "later");
+  const mem = d.memory, memNotes = mem.files.filter(f => !f.index);
+  const noteTile = n => `<button class="ctx ${ctxOpen?.path === n.path ? "on" : ""}" data-ctxread="${esc(n.path)}" title="${esc(n.path)}">
+      <span class="ico">${n.kind === "global" ? "🌐" : n.kind === "rule" ? "📏" : "📒"}</span>
+      <span class="txt"><b>${esc(NOTE_LABEL[n.kind] || "Notes")}</b><small><em>${n.lines} lines</em>${esc(relTo(d.path, n.path))}</small></span></button>`;
+  const memTile = `<button class="ctx ${ctxOpen?.memory ? "on" : ""}" data-ctxmem title="${esc(mem.dir)}">
+      <span class="ico">🧠</span>
+      <span class="txt"><b>Memory</b><small><em>${mem.enabled ? plural(memNotes.length, "note") : "off"}</em>${mem.enabled ? "what bots wrote down to remember" : "turned off in Claude settings"}</small></span></button>`;
+  const reads = `<section class="cx" style="--k:#a78bfa">
+    <header><span class="cx-ico">🧠</span><div><h3>Every bot reads this</h3><small>Loaded into each bot that starts in this project, before your first message</small></div></header>
+    <div class="ctx-grid">${start.map(noteTile).join("")}${memTile}</div>
+    ${!start.some(n => n.kind === "project") ? `<div class="ctx-empty">This project has no CLAUDE.md yet. Teach the bots something below and Blip creates it.</div>` : ""}
+    ${later.length ? `<details class="cx-later"><summary>${plural(later.length, "more note")} load when a bot works in a subfolder</summary>
+      <div class="ctx-grid">${later.map(noteTile).join("")}</div></details>` : ""}
+    ${reader(p, d)}
+    <form class="cx-teach" data-ctxteach="${esc(p.id)}"><input class="field" name="t" maxlength="500" placeholder="Teach every bot something… e.g. Always mark answers out of 10">
+      <button class="btn" type="submit">Teach</button></form>
   </section>`;
+
+  const links = p.links || [];
+  const linkTile = l => { const i = contextItem(l.target, p); return `<div class="ctx link ${l.share ? "shared" : ""}">
+      <button class="lopen" data-open="${esc(l.target)}" title="Open ${esc(l.target)}"><span class="ico">${i.icon}</span>
+        <span class="txt"><b>${esc(l.label)}</b><small><em>${esc(i.kind)}</em>${esc(i.where)}</small></span></button>
+      <button class="sw ${l.share ? "on" : ""}" type="button" role="switch" aria-checked="${!!l.share}" data-ctxshare="${esc(l.target)}"
+        title="${l.share ? "Bots get this link. Click to keep it for you only" : "Only you see this. Click to give it to the bots"}"><i></i><span>${l.share ? "Bots get it" : "Only you"}</span></button></div>`; };
+  const linksSec = `<section class="cx" style="--k:#22d3ee">
+    <header><span class="cx-ico">🔗</span><div><h3>Links</h3><small>Switch one on and every bot here gets it with its instructions</small></div>
+      <button class="btn ghost" data-editproject="${esc(p.id)}">＋ Add link</button></header>
+    ${links.length ? `<div class="ctx-grid">${links.map(linkTile).join("")}</div>` : `<div class="ctx-empty">No links yet. Add past papers, docs or websites you use for this project.</div>`}
+  </section>`;
+  return `<section class="context cxwrap" style="--pc:${esc(p.color)}">${reads}${linksSec}${reachSec(p, d)}</section>`;
+}
+
+function reader(p, d) {
+  if (!ctxOpen || ctxOpen.project !== p.id) return "";
+  if (ctxOpen.memory) {
+    const files = d.memory.files.filter(f => !f.index);
+    return `<div class="cx-read"><div class="cx-read-h"><b>🧠 Memory</b><small class="mono">${esc(short(d.memory.dir))}</small><button class="btn ghost" data-ctxclose>✕</button></div>
+      ${files.length ? files.map(f => `<div class="memrow"><div class="grow"><b>${esc(f.title)}</b><small>${esc(f.description || f.name)}</small></div>
+        <button class="btn ghost" data-ctxread="${esc(f.path)}">Read</button>
+        <button class="btn ghost" data-ctxforget="${esc(f.name)}">Forget</button></div>`).join("")
+        : `<div class="ctx-empty">Nothing remembered yet. Bots write notes here when they learn something worth keeping about this project.</div>`}</div>`;
+  }
+  const inProject = ctxOpen.path.startsWith(d.path + "/");
+  return `<div class="cx-read"><div class="cx-read-h"><b>${esc(relTo(d.path, ctxOpen.path))}</b>
+      ${inProject ? `<button class="btn ghost" data-open="${esc(ctxOpen.path)}">Open in editor</button>` : ""}<button class="btn ghost" data-ctxclose>✕</button></div>
+    <div class="cx-text">${ctxOpen.text == null ? "Loading…" : fmt(ctxOpen.text)}</div></div>`;
+}
+
+// Where bots can go: the project folder, extra folders, blocked paths, approvals given before.
+// Only the project's local Claude settings are changed here, after you review the change.
+function reachSec(p, d) {
+  const r = d.reach, mine = ctxReach[p.id] || null;
+  const local = k => r[k].filter(x => x.source === "local").map(x => x.value);
+  const cur = mine || { dirs: local("dirs"), deny: local("deny"), allow: local("allow") };
+  const fixed = k => r[k].filter(x => x.source !== "local");
+  const src = { you: "from your Claude settings", project: "from the project's shared settings" };
+  const chip = (k, v, cls, icon) => `<span class="rchip ${cls}" title="${esc(v)}">${icon} ${esc(short(v))}<button type="button" data-rdel="${k}" data-v="${esc(v)}" title="Remove">✕</button></span>`;
+  const fixedChip = (x, cls, icon) => `<span class="rchip ${cls} fixed" title="${esc(x.value)} (${src[x.source]})">${icon} ${esc(short(x.value))}<small>${x.source === "you" ? "you" : "shared"}</small></span>`;
+  const diff = mine ? ["dirs", "deny", "allow"].flatMap(k => [
+    ...cur[k].filter(v => !local(k).includes(v)).map(v => `<li class="add">+ ${k === "dirs" ? "folder" : k === "deny" ? "block" : "approval"} <code>${esc(v)}</code></li>`),
+    ...local(k).filter(v => !cur[k].includes(v)).map(v => `<li class="del">− ${k === "dirs" ? "folder" : k === "deny" ? "block" : "approval"} <code>${esc(v)}</code></li>`)]) : [];
+  return `<section class="cx" style="--k:#34d399">
+    <header><span class="cx-ico">🧭</span><div><h3>Where bots can go</h3><small>Claude Code enforces this for every bot that starts here</small></div></header>
+    <div class="reach">
+      <div class="rrow"><span class="rlab">Works in</span><span class="rchip home">📁 ${esc(short(d.path))}</span><small>reads here freely; asks you before going anywhere else</small></div>
+      <div class="rrow"><span class="rlab">May also read</span>${fixed("dirs").map(x => fixedChip(x, "ok", "📂")).join("")}${cur.dirs.map(v => chip("dirs", v, "ok", "📂")).join("")}
+        <form class="radd" data-radd="dirs"><input class="field" name="v" placeholder="＋ folder, e.g. ~/datasets"></form></div>
+      <div class="rrow"><span class="rlab">Blocked</span>${fixed("deny").map(x => fixedChip(x, "no", "⛔")).join("")}${cur.deny.map(v => chip("deny", v, "no", "⛔")).join("")}
+        <form class="radd" data-radd="deny"><input class="field" name="v" placeholder="＋ block a path, e.g. secrets/ or ~/.ssh"></form></div>
+      ${r.allow.length ? `<div class="rrow"><span class="rlab">Approved before</span>${fixed("allow").map(x => fixedChip(x, "", "✓")).join("")}${cur.allow.map(v => chip("allow", v, "", "✓")).join("")}</div>` : ""}
+    </div>
+    ${diff.length ? `<div class="rreview"><div class="grow"><b>Review before saving</b><small>Written to <code>${esc(short(r.file))}</code>. New bots follow it; running bots after they restart.</small>
+      <ul>${diff.join("")}</ul></div><button class="btn primary" type="button" data-rsave="${esc(p.id)}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}
+  </section>`;
+}
+// "secrets/" → Read(./secrets/**), "~/.ssh" → Read(~/.ssh/**), "/etc/x.txt" → Read(//etc/x.txt)
+function blockRule(t) {
+  t = t.trim().replace(/\/+$/, ""); if (!t) return "";
+  const file = /\.[A-Za-z0-9]{1,6}$/.test(t.split("/").pop()) && !t.split("/").pop().startsWith(".");
+  const base = t.startsWith("~/") || t === "~" ? t : t.startsWith("/") ? "/" + t : t.startsWith("./") ? t : "./" + t;
+  return `Read(${base}${file ? "" : "/**"})`;
 }
 
 const plain = t => t.replace(/```[\s\S]*?```/g, " ").replace(/\|?\s*:?-{2,}:?\s*/g, " ").replace(/[*`#>|]+/g, " ").replace(/\s+/g, " ").trim();
@@ -1662,6 +1799,21 @@ function card(b) {  // a bot as a character with its name; hover (or focus) show
         ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
       </div></div></div></div>`;
 }
+function reachDraft(pid) {
+  if (!ctxReach[pid]) { const r = ctxData[pid].reach, local = k => r[k].filter(x => x.source === "local").map(x => x.value);
+    ctxReach[pid] = { dirs: local("dirs"), deny: local("deny"), allow: local("allow") }; }
+  return ctxReach[pid];
+}
+document.addEventListener("submit", async e => {
+  const teach = e.target.closest("[data-ctxteach]"), add = e.target.closest("[data-radd]");
+  if (!teach && !add) return;
+  e.preventDefault();
+  const pid = route().id, v = e.target.elements[teach ? "t" : "v"].value.trim(); if (!v) return;
+  if (teach) { try { toast(await post("context-note", { project: pid, text: v })); e.target.reset(); ctxOpen = null; loadContext(pid); load(); } catch (err) { toast(err.message, true); } return; }
+  const kind = add.dataset.radd, cur = reachDraft(pid), val = kind === "deny" ? blockRule(v) : v.replace(/\/+$/, "");
+  if (val && !cur[kind].includes(val)) cur[kind].push(val);
+  e.target.reset(); render();
+});
 // Keep a bot's hover card inside the window: near an edge it opens toward the middle.
 document.addEventListener("pointerover", e => {
   const c = e.target.closest?.(".rows .card"); if (!c) return;
@@ -1814,7 +1966,7 @@ function autosize() { const t = $("#ask"); t.style.height = "44px"; t.style.heig
 const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
-  $("#dConfirm").hidden = true;
+  $("#dConfirm").hidden = true; $("#dKnowBox").hidden = true;
   openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
@@ -2004,6 +2156,20 @@ document.addEventListener("click", async e => {
   if (t("[data-fxchip]")) { const ta = $("#fxPanel [data-fx=context]"); if (ta) { ta.value = (ta.value ? ta.value + "\n" : "") + "See " + t("[data-fxchip]").dataset.fxchip; ta.dispatchEvent(new Event("input", { bubbles: true })); } return; }
   if (t("[data-newflow]")) { try { const id = await post("flow-new", { project: t("[data-newflow]").dataset.newflow, name: "New workflow" }); await load(); location.hash = "#/flow/" + id; } catch (err) { toast(err.message, true); } return; }
   if (t("[data-ptab]")) { const r = route(); if (r.page === "project") setPtab(r.id, t("[data-ptab]").dataset.ptab); return; }
+  if (t("[data-ctxread]")) { const r = route(), path = t("[data-ctxread]").dataset.ctxread; ctxOpen = { project: r.id, path, text: null }; render();
+    try { const res = await (await fetch(`/api/context-file?project=${encodeURIComponent(r.id)}&path=${encodeURIComponent(path)}`)).json(); if (ctxOpen?.path === path) { ctxOpen.text = res.text ?? res.error; render(); } } catch {}
+    return; }
+  if (t("[data-ctxmem]")) { ctxOpen = ctxOpen?.memory ? null : { project: route().id, memory: true }; return render(); }
+  if (t("[data-ctxclose]")) { ctxOpen = null; return render(); }
+  if (t("[data-ctxforget]")) { const r = route(), name = t("[data-ctxforget]").dataset.ctxforget;
+    try { toast(await post("memory-forget", { project: r.id, name })); loadContext(r.id); } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-ctxshare]")) { const r = route(), el = t("[data-ctxshare]"), p = proj(r.id), l = (p.links || []).find(x => x.target === el.dataset.ctxshare);
+    try { toast(await post("context-share", { project: r.id, target: el.dataset.ctxshare, share: !l?.share })); if (l) l.share = !l.share; render(); load(); } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-rdel]")) { const r = route(), el = t("[data-rdel]"); const cur = reachDraft(r.id); cur[el.dataset.rdel] = cur[el.dataset.rdel].filter(v => v !== el.dataset.v); return render(); }
+  if (t("[data-rundo]")) { delete ctxReach[t("[data-rundo]").dataset.rundo]; return render(); }
+  if (t("[data-rsave]")) { const id = t("[data-rsave]").dataset.rsave;
+    try { toast(await post("reach-save", { project: id, ...ctxReach[id] })); delete ctxReach[id]; loadContext(id); } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-sharectx]")) { shareCtx = !shareCtx; return render(); }
   if (t("[data-a-chat]")) return openDrawer(t("[data-a-chat]").dataset.aChat);
   if (t(".member")) return openDrawer(t(".member").dataset.id);
   if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
@@ -2032,7 +2198,7 @@ $("#view").addEventListener("click", e => {
 $("#view").addEventListener("input", e => { if (e.target.id === "search2") render(); });
 window.addEventListener("hashchange", () => {
   leadConv = null; if (route().page === "project") pollLead();
-  filter = "all"; showEarlier = false; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
+  filter = "all"; showEarlier = false; ctxOpen = null; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
   const s2 = $("#search2"); if (s2) s2.value = "";
   render(); window.scrollTo(0, 0);
 });
@@ -2051,6 +2217,30 @@ $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
+// What a bot knows, from its conversation file: notes it loaded, files it read and changed, how full its memory window is.
+const LOADED = { Project: "Project notes", Local: "Private notes", User: "Your notes", AutoMem: "Memory", Managed: "Company notes" };
+$("#dKnow").onclick = async () => {
+  const box = $("#dKnowBox"); if (!box.hidden) { box.hidden = true; return; }
+  const id = openId, b = bot(id); if (!b) return;
+  box.hidden = false; box.innerHTML = `<div class="meta">Reading what ${esc(botName(b))} knows…</div>`;
+  try {
+    const r = await fetch("/api/knows?id=" + encodeURIComponent(id)), k = await r.json();
+    if (!r.ok) throw new Error(k.error);
+    if (openId !== id) return;
+    const p = proj(b.project), shared = (p.links || []).filter(l => l.share), out = k.read.filter(f => f.where === "outside");
+    const files = (list, cls) => list.slice(0, 14).map(f => `<span class="kf ${f.where}" title="${esc(f.path)}${f.times > 1 ? ` (${f.times}×)` : ""}">${esc(relTo(k.cwd, f.path))}</span>`).join("")
+      + (list.length > 14 ? `<span class="kf more">+${list.length - 14} more</span>` : "");
+    box.innerHTML = `<div class="kgrid">
+      <div class="krow"><span class="klab">Started with</span><div class="ktask">${esc(k.task || b.title)}</div></div>
+      <div class="krow"><span class="klab">Read at start</span><div>${k.loaded.length ? k.loaded.map(f => `<span class="kf note" title="${esc(f.path)}">${esc(LOADED[f.type] || f.type || "Notes")}</span>`).join("") : `<small>no notes</small>`}</div></div>
+      ${shared.length ? `<div class="krow"><span class="klab">Shared links</span><div>${shared.map(l => `<span class="kf link" title="${esc(l.target)}">🔗 ${esc(l.label)}</span>`).join("")}
+        <small>${b.live?.kind === "interactive" ? "not in a terminal session" : "sent with each message from Blip"}</small></div></div>` : ""}
+      <div class="krow"><span class="klab">Looked at ${k.read.length}</span><div>${files(k.read) || "<small>nothing yet</small>"}</div></div>
+      <div class="krow"><span class="klab">Changed ${k.changed.length}</span><div>${files(k.changed) || "<small>nothing</small>"}</div></div>
+      <div class="kfoot">${out.length ? `<span class="kwarn">⚠ ${plural(out.length, "file")} outside the project</span>` : `<span class="kok">✓ stayed inside the project</span>`}
+        · ${plural(k.commands, "command")} · ${plural(k.web, "web lookup")}${k.tokens ? ` · ≈${Math.round(k.tokens / 1000)}k tokens in its memory window` : ""}</div></div>`;
+  } catch (e) { box.innerHTML = `<div class="meta">Couldn't read it: ${esc(e.message)}</div>`; }
+};
 // Deleting asks once more, right in the drawer, and says what goes and what stays.
 // A bot in a workflow: a running one must be paused or stopped first; from any other it is taken out, with its arrows.
 let delFlows = { running: [], other: [] };
@@ -2112,7 +2302,7 @@ $("#composer").addEventListener("submit", async e => {
   try {
     if (taskFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
     if (!$("#task").value.trim() && taskFiles.length) throw new Error("Write what the bot should do with the files");
-    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder });
+    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder, shareContext: shareCtx });
     $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles")); composerSize();
     toast(`New ${p.name} bot started`);
     setTimeout(load, 1500);

@@ -32,6 +32,12 @@ try {
   await go("#/p/shop");
   await page.screenshot({ path: path.join(OUT, "project.png"), fullPage: true });
 
+  await page.click("[data-ptab=ctx]");
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(OUT, "context.png"), fullPage: true });
+  await page.click("[data-ptab=bots]");
+  await page.waitForTimeout(300);
+
   await page.locator(`.card`).first().click();
   await page.waitForTimeout(1200);
   await shot("chat.png");
