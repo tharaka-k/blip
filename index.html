@@ -347,6 +347,41 @@
   .rreview ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: .82rem; } .rreview li.add { color: #a7f3d0; } .rreview li.del { color: #fecdd3; }
   .sharechip { padding: 5px 11px; border-radius: 99px; font-size: .8rem; cursor: pointer; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
   .sharechip.on { color: #a5f3fc; border: 1px solid rgba(34, 211, 238, .45); background: rgba(34, 211, 238, .08); }
+  .mind { display: grid; gap: 10px; }
+  .mtop { display: flex; gap: 14px; align-items: flex-start; }
+  .mtask { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .mtask small { font: .64rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .mtask b { font-size: .9rem; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mtask .mwhere { text-transform: none; letter-spacing: 0; font-size: .72rem; }
+  .mfill { flex: none; width: 150px; display: grid; gap: 4px; }
+  .mfill small { font: .64rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .mfill .bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .mfill .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a78bfa, var(--pc)); box-shadow: 0 0 10px var(--pc); }
+  .mfill b { font: .8rem var(--mono); justify-self: end; color: #dfe3f7; }
+  .msky { position: relative; height: 230px; margin: 0 auto; width: min(100%, 420px); aspect-ratio: auto;
+          background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pc) 14%, transparent), transparent 62%); border-radius: 50%; }
+  .mring { position: absolute; inset: 18% 30%; border-radius: 50%; border: 1px dashed rgba(167, 139, 250, .35); }
+  .mcore { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .mcore .bot { --sz: 56px; }
+  .star { position: absolute; width: calc(4px * var(--s, 1)); height: calc(4px * var(--s, 1)); border-radius: 50%; transform: translate(-50%, -50%); cursor: default;
+          background: rgba(200, 208, 240, .55); transition: transform .15s; }
+  .star:hover { transform: translate(-50%, -50%) scale(2.2); z-index: 2; }
+  .star.chg { background: var(--pc); box-shadow: 0 0 8px var(--pc); width: calc(6px * var(--s, 1)); height: calc(6px * var(--s, 1)); }
+  .star.scr { background: rgba(200, 208, 240, .16); width: 3px; height: 3px; }
+  .star em { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 6px; font: .64rem var(--mono); font-style: normal; color: #dfe3f7;
+             white-space: nowrap; pointer-events: none; text-shadow: 0 1px 4px #000; }
+  .star:hover em { transform: translateY(-50%) scale(.45); }
+  .star.out { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+  .star.ext { background: #34d399; }
+  .morb { position: absolute; left: 50%; top: 50%; white-space: nowrap; padding: 3px 9px; border-radius: 99px; font-size: .72rem; font-weight: 600; z-index: 3;
+          transform: translate(-50%, -50%) rotate(var(--a)) translate(62px) rotate(calc(-1 * var(--a)));
+          background: color-mix(in srgb, var(--solid) 92%, transparent); border: 1px solid rgba(167, 139, 250, .55); color: #ddd6fe; }
+  .morb.link { border-color: rgba(34, 211, 238, .55); color: #a5f3fc; } .morb.none { color: var(--muted); border-style: dashed; border-color: var(--line); }
+  .mkey { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: .76rem; color: var(--muted); }
+  .mkey span { display: inline-flex; align-items: center; gap: 6px; } .mkey .star { position: static; transform: none; width: 7px; height: 7px; }
+  .mkey .warn { color: #fda4af; } .mkey .ok { color: #6ee7b7; }
+  .mlist summary { cursor: pointer; color: var(--muted); font-size: .78rem; text-align: center; }
+  .mlist .krow { margin-top: 8px; }
   #dKnowBox { padding: 12px 16px; border-bottom: 1px solid var(--line); background: rgba(167, 139, 250, .06); max-height: 46vh; overflow: auto; }
   #dKnowBox[hidden] { display: none; }
   .kgrid { display: grid; gap: 8px; }
@@ -2330,32 +2365,70 @@ $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
 // What a bot knows, from its conversation file: notes it loaded, files it read and changed, how full its memory window is.
 const LOADED = { Project: "Project notes", Local: "Private notes", User: "Your notes", AutoMem: "Memory", Managed: "Company notes" };
+// A bot's mind, as a picture: the bot in the middle, the notes it read at start and the links it gets around it,
+// and every file it touched as a star (bright = it changed it, red = outside the project). A bar shows how full
+// its memory window is. The plain lists are one click away.
 $("#dKnow").onclick = async () => {
   const box = $("#dKnowBox"); if (!box.hidden) { box.hidden = true; return; }
   const id = openId, b = bot(id); if (!b) return;
-  box.hidden = false; box.innerHTML = `<div class="meta">Reading what ${esc(botName(b))} knows…</div>`;
+  box.hidden = false; box.innerHTML = `<div class="meta">Reading ${esc(botName(b))}'s mind…</div>`;
   try {
     const r = await fetch("/api/knows?id=" + encodeURIComponent(id)), k = await r.json();
     if (!r.ok) throw new Error(k.error);
     if (openId !== id) return;
-    const p = proj(b.project), shared = (p.links || []).filter(l => l.share);
-    const out = [...k.read, ...k.changed].filter(f => f.where === "outside"), scratch = [...k.read, ...k.changed].filter(f => f.where === "scratch");
-    const real = list => list.filter(f => f.where !== "scratch");
-    const files = (list, cls) => list.slice(0, 14).map(f => `<span class="kf ${f.where}" title="${esc(f.path)}${f.times > 1 ? ` (${f.times}×)` : ""}">${esc(relTo(k.cwd, f.path))}</span>`).join("")
-      + (list.length > 14 ? `<span class="kf more">+${list.length - 14} more</span>` : "");
-    box.innerHTML = `<div class="kgrid">
-      <div class="krow"><span class="klab">Started with</span><div class="ktask">${esc(k.task || b.title)}</div></div>
-      <div class="krow"><span class="klab">Started in</span><div><span class="kf">${esc(short(k.start || k.cwd))}</span>${k.start && k.cwd && k.start !== k.cwd ? `<small>→ now in ${esc(short(k.cwd))}</small>` : ""}</div></div>
-      <div class="krow"><span class="klab">Read at start</span><div>${k.loaded.length ? k.loaded.map(f => `<span class="kf note" title="${esc(f.path)}">${esc(LOADED[f.type] || f.type || "Notes")}</span>`).join("") : `<small>no notes</small>`}</div></div>
-      ${shared.length ? `<div class="krow"><span class="klab">Shared links</span><div>${shared.map(l => `<span class="kf link" title="${esc(l.target)}">🔗 ${esc(l.label)}</span>`).join("")}
-        <small>${b.live?.kind === "interactive" ? "not in a terminal session" : "sent with each message from Blip"}</small></div></div>` : ""}
-      <div class="krow"><span class="klab">Looked at ${real(k.read).length}</span><div>${files(real(k.read)) || "<small>nothing yet</small>"}</div></div>
-      <div class="krow"><span class="klab">Changed ${real(k.changed).length}</span><div>${files(real(k.changed)) || "<small>nothing</small>"}</div></div>
-      ${scratch.length ? `<div class="krow"><span class="klab">Scratch</span><div><small title="Claude Code gives each session a temporary folder for drafts, test images and command output. It's deleted later and isn't your project.">${plural(scratch.length, "file")} in its own temporary workspace</small></div></div>` : ""}
-      <div class="kfoot">${out.length ? `<span class="kwarn" title="${esc(out.slice(0, 20).map(f => f.path).join("\n"))}">⚠ ${plural(out.length, "file")} outside the project</span>` : `<span class="kok">✓ stayed inside the project</span>`}
-        · ${plural(k.commands, "command")} · ${plural(k.web, "web lookup")}${k.tokens ? ` · ≈${Math.round(k.tokens / 1000)}k tokens in its memory window` : ""}</div></div>`;
+    box.innerHTML = mindView(b, k);
   } catch (e) { box.innerHTML = `<div class="meta">Couldn't read it: ${esc(e.message)}</div>`; }
 };
+function mindView(b, k) {
+  const p = proj(b.project), shared = (p.links || []).filter(l => l.share);
+  const real = list => list.filter(f => f.where !== "scratch");
+  const changed = real(k.changed), changedSet = new Set(changed.map(f => f.path));
+  const read = real(k.read).filter(f => !changedSet.has(f.path));
+  const scratchFiles = [...k.read, ...k.changed].filter(f => f.where === "scratch"), scratch = scratchFiles.length;
+  const outside = [...read, ...changed].filter(f => f.where === "outside");
+  // stars: changed files on the inner ring, read files further out, outside ones at the edge
+  const star = (f, kind) => {
+    const h = hash(f.path), a = (h % 3600) / 10, band = kind === "changed" ? [.46, .62] : kind === "scratch" ? [.7, 1] : f.where === "outside" ? [.86, .96] : [.64, .86];
+    const r = band[0] + ((h >>> 12) % 100) / 100 * (band[1] - band[0]);
+    const x = 50 + Math.cos(a * Math.PI / 180) * r * 50, y = 50 + Math.sin(a * Math.PI / 180) * r * 50;
+    const cls = kind === "changed" ? "chg" : kind === "scratch" ? "scr" : f.where === "outside" ? "out" : f.where === "extra" ? "ext" : "rd";
+    const name = relTo(k.cwd, f.path), label = kind === "changed" && changed.length <= 6 ? `<em>${esc(f.path.split("/").pop())}</em>` : "";
+    return `<i class="star ${cls}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--s:${Math.min(3, 1 + Math.log2(f.times))}"
+      title="${kind === "changed" ? "Changed" : kind === "scratch" ? "Scratch (its temporary workspace)" : "Read"}${f.times > 1 ? ` ${f.times}×` : ""}: ${esc(name)}">${label}</i>`;
+  };
+  const stars = [...scratchFiles.slice(0, 90).map(f => star(f, "scratch")), ...read.slice(0, 140).map(f => star(f, "read")), ...changed.slice(0, 40).map(f => star(f, "changed"))].join("");
+  const loaded = k.loaded.map(f => ({ label: LOADED[f.type] || "Notes", tip: f.path, cls: "note" }));
+  const halo = [...loaded, ...shared.map(l => ({ label: "🔗 " + short1(l.label), tip: l.target, cls: "link" }))];
+  const orbs = halo.map((o, i) => { const a = -90 + 360 * i / Math.max(halo.length, 1);
+    return `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
+  const WINDOW = 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
+  const list = (l) => l.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
+  return `<div class="mind" style="--pc:${esc(p.color)}">
+    <div class="mtop">
+      <div class="mtask"><small>Started with</small><b>${esc(k.task || b.title)}</b>
+        <small class="mwhere">in ${esc(short(k.start || k.cwd))}${k.start && k.cwd && k.start !== k.cwd ? ` → now ${esc(short(k.cwd))}` : ""}</small></div>
+      <div class="mfill" title="Its memory window holds about ${Math.round(k.tokens / 1000)}k tokens of this chat. When it fills up, Claude Code summarises older parts.">
+        <small>memory window</small><div class="bar"><i style="width:${pct}%"></i></div><b>≈${Math.round(k.tokens / 1000)}k</b></div>
+    </div>
+    <div class="msky">
+      <div class="mring"></div>
+      ${stars}
+      <div class="mcore">${avatar(b)}</div>
+      ${orbs || `<span class="morb none" style="--a:-90deg" title="It read no notes when it started">no notes</span>`}
+    </div>
+    <div class="mkey">
+      <span><i class="star chg"></i>changed ${changed.length}</span>
+      <span><i class="star rd"></i>read ${read.length}</span>
+      ${outside.length ? `<span class="warn"><i class="star out"></i>outside ${outside.length}</span>` : `<span class="ok">✓ stayed in its folder</span>`}
+      ${scratch ? `<span title="Its own temporary workspace: drafts, test images, command output"><i class="star scr"></i>scratch ${scratch}</span>` : ""}
+      <span>⌘ ${k.commands} commands</span>${k.web ? `<span>🌐 ${k.web} lookups</span>` : ""}
+    </div>
+    <details class="mlist"><summary>Show the files</summary>
+      ${changed.length ? `<div class="krow"><span class="klab">Changed</span><div>${list(changed)}</div></div>` : ""}
+      ${read.length ? `<div class="krow"><span class="klab">Read</span><div>${list(read)}</div></div>` : ""}
+    </details>
+  </div>`;
+}
 // Deleting asks once more, right in the drawer, and says what goes and what stays.
 // A bot in a workflow: a running one must be paused or stopped first; from any other it is taken out, with its arrows.
 let delFlows = { running: [], other: [] };

@@ -287,7 +287,8 @@ try {
       await page.locator(`.card[data-id="${S_PHYS}"]`).click();
       await page.click("#dKnow");
       await until(async () => (await page.locator("#dKnowBox").innerText()).includes("STARTED WITH"), "what it knows not shown");
-      assert((await page.locator("#dKnowBox").innerText()).includes("SHARED LINKS"), "shared link not listed for the bot");
+      assert(await page.locator("#dKnowBox .morb.link").count() >= 1, "shared link not shown around the bot");
+      assert(await page.locator("#dKnowBox .msky .bot").count() === 1, "the bot should sit in the middle of its mind");
       await page.click("#dClose");
     } finally {
       if (hadNotes === null) fs.rmSync(notes, { force: true }); else fs.writeFileSync(notes, hadNotes);
