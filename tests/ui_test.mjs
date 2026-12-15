@@ -343,6 +343,8 @@ try {
     await page.locator("#flows .flowrow").click();
     await page.locator("[data-fxact=delete]").click();
     await until(() => config().workflows.length === 0, "workflow not deleted");
+    // the page goes back to the project after deleting: wait for that, so it can't land in the next check
+    await until(async () => (await page.evaluate(() => location.hash)) === "#/p/physics", "did not go back to the project");
     fs.unlinkSync(path.join(dir, S_TWO + ".jsonl"));
     setState({ simulate_bg: false });
   });
