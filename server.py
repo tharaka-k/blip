@@ -30,6 +30,7 @@ CONFIG_DIR = Path(os.environ.get("BLIP_HOME", HOME / ".config" / "blip"))
 CONFIG_FILE = CONFIG_DIR / "config.json"
 CLAUDE = os.environ.get("BLIP_CLAUDE") or shutil.which("claude") or str(HOME / ".local" / "bin" / "claude")
 IS_MAC, IS_WIN = sys.platform == "darwin", os.name == "nt"
+PROC = Path(os.environ.get("BLIP_PROC", "/proc"))  # tests point this at a fake /proc
 
 MASTER_DIR = CONFIG_DIR / "master"  # where the master bot (the white one) runs
 LEADS_DIR = CONFIG_DIR / "leads"    # where each project's lead bot runs: leads/<project id>
@@ -279,6 +280,322 @@ def transcript(sid, limit=60):
     return sf.msgs[-limit:], sf.offset
 
 
+# ---------- context: what the bots of a project read, may reach, and remember ----------
+# Claude Code (not Blip) loads CLAUDE.md files and the project's auto memory into every session, and
+# enforces the permissions in its settings files. Blip shows them, and changes them only when asked.
+def git_root(path):
+    p = Path(path)
+    for d in (p, *p.parents):
+        if (d / ".git").exists():
+            return d
+    return None
+
+
+def read_json(f):
+    try:
+        d = json.loads(Path(f).read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def user_settings():
+    return read_json(CLAUDE_HOME / "settings.json")
+
+
+def memory_dir(path):
+    """Claude Code keeps one auto-memory folder per git repository (or folder, outside git)."""
+    custom = user_settings().get("autoMemoryDirectory")
+    if isinstance(custom, str) and custom.strip():
+        return Path(os.path.expanduser(custom.strip()))
+    root = git_root(path) or Path(path)
+    return SESSIONS_DIR / re.sub(r"[^A-Za-z0-9]", "-", str(root)) / "memory"
+
+
+def memory_enabled(path):
+    if os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") == "1":
+        return False
+    root = git_root(path) or Path(path)
+    for f in (CLAUDE_HOME / "settings.json", root / ".claude" / "settings.json", root / ".claude" / "settings.local.json"):
+        if read_json(f).get("autoMemoryEnabled") is False:
+            return False
+    return True
+
+
+def lines_of(f):
+    try:
+        return f.read_text(errors="replace").count("\n") + 1
+    except OSError:
+        return 0
+
+
+def frontmatter(text):
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    out = {}
+    for line in (m.group(1).splitlines() if m else []):
+        k, _, v = line.partition(":")
+        if v and not line.startswith(" "):
+            out[k.strip()] = v.strip()
+    return out
+
+
+def note_files(path):
+    """Instruction files every bot started in `path` loads, in order, plus those that load later."""
+    path = Path(path)
+    out = []
+    def add(f, kind, when="start"):
+        if f.is_file():
+            out.append({"path": str(f), "kind": kind, "when": when, "lines": lines_of(f), "size": f.stat().st_size})
+    add(CLAUDE_HOME / "CLAUDE.md", "global")
+    for f in sorted((CLAUDE_HOME / "rules").glob("*.md")):
+        add(f, "global")
+    for d in reversed(list(path.parents)[:-1]):  # folders above the project, top first (not the filesystem root)
+        add(d / "CLAUDE.md", "above"); add(d / "CLAUDE.local.md", "above")
+    add(path / "CLAUDE.md", "project"); add(path / ".claude" / "CLAUDE.md", "project"); add(path / "CLAUDE.local.md", "local")
+    for f in sorted((path / ".claude" / "rules").glob("*.md")):
+        add(f, "rule", "start" if "paths" not in frontmatter(f.read_text(errors="replace")) else "later")
+    # CLAUDE.md files in subfolders load once a bot works in that folder: look 3 levels deep, at most 20
+    found, base = [], len(path.parts)
+    for d, dirs, names in os.walk(path):
+        depth = len(Path(d).parts) - base
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("node_modules", "venv", "__pycache__")) if depth < 3 else []
+        if depth and "CLAUDE.md" in names:
+            found.append(Path(d) / "CLAUDE.md")
+        if len(found) >= 20:
+            break
+    for f in found:
+        add(f, "folder", "later")
+    return out
+
+
+def memory_view(path):
+    d = memory_dir(path)
+    files = []
+    for f in sorted(d.glob("*.md")) if d.is_dir() else []:
+        text = f.read_text(errors="replace")
+        meta = frontmatter(text)
+        files.append({"name": f.name, "path": str(f), "lines": lines_of(f), "index": f.name == "MEMORY.md",
+                      "title": meta.get("name") or f.stem, "description": meta.get("description", "")})
+    return {"dir": str(d), "enabled": memory_enabled(path), "files": files}
+
+
+def settings_files(path):
+    root = git_root(path) or Path(path)
+    return [("you", CLAUDE_HOME / "settings.json"), ("project", root / ".claude" / "settings.json"),
+            ("local", root / ".claude" / "settings.local.json")]
+
+
+def reach_view(path):
+    """Where the project's bots can go: its folder, extra folders, blocked paths and saved approvals."""
+    out = {"folder": str(path), "file": str(settings_files(path)[2][1]), "dirs": [], "deny": [], "allow": []}
+    for src, f in settings_files(path):
+        perms = read_json(f).get("permissions") or {}
+        for key, field in (("dirs", "additionalDirectories"), ("deny", "deny"), ("allow", "allow")):
+            for v in perms.get(field) or []:
+                if isinstance(v, str):
+                    out[key].append({"value": v, "source": src})
+    return out
+
+
+def context_view(pid):
+    cfg = load_config()
+    p = next((q for q in projects_view(cfg) if q["id"] == pid), None)
+    if not p:
+        raise ValueError("Unknown project")
+    path = Path(p["path"])
+    return {"notes": note_files(path), "memory": memory_view(path), "reach": reach_view(path),
+            "links": p.get("links") or [], "path": str(path)}
+
+
+def memory_folder(dir_):
+    """A Claude Code auto-memory folder: ~/.claude/projects/<name>/memory, or the custom autoMemoryDirectory."""
+    d = Path(os.path.expanduser(str(dir_ or ""))).resolve()
+    custom = user_settings().get("autoMemoryDirectory")
+    ok = (d.name == "memory" and d.parent.parent == SESSIONS_DIR.resolve()) or \
+         (isinstance(custom, str) and custom.strip() and d == Path(os.path.expanduser(custom.strip())).resolve())
+    if not ok:
+        raise ValueError("Not a memory folder")
+    return d
+
+
+def memory_notes(dir_):
+    d = memory_folder(dir_)
+    files = []
+    for f in sorted(d.glob("*.md")) if d.is_dir() else []:
+        if f.name == "MEMORY.md":
+            continue
+        text = f.read_text(errors="replace")
+        meta = frontmatter(text)
+        body = re.sub(r"^---\n.*?\n---\n", "", text, flags=re.S).strip()
+        files.append({"name": f.name, "title": meta.get("name") or f.stem, "description": meta.get("description", ""),
+                      "type": (meta.get("type") or ""), "text": body[:20000]})
+    return {"dir": str(d), "files": files}
+
+
+def context_file(pid, target):
+    """The text of one note or memory file of a project: only files context_view lists."""
+    view = context_view(pid)
+    allowed = {n["path"] for n in view["notes"]} | {m["path"] for m in view["memory"]["files"]}
+    if target not in allowed:
+        raise ValueError("Not a context file of this project")
+    return Path(target).read_text(errors="replace")[:200000]
+
+
+def shared_context(cwd):
+    """Text added to a bot's instructions: the links of its project that you share with bots."""
+    cfg = load_config()
+    best = None
+    for p in projects_view(cfg):
+        if str(cwd) == p["path"] or str(cwd).startswith(p["path"] + os.sep):
+            if not best or len(p["path"]) > len(best["path"]):
+                best = p
+    links = [l for l in (best or {}).get("links") or [] if l.get("share")]
+    if not links:
+        return ""
+    return (f'Context for the project "{best["name"]}", shared by the user through Blip. Use these when they help:\n'
+            + "\n".join(f"- {l['label']}: {l['target']}" for l in links))
+
+
+def knows(sid):
+    """What one bot has in its head, from its conversation file: notes it loaded, files it read and changed."""
+    files = list(SESSIONS_DIR.glob(f"*/{sid}.jsonl")) if UUID_RE.fullmatch(sid or "") else []
+    if not files:
+        raise ValueError("Session not found")
+    loaded, read, changed, task, cwd, start, tokens, commands, web = {}, {}, {}, "", "", "", 0, 0, 0
+    with open(files[0], errors="replace") as fh:
+        for line in fh:
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or d.get("isSidechain"):
+                continue
+            cwd = d.get("cwd") or cwd
+            start = start or d.get("cwd") or ""
+            a = d.get("attachment") or {}
+            if d.get("type") == "attachment" and a.get("type") == "instructions":
+                for f in a.get("files") or []:
+                    if isinstance(f, dict) and f.get("path"):
+                        loaded[f["path"]] = f.get("type") or ""
+            m = d.get("message") or {}
+            if d.get("type") == "user" and not task:
+                t = _text_of(m.get("content"))
+                if t and not t.lstrip().startswith("<"):
+                    task = t[:600]
+            if d.get("type") != "assistant":
+                continue
+            u = m.get("usage") or {}
+            if u:
+                tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+            for c in m.get("content") or []:
+                if not isinstance(c, dict) or c.get("type") != "tool_use":
+                    continue
+                name, inp = c.get("name"), c.get("input") or {}
+                target = inp.get("file_path") or inp.get("notebook_path") or (inp.get("path") if name in ("Glob", "Grep") else None)
+                if name == "Bash":
+                    commands += 1
+                elif name in ("WebFetch", "WebSearch"):
+                    web += 1
+                elif target and name in ("Read", "Glob", "Grep"):
+                    read[target] = read.get(target, 0) + 1
+                elif target and name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+                    changed[target] = changed.get(target, 0) + 1
+    root = cwd.rstrip("/")
+    extra = [x["value"] for x in reach_view(root or "/")["dirs"]] if root else []
+    def where(f):
+        f = os.path.normpath(os.path.join(root, f)) if root else f
+        if f"/{sid}/" in f and re.match(r"/tmp/claude-\d+/", f):  # its own scratch space and task output
+            return "scratch"
+        if root and (f == root or f.startswith(root + os.sep)):
+            return "inside"
+        if any(f == os.path.expanduser(x) or f.startswith(os.path.expanduser(x).rstrip("/") + os.sep) for x in extra):
+            return "extra"
+        return "outside"
+    rows = lambda dct: sorted(({"path": k, "times": v, "where": where(k)} for k, v in dct.items()), key=lambda r: r["path"])[:300]
+    return {"cwd": cwd, "start": start, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
+            "read": rows(read), "changed": rows(changed), "commands": commands, "web": web, "tokens": tokens}
+
+
+def write_json(f, data):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f".{f.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    os.replace(tmp, f)
+
+
+NOTE_HEADING = "## Notes from Blip"
+
+
+def forget_memory(d, name):
+    """Delete one memory note and its line in MEMORY.md (the index bots read at start)."""
+    f = d / name
+    if not re.fullmatch(r"[\w.-]+\.md", name) or name == "MEMORY.md" or not f.is_file():
+        raise ValueError("Unknown memory note")
+    f.unlink()
+    index = d / "MEMORY.md"
+    if index.exists():
+        kept = [l for l in index.read_text().splitlines(keepends=True) if f"({name})" not in l]
+        index.write_text("".join(kept))
+    return f"Forgot {name}"
+
+
+def context_act(action, data):
+    if action == "memory-forget" and data.get("dir"):
+        return forget_memory(memory_folder(data["dir"]), str(data.get("name") or ""))
+    cfg = load_config()
+    p = next((q for q in projects_view(cfg) if q["id"] == data.get("project")), None)
+    if not p:
+        raise ValueError("Unknown project")
+    path = Path(p["path"])
+
+    if action == "context-note":
+        # "Teach every bot": a line added to the project's CLAUDE.md, which every new bot loads.
+        text = " ".join(str(data.get("text") or "").split())[:500]
+        if not text:
+            raise ValueError("Write what every bot should know")
+        f = path / "CLAUDE.md"
+        old = f.read_text() if f.exists() else ""
+        if NOTE_HEADING not in old:
+            old = (old.rstrip("\n") + "\n\n" if old.strip() else "") + NOTE_HEADING + "\n"
+        f.write_text(old.rstrip("\n") + "\n- " + text + "\n")
+        return f"Added to {shorten(str(f))}. Every new bot here will read it."
+
+    if action == "memory-forget":
+        return forget_memory(memory_dir(path), str(data.get("name") or ""))
+
+    if action == "reach-save":
+        # Written to the project's local Claude settings: extra folders, Read rules that block paths, and
+        # approvals you take back. Approvals are only ever removed here, never added.
+        f = settings_files(path)[2][1]
+        settings = read_json(f)
+        perms = settings.setdefault("permissions", {})
+        dirs = []
+        for x in data.get("dirs") or []:
+            x = str(x).strip()
+            full = Path(os.path.expanduser(x))
+            if x not in (perms.get("additionalDirectories") or []) and (not full.is_absolute() or not full.is_dir()):
+                raise ValueError(f"Not a folder: {x}")
+            dirs.append(x)
+        deny = []
+        for x in data.get("deny") or []:
+            x = str(x).strip()
+            if x not in (perms.get("deny") or []) and not re.fullmatch(r"(Read|Edit)\([^()\n]{1,300}\)", x):
+                raise ValueError(f"Not a rule Blip writes: {x}")
+            deny.append(x)
+        now_allow = perms.get("allow") or []
+        allow = [x for x in data.get("allow") or [] if x in now_allow]
+        for key, val in (("additionalDirectories", dirs), ("deny", deny), ("allow", allow)):
+            if val:
+                perms[key] = list(dict.fromkeys(val))
+            else:
+                perms.pop(key, None)
+        if not perms:
+            settings.pop("permissions")
+        write_json(f, settings)
+        return f"Saved in {shorten(str(f))}. New bots follow it; running bots after they restart."
+    raise ValueError("Unknown action")
+
+
 # ---------- lead bots: Blip (the white master bot) and one lead per project ----------
 # Every lead runs `claude -p` in its own folder with read-only tools and no MCP servers. A project's
 # lead reads that project's bots; Blip reads every project and every lead. They can't change anything
@@ -514,6 +831,32 @@ def open_terminal(cwd, args):
     raise ValueError("No terminal app found. Run this in a terminal: cd " + str(cwd) + " && " + " ".join(cmd))
 
 
+def focus_terminal(pid):
+    """Bring the gnome-terminal tab that runs process `pid` to the front. True if it worked.
+    The process's GNOME_TERMINAL_SCREEN names its tab; gnome-terminal's search provider (the one
+    GNOME's overview search uses) can switch to a tab by that id."""
+    gdbus = shutil.which("gdbus")
+    if IS_MAC or IS_WIN or not gdbus or not pid:
+        return False
+    try:
+        env = (PROC / str(int(pid)) / "environ").read_bytes().split(b"\0")
+    except (OSError, ValueError):
+        return False
+    screen = next((e.split(b"=", 1)[1].decode(errors="replace") for e in env
+                   if e.startswith(b"GNOME_TERMINAL_SCREEN=")), "")
+    tab = screen.rsplit("/", 1)[-1].replace("_", "-")
+    if not re.fullmatch(r"[0-9a-f-]{36}", tab):
+        return False
+    try:
+        r = subprocess.run([gdbus, "call", "--session", "--dest", "org.gnome.Terminal",
+                            "--object-path", "/org/gnome/Terminal/SearchProvider",
+                            "--method", "org.gnome.Shell.SearchProvider2.ActivateResult", tab, "[]", "0"],
+                           capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0
+
+
 def open_path(target):
     if IS_MAC:
         subprocess.Popen(["open", target])
@@ -563,10 +906,136 @@ def send_message(sid, bot, live, cwd, data):
             time.sleep(0.5)
         else:
             raise ValueError("The bot didn't stop in time, so the reply wasn't sent. Try again in a moment.")
-    out = run([CLAUDE, "--bg", "--resume", sid, "--", text], cwd)
+    extra = shared_context(cwd)
+    out = run([CLAUDE, "--bg", "--resume", sid, *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
     if "copy" in out.lower():
         raise ValueError("Claude Code started a copy of this bot instead of continuing it: " + out[-200:])
     return out
+
+
+# ---------- deleting a bot and everything Claude Code keeps for it ----------
+CLAUDE_HOME = SESSIONS_DIR.parent
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def session_files(sid):
+    """What Claude Code keeps for this one session: its conversation (and the folder of its subagents and
+    tool results), file checkpoints, environment, todos, debug log, plans and background-job record.
+    Shared things (prompt history, paste cache) are not listed here."""
+    if not UUID_RE.fullmatch(sid or ""):
+        raise ValueError("Not a session id")
+    found = []
+    for pattern in (f"projects/*/{sid}.jsonl", f"projects/*/{sid}", f"file-history/{sid}", f"session-env/{sid}",
+                    f"todos/{sid}*", f"debug/{sid}*", f"plans/*{sid}*"):
+        found += CLAUDE_HOME.glob(pattern)
+    for state in CLAUDE_HOME.glob("jobs/*/state.json"):
+        try:
+            job = json.loads(state.read_text())
+        except (OSError, ValueError):
+            continue
+        if isinstance(job, dict) and sid in (job.get("sessionId"), job.get("resumeSessionId")):
+            found.append(state.parent)
+    root = CLAUDE_HOME.resolve()
+    return [f for f in dict.fromkeys(found) if f.is_symlink() or str(f.resolve()).startswith(str(root) + os.sep)]
+
+
+def path_size(f):
+    if f.is_symlink() or f.is_file():
+        return f.lstat().st_size
+    return sum(x.lstat().st_size for x in f.rglob("*") if x.is_file() and not x.is_symlink())
+
+
+def drop_from_history(sid):
+    """Remove this session's lines from ~/.claude/history.jsonl (the prompt history shared by every session).
+    The file is replaced only if nobody wrote to it meanwhile. Returns how many lines went."""
+    f = CLAUDE_HOME / "history.jsonl"
+    for _ in range(5):
+        try:
+            before = f.stat()
+            data = f.read_bytes()
+        except OSError:
+            return 0
+        keep, dropped = [], 0
+        for line in data.splitlines(keepends=True):
+            try:
+                row = json.loads(line)
+            except ValueError:
+                row = None
+            if isinstance(row, dict) and row.get("sessionId") == sid:
+                dropped += 1
+            else:
+                keep.append(line)
+        if not dropped:
+            return 0
+        tmp = f.with_name(f".history.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_bytes(b"".join(keep))
+        os.chmod(tmp, before.st_mode & 0o777)
+        now = f.stat()
+        if (now.st_size, now.st_mtime_ns) == (before.st_size, before.st_mtime_ns):
+            os.replace(tmp, f)
+            return dropped
+        tmp.unlink()
+        time.sleep(0.2)
+    return 0
+
+
+def plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def fmt_size(n):
+    return f"{n} B" if n < 1024 else f"{n / 1024:.0f} KB" if n < 1024 ** 2 else f"{n / 1024 ** 2:.1f} MB"
+
+
+def take_out_of_flow(wf, sid):
+    """Remove a bot's boxes from a workflow that isn't running, with their arrows and anything queued for them."""
+    gone = {n["id"] for n in wf.get("nodes", []) if n.get("sid") == sid}
+    wf["nodes"] = [n for n in wf.get("nodes", []) if n["id"] not in gone]
+    wf["edges"] = [e for e in wf.get("edges", []) if e.get("from") not in gone and e.get("to") not in gone]
+    wf["queue"] = [q for q in wf.get("queue") or [] if q.get("to") not in gone and q.get("from") not in gone]
+    wf["active"] = {k: v for k, v in (wf.get("active") or {}).items() if k not in gone}
+
+
+def delete_bot(sid, bot, live, cwd, remove_from_flows=False):
+    name = f'{bot.get("botName") or bot_name(sid)} ("{bot.get("title") or sid[:8]}")'
+    if live.get("kind") == "interactive":
+        raise ValueError(f"{name} is open in a terminal. Close it there first, then delete it.")
+    if bot["state"] == "working":
+        raise ValueError(f"{name} is still working. Stop it first, then delete it.")
+    cfg = load_config()
+    used = [w for w in cfg.get("workflows", []) if any(n.get("sid") == sid for n in w.get("nodes", []))]
+    names = lambda ws: ", ".join(f'"{w.get("name") or "a workflow"}"' for w in ws)
+    running = [w for w in used if w.get("status") in FLOW_LIVE]
+    if running:
+        raise ValueError(f"{name} is in the running workflow {names(running)}. Pause or stop it first.")
+    if used and not remove_from_flows:
+        raise ValueError(f"{name} is part of the workflow {names(used)}. Take it out of the workflow first.")
+    if live.get("kind") == "background":
+        if bot["state"] != "done":
+            run([CLAUDE, "stop", live["id"]], cwd)
+        run([CLAUDE, "rm", live["id"]], cwd)  # refuses (and we stop) if its worktree has unsaved work
+    for w in used:
+        def drop(wf):
+            if wf.get("status") in FLOW_LIVE:  # it started meanwhile: leave it alone
+                raise ValueError(f"The workflow {names([wf])} started meanwhile. Pause or stop it, then delete {name}.")
+            take_out_of_flow(wf, sid)
+        flow_update(w["id"], drop)
+    files = session_files(sid)
+    size = sum(path_size(f) for f in files)
+    for f in files:
+        if f.is_symlink() or f.is_file():
+            f.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(f, ignore_errors=True)
+    lines = drop_from_history(sid)
+    with _config_lock:
+        cfg = load_config()
+        cfg["sessions"].pop(sid, None)
+        cfg["bots"].pop(sid, None)
+        save_config(cfg)
+    return (f"Deleted {name}: {plural(len(files), 'item')} ({fmt_size(size)})"
+            + (f" and {plural(lines, 'line')} of prompt history" if lines else "")
+            + (f", and took it out of {names(used)}" if used else "") + ". Files it made in your project stay.")
 
 
 def slugify(name, taken):
@@ -577,14 +1046,17 @@ def slugify(name, taken):
     return slug
 
 
-SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name"}
+SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share"}
+CONTEXT_ACTIONS = {"context-note", "memory-forget", "reach-save"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
-BOT_ACTIONS = {"message", "terminal", "stop", "logs"}
+BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete"}
 
 
 def act(action, data):
-    if action not in SETTINGS_ACTIONS | BOT_ACTIONS | FLOW_ACTIONS | {"ask", "project-terminal", "open", "new"}:
+    if action not in SETTINGS_ACTIONS | BOT_ACTIONS | FLOW_ACTIONS | CONTEXT_ACTIONS | {"ask", "project-terminal", "open", "new"}:
         raise ValueError("Unknown action")
+    if action in CONTEXT_ACTIONS:
+        return context_act(action, data)
     if action in FLOW_ACTIONS:
         return flow_act(action, data)
     if action in SETTINGS_ACTIONS:
@@ -619,7 +1091,10 @@ def _act(action, data):
             raise ValueError("Colour must look like #5b8def")
         folder = Path(os.path.expanduser((data.get("folder") or "").strip() or "~"))
         folder.mkdir(parents=True, exist_ok=True)
-        links = [{"label": str(l.get("label", ""))[:40], "target": str(l.get("target", ""))[:500]}
+        before = next((p for p in cfg["projects"] if p["id"] == data.get("id")), {})
+        shared = {l.get("target") for l in before.get("links") or [] if l.get("share")}
+        links = [{"label": str(l.get("label", ""))[:40], "target": str(l.get("target", ""))[:500],
+                  "share": bool(l["share"]) if "share" in l else str(l.get("target", ""))[:500] in shared}
                  for l in data.get("links") or [] if l.get("label") and l.get("target")]
         upload = (data.get("uploadFolder") or "inbox").strip().strip("/\\") or "inbox"
         if ".." in Path(upload).parts or Path(upload).is_absolute():
@@ -676,6 +1151,15 @@ def _act(action, data):
         save_config(cfg)
         return "Moved"
 
+    if action == "context-share":
+        p = next((q for q in cfg["projects"] if q["id"] == data.get("project")), None)
+        link = next((l for l in (p or {}).get("links") or [] if l.get("target") == data.get("target")), None)
+        if not link:
+            raise ValueError("Unknown link")
+        link["share"] = bool(data.get("share"))
+        save_config(cfg)
+        return f'Bots now get "{link["label"]}"' if link["share"] else f'"{link["label"]}" is only for you now'
+
     if action == "bot-name":
         name = (data.get("name") or "").strip()[:24]
         if name:
@@ -693,6 +1177,9 @@ def _act(action, data):
         cmd = [CLAUDE, "--bg"]
         if (data.get("name") or "").strip():
             cmd += ["-n", data["name"].strip()]
+        extra = shared_context(cwd) if data.get("shareContext", True) else ""
+        if extra:
+            cmd += ["--append-system-prompt", extra]
         return run(cmd + ["--", task], cwd)
 
     sid = data.get("sessionId", "")
@@ -702,6 +1189,9 @@ def _act(action, data):
         raise ValueError("Session not found")
     live = bot.get("live") or {}
     cwd = safe_dir(bot.get("cwd") or "~")
+
+    if action == "delete":
+        return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")))
 
     if action == "message":
         # One reply at a time per bot: a double click must not start a second copy of the session.
@@ -717,7 +1207,10 @@ def _act(action, data):
 
     if action == "terminal":
         if live.get("kind") == "interactive":
-            raise ValueError(f"Already open in a terminal window (process {live.get('pid')}).")
+            if focus_terminal(live.get("pid")):
+                return "Switched to its terminal window"
+            raise ValueError(f"Already open in a terminal window (process {live.get('pid')}), "
+                             "but Blip can't bring that window to the front. Look for it in your open windows.")
         open_terminal(cwd, ["attach", live["id"]] if live.get("kind") == "background" else ["--resume", sid])
         return "Opened in a new terminal"
 
@@ -1179,6 +1672,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, lead_view(key, cfg))
         if url.path == "/api/suggest":
             return self._send(200, {"suggestions": suggestions(load_config())})
+        if url.path in ("/api/context", "/api/context-file", "/api/knows", "/api/memory"):
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            try:
+                if url.path == "/api/context":
+                    return self._send(200, context_view(q.get("project", "")))
+                if url.path == "/api/memory":
+                    return self._send(200, memory_notes(q.get("dir", "")))
+                if url.path == "/api/context-file":
+                    return self._send(200, {"text": context_file(q.get("project", ""), q.get("path", ""))})
+                return self._send(200, knows(q.get("id", "")))
+            except ValueError as e:
+                return self._send(404, {"error": str(e)})
         if url.path == "/api/transcript":
             sid = (parse_qs(url.query).get("id") or [""])[0]
             msgs, version = transcript(sid)

@@ -176,7 +176,7 @@ class Projects(Base):
         self.assertTrue((W.home / "trade").is_dir())
         p = next(p for p in W.config()["projects"] if p["id"] == pid)
         self.assertEqual(p["folder"], "~/trade")
-        self.assertEqual(p["links"], [{"label": "Site", "target": "https://example.com"}])
+        self.assertEqual(p["links"], [{"label": "Site", "target": "https://example.com", "share": False}])
         self.assertEqual(p["tasks"], ["a", "b"])
         self.assertEqual(self.ok("project-save", {"id": pid, "name": "Renamed", "folder": "~/trade"}), pid)
         self.assertEqual(next(p for p in W.config()["projects"] if p["id"] == pid)["name"], "Renamed")
@@ -323,9 +323,30 @@ class Desktop(Base):
         self.ok("terminal", {"sessionId": S_WAIT})
         self.assertEqual(self.terminal_call()["argv"][-2:], ["attach", "bg-wait"])
 
+    def fake_proc(self, pid, env):
+        d = W.root / "proc" / str(pid)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "environ").write_bytes(b"\0".join(f"{k}={v}".encode() for k, v in env.items()) + b"\0")
+        self.addCleanup(lambda: (d / "environ").unlink())
+
     def test_terminal_refuses_bot_already_in_a_terminal(self):
         self.fails("terminal", {"sessionId": S_SUB}, "already open")
         self.assertEqual(W.calls("gnome-terminal"), [])
+        self.assertEqual(W.calls("gdbus"), [])
+
+    def test_terminal_switches_to_the_open_tab(self):
+        tab = "da42dc92-18d1-45bf-8a72-97473a35f814"
+        self.fake_proc(4242, {"HOME": "/x", "GNOME_TERMINAL_SCREEN": "/org/gnome/Terminal/screen/" + tab.replace("-", "_")})
+        self.assertIn("Switched", self.ok("terminal", {"sessionId": S_SUB}))
+        [c] = W.calls("gdbus")
+        self.assertIn("org.gnome.Shell.SearchProvider2.ActivateResult", c["argv"])
+        self.assertIn(tab, c["argv"])
+        self.assertEqual(W.calls("gnome-terminal"), [])
+
+    def test_terminal_not_in_gnome_terminal_explains(self):
+        self.fake_proc(4242, {"HOME": "/x", "TERM": "xterm"})
+        self.fails("terminal", {"sessionId": S_SUB}, "can't bring that window")
+        self.assertEqual(W.calls("gdbus"), [])
 
     def test_terminal_failure_is_reported(self):
         W.set_tool_exit(gnome_terminal=1)
@@ -736,3 +757,232 @@ class Workflows(Base):
                                                      dict(arrow("a", "goal"), when="weird", approve=True)])
         e = self.flow(fid)["edges"]
         self.assertEqual([(x["when"], x["approve"]) for x in e], [("always", False), ("always", False)])
+
+
+# ---------------------------------------------------------------- deleting a bot
+class DeleteBot(Base):
+    OTHER = "99999999-9999-4999-8999-999999999999"
+
+    def seed(self, sid):
+        """Give the session everything Claude Code keeps for one: extra folders, a job record, plans, history lines."""
+        c = W.home / ".claude"
+        convo = W.session_path(sid, W.physics)
+        for f in (convo.with_suffix("") / "subagents" / "agent-1.jsonl", c / "file-history" / sid / "abc@v1",
+                  c / "session-env" / sid / "env", c / "todos" / f"{sid}-agent-{sid}.json", c / "plans" / f"plan-of-{sid}.md",
+                  c / "file-history" / self.OTHER / "keep@v1", c / "paste-cache" / "shared.txt"):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("x")
+        for job, owner in (("aaaa1111", sid), ("bbbb2222", self.OTHER)):
+            (c / "jobs" / job).mkdir(parents=True)
+            (c / "jobs" / job / "state.json").write_text(json.dumps({"sessionId": owner}))
+        rows = [{"display": "mine 1", "sessionId": sid}, {"display": "other", "sessionId": self.OTHER},
+                {"display": "mine 2", "sessionId": sid}, {"display": "old line without a session"}]
+        (c / "history.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        return c
+
+    def test_delete_erases_what_claude_keeps_for_that_bot_only(self):
+        c = self.seed(S_PHYS)
+        cfg = W.config(); cfg["bots"][S_PHYS] = {"name": "Newton"}; cfg["sessions"][S_PHYS] = "sub"; W.set_config(cfg)
+        out = self.ok("delete", {"sessionId": S_PHYS})
+        self.assertIn("2 lines of prompt history", out)
+        self.assertNotIn(S_PHYS, W.bots())
+        self.assertEqual([p for p in c.rglob("*") if S_PHYS in str(p)], [])
+        self.assertEqual([json.loads(l)["display"] for l in (c / "history.jsonl").read_text().splitlines()],
+                         ["other", "old line without a session"])
+        for kept in (c / "file-history" / self.OTHER / "keep@v1", c / "jobs" / "bbbb2222" / "state.json", c / "paste-cache" / "shared.txt"):
+            self.assertTrue(kept.exists(), kept)
+        self.assertNotIn(S_PHYS, W.config()["bots"])
+        self.assertNotIn(S_PHYS, W.config()["sessions"])
+        self.assertIn(S_SUB, W.bots())  # other bots are untouched
+
+    def test_links_out_of_the_claude_folder_are_not_followed(self):
+        outside = W.root / "outside"; outside.mkdir(); (outside / "precious.txt").write_text("keep me")
+        link = W.home / ".claude" / "file-history" / S_PHYS
+        link.parent.mkdir(parents=True, exist_ok=True); link.symlink_to(outside)
+        self.ok("delete", {"sessionId": S_PHYS})
+        self.assertFalse(link.is_symlink())
+        self.assertEqual((outside / "precious.txt").read_text(), "keep me")
+
+    def test_background_bot_is_stopped_and_removed_from_claude_first(self):
+        self.ok("delete", {"sessionId": S_WAIT})
+        argv = [c["argv"][:2] for c in W.actions()]
+        self.assertIn(["stop", "bg-wait"], argv)
+        self.assertIn(["rm", "bg-wait"], argv)
+        self.assertNotIn(S_WAIT, W.bots())
+
+    def test_refuses_bots_that_are_busy_open_or_in_a_workflow(self):
+        self.fails("delete", {"sessionId": S_SUB}, "open in a terminal")
+        self.fails("delete", {"sessionId": S_BUSY}, "still working")
+        fid = self.ok("flow-new", {"project": "physics", "name": "Pair"})
+        self.ok("flow-save", {"id": fid, "nodes": [{"id": "a", "kind": "bot", "sid": S_PHYS, "role": "Coder", "x": 1, "y": 1}], "edges": []})
+        self.fails("delete", {"sessionId": S_PHYS}, 'part of the workflow "Pair"')
+        self.assertIn(S_PHYS, W.bots())
+        for sid in (S_SUB, S_BUSY, S_PHYS):
+            self.assertTrue(any(W.home.joinpath(".claude", "projects").glob(f"*/{sid}.jsonl")), sid)
+
+    def test_failed_claude_rm_keeps_everything(self):
+        W.set_state(responses={"rm": {"out": "Worktree has unpushed commits", "code": 1}})
+        self.fails("delete", {"sessionId": S_NIGHT}, "unpushed")
+        self.assertIn(S_NIGHT, W.bots())
+
+    def test_lead_and_unknown_sessions_cannot_be_deleted(self):
+        self.fails("delete", {"sessionId": S_MASTER}, "not found")
+        self.fails("delete", {"sessionId": "../../etc"}, "not found")
+
+    def pair(self, status):
+        """A workflow Start → Coder (S_PHYS) → Tester (S_WAIT) → Goal, in the given status, with a queued hand-off."""
+        fid = self.ok("flow-new", {"project": "physics", "name": "Pair"})
+        self.ok("flow-save", {"id": fid, "goal": "Done", "nodes": [
+            {"id": "a", "kind": "bot", "sid": S_PHYS, "role": "Coder", "x": 1, "y": 1},
+            {"id": "b", "kind": "bot", "sid": S_WAIT, "role": "Tester", "x": 2, "y": 2}],
+            "edges": [{"from": "start", "to": "a"}, {"from": "a", "to": "b"}, {"from": "b", "to": "a"}, {"from": "b", "to": "goal"}]})
+        cfg = W.config()
+        w = next(x for x in cfg["workflows"] if x["id"] == fid)
+        w.update(status=status, queue=[{"edge": 1, "to": "a", "from": "b", "text": "fix it", "ok": False}], active={"a": {"turns": 1, "since": 0}})
+        W.set_config(cfg)
+        return fid
+
+    def test_delete_takes_the_bot_out_of_a_workflow_that_is_not_running(self):
+        fid = self.pair("paused")
+        out = self.ok("delete", {"sessionId": S_PHYS, "removeFromFlows": True})
+        self.assertIn('took it out of "Pair"', out)
+        w = next(x for x in W.config()["workflows"] if x["id"] == fid)
+        self.assertEqual([n["sid"] for n in w["nodes"] if n.get("kind") == "bot"], [S_WAIT])
+        self.assertEqual([(e["from"], e["to"]) for e in w["edges"]], [("b", "goal")])
+        self.assertEqual((w["queue"], w["active"]), ([], {}))
+        self.assertNotIn(S_PHYS, W.bots())
+
+    def test_a_running_workflow_must_be_paused_first(self):
+        for status in ("running", "needs-you", "waiting"):
+            fid = self.pair(status)
+            self.fails("delete", {"sessionId": S_PHYS, "removeFromFlows": True}, "pause or stop it first")
+            w = next(x for x in W.config()["workflows"] if x["id"] == fid)
+            self.assertEqual(len(w["nodes"]), 4)
+        self.assertIn(S_PHYS, W.bots())
+
+
+# ---------------------------------------------------------------- context: what bots read, reach and remember
+class Context(Base):
+    def put(self, f, text):
+        f = Path(f)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+        self.addCleanup(lambda: f.unlink(missing_ok=True))
+        return f
+
+    def view(self):
+        code, res = W.get("/api/context?project=physics")
+        self.assertEqual(code, 200, res)
+        return res
+
+    def memdir(self):
+        return W.home / ".claude" / "projects" / str(W.physics).replace("/", "-").replace(".", "-") / "memory"
+
+    def test_lists_the_notes_every_bot_loads_and_those_that_load_later(self):
+        self.put(W.physics / "CLAUDE.md", "# Physics\nUse SI units.\n")
+        self.put(W.home / "work" / "CLAUDE.md", "above")
+        self.put(W.home / ".claude" / "CLAUDE.md", "global")
+        self.put(W.sub / "CLAUDE.md", "sub notes")
+        notes = {n["path"]: (n["kind"], n["when"]) for n in self.view()["notes"]}
+        self.assertEqual(notes[str(W.physics / "CLAUDE.md")], ("project", "start"))
+        self.assertEqual(notes[str(W.home / "work" / "CLAUDE.md")], ("above", "start"))
+        self.assertEqual(notes[str(W.home / ".claude" / "CLAUDE.md")], ("global", "start"))
+        self.assertEqual(notes[str(W.sub / "CLAUDE.md")], ("folder", "later"))
+
+    def test_memory_notes_are_listed_read_and_forgotten(self):
+        d = self.memdir()
+        self.put(d / "MEMORY.md", "- [Units](units.md) — SI only\n- [Other](other.md) — x\n")
+        self.put(d / "units.md", "---\nname: units\ndescription: Always SI units\n---\nUse metres.\n")
+        mem = self.view()["memory"]
+        self.assertTrue(mem["enabled"])
+        units = next(f for f in mem["files"] if f["name"] == "units.md")
+        self.assertEqual(units["description"], "Always SI units")
+        code, res = W.get("/api/context-file?project=physics&path=" + str(d / "units.md"))
+        self.assertIn("Use metres.", res["text"])
+        self.ok("memory-forget", {"project": "physics", "name": "units.md"})
+        self.assertFalse((d / "units.md").exists())
+        self.assertEqual((d / "MEMORY.md").read_text(), "- [Other](other.md) — x\n")
+        self.fails("memory-forget", {"project": "physics", "name": "MEMORY.md"}, "unknown")
+        self.fails("memory-forget", {"project": "physics", "name": "../../settings.json"}, "unknown")
+
+    def test_memory_pop_up_reads_and_forgets_by_folder(self):
+        d = self.memdir()
+        self.put(d / "MEMORY.md", "- [Units](units.md) — SI only\n")
+        self.put(d / "units.md", "---\nname: units\ndescription: Always SI units\ntype: feedback\n---\nUse metres.\n")
+        code, m = W.get("/api/memory?dir=" + str(d))
+        self.assertEqual(code, 200, m)
+        self.assertEqual(m["files"], [{"name": "units.md", "title": "units", "description": "Always SI units", "type": "feedback", "text": "Use metres."}])
+        self.ok("memory-forget", {"dir": str(d), "name": "units.md"})
+        self.assertFalse((d / "units.md").exists())
+        self.assertEqual((d / "MEMORY.md").read_text(), "")
+        for bad in (str(W.physics), "/etc", str(W.home / ".claude"), str(d) + "/../../.."):
+            self.assertEqual(W.get("/api/memory?dir=" + bad)[0], 404, bad)
+            self.fails("memory-forget", {"dir": bad, "name": "units.md"}, "not a memory folder")
+
+    def test_only_context_files_can_be_read(self):
+        secret = self.put(W.physics / "secret.txt", "no")
+        for path in (str(secret), "/etc/passwd", str(W.home / ".claude" / "settings.json")):
+            code, res = W.get("/api/context-file?project=physics&path=" + path)
+            self.assertEqual(code, 404, path)
+
+    def test_teach_every_bot_adds_to_claude_md(self):
+        f = self.put(W.physics / "CLAUDE.md", "# Physics\n")
+        self.ok("context-note", {"project": "physics", "text": "Mark  answers\nout of 10"})
+        self.ok("context-note", {"project": "physics", "text": "Use SI units"})
+        self.assertEqual(f.read_text(), "# Physics\n\n## Notes from Blip\n- Mark answers out of 10\n- Use SI units\n")
+        self.fails("context-note", {"project": "physics", "text": "  "}, "write what")
+
+    def test_shared_links_reach_new_bots_and_messages(self):
+        target = "https://example.com"
+        self.ok("context-share", {"project": "physics", "target": "~/work/physics/notes.txt", "share": True})
+        self.assertTrue(W.config()["projects"][0]["links"][0]["share"])
+        # saving the project in the editor (which doesn't know about sharing) keeps it
+        self.ok("project-save", {"id": "physics", "name": "Physics", "folder": "~/work/physics",
+                                 "links": [{"label": "Notes", "target": "~/work/physics/notes.txt"}, {"label": "Site", "target": target}]})
+        links = W.config()["projects"][0]["links"]
+        self.assertEqual([l["share"] for l in links], [True, False])
+        self.ok("new", {"task": "Write a paper", "cwd": str(W.physics)})
+        argv = W.actions()[-1]["argv"]
+        extra = argv[argv.index("--append-system-prompt") + 1]
+        self.assertIn("Notes: ~/work/physics/notes.txt", extra)
+        self.assertNotIn(target, extra)
+        self.ok("new", {"task": "No context please", "cwd": str(W.physics), "shareContext": False})
+        self.assertNotIn("--append-system-prompt", W.actions()[-1]["argv"])
+        self.ok("message", {"sessionId": S_PHYS, "text": "Next"})
+        self.assertIn("--append-system-prompt", W.actions()[-1]["argv"])
+
+    def test_reach_is_saved_in_local_claude_settings(self):
+        f = W.physics / ".claude" / "settings.local.json"
+        self.addCleanup(lambda: (f.unlink(missing_ok=True), f.parent.rmdir() if f.parent.exists() and not any(f.parent.iterdir()) else None))
+        self.put(f, json.dumps({"model": "x", "permissions": {"allow": ["Bash(npm test:*)", "Read(//tmp/**)"], "deny": ["Bash(rm:*)"]}}))
+        self.ok("reach-save", {"project": "physics", "dirs": [str(W.misc)], "deny": ["Bash(rm:*)", "Read(./secrets/**)"],
+                               "allow": ["Read(//tmp/**)", "Bash(curl:*)"]})
+        saved = json.loads(f.read_text())
+        self.assertEqual(saved["model"], "x")
+        self.assertEqual(saved["permissions"], {"additionalDirectories": [str(W.misc)], "deny": ["Bash(rm:*)", "Read(./secrets/**)"],
+                                                "allow": ["Read(//tmp/**)"]})  # approvals can only be taken back
+        reach = self.view()["reach"]
+        self.assertIn({"value": str(W.misc), "source": "local"}, reach["dirs"])
+        self.fails("reach-save", {"project": "physics", "dirs": ["/no/such/folder"]}, "not a folder")
+        self.fails("reach-save", {"project": "physics", "deny": ["Bash(evil)"]}, "not a rule")
+
+    def test_knows_what_a_bot_loaded_read_and_changed(self):
+        p = str(W.physics)
+        tool = lambda name, **inp: {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [
+            {"type": "tool_use", "name": name, "input": inp}], "usage": {"input_tokens": 5, "cache_read_input_tokens": 1000, "cache_creation_input_tokens": 20}}}
+        W.write_session(S_PHYS, p, [
+            {"type": "attachment", "cwd": p, "attachment": {"type": "instructions", "files": [{"path": p + "/CLAUDE.md", "type": "Project", "content": "x"}]}},
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Write ten MCQs"}},
+            tool("Read", file_path=p + "/notes.txt"), tool("Read", file_path=p + "/notes.txt"), tool("Read", file_path="/etc/hosts"),
+            tool("Edit", file_path=p + "/paper.md"), tool("Bash", command="ls"), tool("WebSearch", query="waves"),
+            tool("Read", file_path=f"/tmp/claude-1000/-x/{S_PHYS}/scratchpad/shot.png")])
+        code, k = W.get("/api/knows?id=" + S_PHYS)
+        self.assertEqual(code, 200, k)
+        self.assertEqual(k["task"], "Write ten MCQs")
+        self.assertEqual(k["loaded"], [{"path": p + "/CLAUDE.md", "type": "Project"}])
+        self.assertEqual(k["read"], [{"path": "/etc/hosts", "times": 1, "where": "outside"}, {"path": p + "/notes.txt", "times": 2, "where": "inside"},
+                                     {"path": f"/tmp/claude-1000/-x/{S_PHYS}/scratchpad/shot.png", "times": 1, "where": "scratch"}])
+        self.assertEqual(k["start"], p)
+        self.assertEqual(k["changed"], [{"path": p + "/paper.md", "times": 1, "where": "inside"}])
+        self.assertEqual((k["commands"], k["web"], k["tokens"]), (1, 1, 1025))
+        self.assertEqual(W.get("/api/knows?id=../../x")[0], 404)

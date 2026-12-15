@@ -54,7 +54,11 @@ page.on("console", m => { if (m.type() === "error" && !m.text().includes("status
 page.on("dialog", d => { errors.push("unexpected dialog: " + d.message()); d.dismiss(); });
 const post = (action, body) => fetch(URL + "api/" + action, { method: "POST", headers: { "X-Blip": "1" }, body: JSON.stringify(body) }).then(r => r.json());
 const toast = () => page.locator("#toast").textContent();
-const go = async hash => { await page.goto(URL + hash); await page.reload(); await page.waitForTimeout(700); };
+// Each visit starts on a project's Bots tab (the open tab is remembered in localStorage).
+const go = async hash => { await page.goto(URL + hash); await page.evaluate(() => localStorage.removeItem("blip:ptabs")); await page.reload(); await page.waitForTimeout(700); };
+// A bot's buttons live in the card that shows when you point at it.
+const act = async (card, a) => { await card.hover(); await card.locator(`[data-a=${a}]`).click(); };
+const tab = async k => { await page.click(`[data-ptab=${k}]`); await page.waitForTimeout(100); };
 
 try {
   await check("home shows one lead bot and the name for each project, nothing else", async () => {
@@ -83,7 +87,9 @@ try {
     setState({ master_reply: `Newton wrote ten MCQs.\n[[tell ${S_PHYS} | Add answers]]` });
     await go("#/p/physics");
     assert(await page.locator("#hero .lead-me .bot").count() === 1, "lead bot missing in the header");
-    assert(await page.locator("#lead").isVisible(), "lead chat not visible");
+    assert(!(await page.locator("#lead").isVisible()), "lead chat should wait behind its tab");
+    await page.click("#hero .lead-me");
+    assert(await page.locator("#lead").isVisible(), "lead chat not visible after clicking the lead");
     await page.fill("#leadAsk", "What did the team do?");
     await page.keyboard.press("Enter");
     await until(async () => (await page.locator("#leadThread").innerText()).includes("Newton wrote ten MCQs."), "no answer from the lead", 10000);
@@ -98,6 +104,7 @@ try {
 
   await check("lead chat: new conversation, and none on the Unsorted page", async () => {
     await go("#/p/physics");
+    await tab("lead");
     await page.waitForTimeout(1200);
     await page.click("#leadNew");
     await until(() => !(config().leads || {}).physics, "lead conversation not reset");
@@ -118,6 +125,7 @@ try {
     const c = await until(() => calls().find(c => c.argv[0] === "-p"), "lead was not asked");
     assert(c.cwd === path.join(home, ".config/blip/leads/physics") && c.argv.at(-1) === "Is paper 3 finished?", JSON.stringify(c));
     await go("#/p/physics");
+    await tab("lead");
     await until(async () => (await page.locator("#leadThread").innerText()).includes("Is paper 3 finished?"), "question not shown on the project page", 10000);
   });
 
@@ -127,13 +135,19 @@ try {
       assert(await page.evaluate(() => window.__xss) === undefined, "the title's onerror ran on " + h);
       assert(await page.locator('img[src="x"]').count() === 0, "an <img> from a title got into the page on " + h);
     }
-    assert((await page.locator("main").innerText()).includes('Title <img src=x onerror="window.__xss=1"> & "quotes"'), "title text not shown literally");
+    // the title is in the bot's hover card: point at that bot, then read it
+    const id = await page.evaluate(() => [...document.querySelectorAll(".card")].find(c => c.textContent.includes("Title <img"))?.dataset.id);
+    assert(id, "no bot with that title on the page");
+    await page.locator(`.card[data-id="${id}"]`).hover(); await page.waitForTimeout(250);
+    assert((await page.locator(`.card[data-id="${id}"] .pop`).innerText()).includes('Title <img src=x onerror="window.__xss=1"> & "quotes"'), "title text not shown literally");
   });
 
   await check("project page lists its bot and the quick task fills the job box", async () => {
     await go("#/p/physics");
     await page.locator(`.card[data-id="${S_PHYS}"]`).waitFor();
     assert((await page.locator(".card").count()) === 1, "physics should show exactly one bot");
+    assert(!(await page.locator("[data-quick]").first().isVisible()), "quick tasks should hide until the job box is used");
+    await page.click("#task");
     await page.locator("[data-quick]").first().click();
     assert(await page.locator("#task").inputValue() === "Make a paper", "quick task did not fill the box");
     await page.screenshot({ path: path.join(SHOTS, "project.png"), fullPage: true });
@@ -152,7 +166,7 @@ try {
 
   await check("Terminal button opens a terminal resuming the bot", async () => {
     await go("#/p/physics");
-    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=terminal]`).click();
+    await act(page.locator(`.card[data-id="${S_PHYS}"]`), "terminal");
     const c = await until(() => calls().find(c => c.tool === "gnome-terminal"), "no terminal opened");
     assert(c.argv.slice(-2).join(" ") === "--resume " + S_PHYS, "argv " + JSON.stringify(c.argv));
     assert(c.gnome_screen === null, "terminal inherited a stale GNOME_TERMINAL_SCREEN");
@@ -162,14 +176,14 @@ try {
   await check("a broken terminal shows an error instead of 'Opened'", async () => {
     fs.writeFileSync(path.join(stateDir, "tool_exit.json"), '{"gnome-terminal": 1}');
     await go("#/p/physics");
-    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=terminal]`).click();
+    await act(page.locator(`.card[data-id="${S_PHYS}"]`), "terminal");
     await until(async () => (await toast()).includes("simulated failure"), "error toast not shown");
     fs.unlinkSync(path.join(stateDir, "tool_exit.json"));
   });
 
   await check("chat panel shows the conversation and sends a reply", async () => {
     await go("#/p/physics");
-    await page.locator(`.card[data-id="${S_PHYS}"] [data-a=chat]`).click();
+    await act(page.locator(`.card[data-id="${S_PHYS}"]`), "chat");
     await until(async () => (await page.locator("#msgs").innerText()).includes("Here are ten questions."), "transcript not shown");
     await page.fill("#sendText", "Now make it harder");
     await page.click("#send button[type=submit]");
@@ -189,7 +203,7 @@ try {
 
   await check("moving a bot to another project", async () => {
     await go("#/p/other");
-    await page.locator(`.card[data-id="${S_WAIT}"] [data-a=chat]`).click();
+    await act(page.locator(`.card[data-id="${S_WAIT}"]`), "chat");
     await page.selectOption("#dProject", "sub");
     await until(() => config().sessions[S_WAIT] === "sub", "move not saved");
     await page.keyboard.press("Escape");
@@ -199,7 +213,7 @@ try {
 
   await check("waiting bot: reply stops it and continues the same session", async () => {
     await go("#/p/sub");
-    await page.locator(`.card[data-id="${S_WAIT}"] [data-a=chat]`).click();
+    await act(page.locator(`.card[data-id="${S_WAIT}"]`), "chat");
     await page.fill("#sendText", "yes go ahead");
     await page.click("#send button[type=submit]");
     await until(() => calls().some(c => c.argv[0] === "--bg"), "reply not sent", 10000);
@@ -211,10 +225,10 @@ try {
   await check("Stop and Logs on background bots", async () => {
     await go("#/p/other");
     const busy = page.locator('.card[data-id="55555555-5555-4555-8555-555555555555"]');
-    await busy.locator("[data-a=logs]").click();
+    await act(busy, "logs");
     await until(async () => (await page.locator("#msgs").innerText()).includes("log line for bg-busy"), "logs not shown");
     await page.keyboard.press("Escape");
-    await busy.locator("[data-a=stop]").click();
+    await act(busy, "stop");
     await until(() => calls().some(c => c.argv.join(" ") === "stop bg-busy"), "stop not called");
   });
 
@@ -239,13 +253,60 @@ try {
     await page.fill("#projForm [name=links]", "Docs | https://example.com\nbroken line");
     await page.click("#projForm button[value=save]");
     await until(() => config().projects[0].about === "Edited from the UI", "edit not saved");
-    assert(JSON.stringify(config().projects[0].links) === '[{"label":"Docs","target":"https://example.com"}]', "links " + JSON.stringify(config().projects[0].links));
+    assert(JSON.stringify(config().projects[0].links) === '[{"label":"Docs","target":"https://example.com","share":false}]', "links " + JSON.stringify(config().projects[0].links));
     await until(async () => (await page.locator("main").innerText()).includes("Edited from the UI"), "new description not shown");
+  });
+
+  await check("context tab: share a link, teach every bot, block a path, read the notes; a bot shows what it knows", async () => {
+    const phys = path.join(home, "work/physics"), notes = path.join(phys, "CLAUDE.md"), local = path.join(phys, ".claude/settings.local.json");
+    const hadNotes = fs.existsSync(notes) ? fs.readFileSync(notes, "utf8") : null;
+    try {
+      await go("#/p/physics");
+      await tab("ctx");
+      await page.locator(".headzone .orb").first().waitFor();
+      assert(await page.locator(".shelf .orb.shelfitem").count() >= 1, "unshared links should wait on the shelf");
+      await page.locator(".shelf .orb").first().hover();
+      await page.locator(".shelf .mv").first().click();
+      await until(() => config().projects.find(p => p.id === "physics").links[0].share === true, "link not shared");
+      await until(async () => (await page.locator(".headzone .orb.link").count()) >= 1, "a shared link should move into the head");
+      await page.click("[data-ctxteachopen]");
+      await page.fill("[data-ctxteach] input", "Use SI units");
+      await page.keyboard.press("Enter");
+      await until(() => fs.existsSync(notes) && fs.readFileSync(notes, "utf8").includes("- Use SI units"), "note not added to CLAUDE.md");
+      await page.locator('[data-ctxread$="CLAUDE.md"]').first().click();
+      await until(async () => (await page.locator(".cx-text").innerText()).includes("Use SI units"), "notes not shown in the reader");
+      await page.click("[data-ctxmem]");
+      await page.locator("#memPop .mp-card").waitFor();
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#memPop").isHidden(), "Escape should close the memory pop-up");
+      await page.click("[data-raddopen=deny]");
+      await page.fill("[data-radd=deny] input", "secrets/");
+      await page.keyboard.press("Enter");
+      assert((await page.locator(".rreview").innerText()).includes("Read(./secrets/**)"), "no review before saving");
+      assert(!fs.existsSync(local), "saved before you pressed Save");
+      await page.click("[data-rsave]");
+      await until(() => fs.existsSync(local) && JSON.parse(fs.readFileSync(local, "utf8")).permissions.deny.includes("Read(./secrets/**)"), "block not saved");
+      await until(async () => (await page.locator(".rreview").count()) === 0, "review bar should go after saving");
+      await tab("bots");
+      await page.locator(`.card[data-id="${S_PHYS}"]`).click();
+      await page.click("#dKnow");
+      await until(async () => (await page.locator("#mindPop .mtile").count()) === 2, "the bot's mind did not pop up");
+      assert(await page.locator("#mindPop .msky .bot").count() === 1, "the bot should sit in the middle of its mind");
+      assert(await page.locator("#mindPop .morb.link").count() >= 1, "shared link not shown around the bot");
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#mindPop").isHidden() && await page.locator("#drawer").evaluate(d => d.classList.contains("open")), "Esc should close the pop-up, not the chat");
+      await page.click("#dClose");
+    } finally {
+      if (hadNotes === null) fs.rmSync(notes, { force: true }); else fs.writeFileSync(notes, hadNotes);
+      fs.rmSync(path.join(phys, ".claude"), { recursive: true, force: true });
+      await post("context-share", { project: "physics", target: config().projects.find(p => p.id === "physics").links[0].target, share: false });
+    }
   });
 
   await check("project link and Claude-in-terminal buttons", async () => {
     await go("#/p/physics");
-    await page.locator("[data-open='https://example.com']").click();
+    await tab("ctx");
+    await page.locator("[data-open='https://example.com']").first().click();
     await until(() => calls().some(c => c.tool === "browser" && c.argv[0] === "https://example.com"), "link not opened");
     await page.click("[data-pterm=physics]");
     await until(() => calls().some(c => c.tool === "gnome-terminal"), "project terminal not opened");
@@ -306,6 +367,7 @@ try {
       JSON.stringify({ type: role, cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role, content: role === "user" ? text : [{ type: "text", text }] } })).join("\n") + "\n");
     setState({ simulate_bg: true, bg_replies: ["Wrote add().", "FAIL: add(2, 2) gave 5.", "Fixed it.", "All tests pass.\nAPPROVED"] });
     await go("#/p/physics");
+    await tab("flows");
     await page.locator("[data-newflow]").click();
     await until(async () => (await page.evaluate(() => location.hash)).startsWith("#/flow/"), "canvas page did not open");
     await page.locator("#fxCanvas").waitFor();
@@ -339,6 +401,7 @@ try {
     await until(async () => (await page.locator(".fx-log").innerText()).includes("FAIL: add(2, 2) gave 5."), "hand-off history missing");
     await page.screenshot({ path: path.join(SHOTS, "workflow-done.png") });
     await go("#/p/physics");
+    await tab("flows");
     assert((await page.locator("#flows .flowrow").innerText()).includes("Coder ⇄ Tester"), "project page doesn't list the workflow");
     await page.locator("#flows .flowrow").click();
     await page.locator("[data-fxact=delete]").click();
@@ -395,6 +458,40 @@ try {
     await page.waitForTimeout(1500);
     await page.click("#masterNew");
     await until(() => !config().master, "master conversation not reset");
+  });
+
+  await check("delete a bot: asks first, then its chat is gone", async () => {
+    const S_DEL = "dededede-1111-4111-8111-dededededede", phys = path.join(home, "work/physics");
+    const file = path.join(home, ".claude/projects", phys.replace(/\//g, "-"), S_DEL + ".jsonl");
+    fs.writeFileSync(file, JSON.stringify({ type: "user", cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role: "user", content: "Throwaway job" } }) + "\n");
+    // it is in a workflow: while that runs, the bar only offers to open the workflow
+    const fid = (await post("flow-new", { project: "physics", name: "Throwaway flow" })).output;
+    await post("flow-save", { id: fid, nodes: [{ id: "a", kind: "bot", sid: S_DEL, role: "Helper", x: 100, y: 100 }], edges: [{ from: "start", to: "a" }] });
+    // a running workflow waiting on the bot's 99th reply, so the engine leaves it running
+    const setStatus = st => { const f = path.join(home, ".config/blip/config.json"), c = config(), w = c.workflows.find(w => w.id === fid);
+      Object.assign(w, { status: st, active: st === "running" ? { a: { turns: 99, since: 0 } } : {} }); fs.writeFileSync(f, JSON.stringify(c)); };
+    setStatus("paused"); setStatus("running");
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_DEL}"]`).click();
+    await page.click("#dDel");
+    assert((await page.locator("#dConfirm").innerText()).includes("Pause or stop that workflow first"), "running workflow not explained");
+    assert(!(await page.locator("#dDelYes").isVisible()) && await page.locator("#dDelFlow").isVisible(), "should offer to open the workflow, not delete");
+    await page.click("#dDelNo");
+    setStatus("paused");
+    await go("#/p/physics");
+    await page.locator(`.card[data-id="${S_DEL}"]`).click();
+    await page.click("#dDel");
+    const bar = await page.locator("#dConfirm").innerText();
+    assert(bar.includes("can't be undone") && bar.includes("Throwaway flow") && bar.includes("taken out"), "no warning before deleting: " + bar);
+    await page.click("#dDelNo");
+    assert(!(await page.locator("#dConfirm").isVisible()) && fs.existsSync(file), "cancel should keep the bot");
+    await page.click("#dDel");
+    await page.click("#dDelYes");
+    await until(() => !fs.existsSync(file), "chat file not deleted");
+    await until(async () => (await page.locator(`.card[data-id="${S_DEL}"]`).count()) === 0, "bot still on the page");
+    assert(!(await page.locator("#drawer").evaluate(d => d.classList.contains("open"))), "drawer should close");
+    assert(config().workflows.find(w => w.id === fid).nodes.every(n => n.sid !== S_DEL), "bot still in the workflow");
+    await post("flow-delete", { id: fid });
   });
 
   await check("phone-size screen has no sideways scrolling", async () => {

@@ -114,10 +114,6 @@
   .unsorted-link { display: inline-block; margin-top: 18px; color: var(--muted); font-size: .9rem; }
   .unsorted-link:hover { color: var(--text); }
   /* project page: the lead bot and its conversation */
-  .lead-me { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .lead-me .bot { --sz: 92px; }
-  .lead-me small { font-size: .78rem; color: #c4c9e4; }
-  .lead-me small b { color: #fff; }
   #lead { margin: -6px 0 22px; padding: 16px 18px; border-radius: 22px; border: 1px solid var(--line); background: rgba(0, 0, 0, .18); }
   #leadThread { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; max-height: 460px; overflow-y: auto; }
   #leadThread:empty { display: none; }
@@ -233,23 +229,211 @@
   #crumb { display: flex; align-items: center; gap: 10px; padding: 22px 0 14px; color: var(--muted); }
   #crumb a { color: var(--muted); } #crumb a:hover { color: var(--text); }
   #crumb select { margin-left: auto; }
-  .hero { position: relative; overflow: hidden; border-radius: 26px; border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); padding: 28px 30px; margin-bottom: 20px;
-          background: linear-gradient(135deg, color-mix(in srgb, var(--pc) 24%, var(--surface)), var(--surface) 70%); box-shadow: 0 20px 60px -34px var(--pc);
-          backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
-  .hero::after { content: ""; position: absolute; width: 260px; height: 260px; right: -80px; top: -110px; border-radius: 50%; background: var(--pc); filter: blur(70px); opacity: .3; pointer-events: none; }
-  .hero-grid { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
-  .hero h1 { font-size: clamp(1.8rem, 4.5vw, 2.6rem); letter-spacing: -.035em; display: flex; gap: 14px; align-items: center; margin: 2px 0 6px; }
-  .hero .about { color: #c4c9e4; max-width: 560px; }
-  .hero .path { color: var(--muted); font-size: .8rem; margin-top: 6px; }
-  .stats { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-  .stat { background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .07); border-radius: 14px; padding: 8px 14px; min-width: 92px; }
-  .stat b { display: block; font-size: 1.3rem; line-height: 1.2; font-family: var(--mono); }
-  .stat span { font-size: .75rem; color: var(--muted); }
-  .stat.w b { color: var(--working); } .stat.d b { color: var(--done); } .stat.n b { color: var(--needs); }
-  .hero .links { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
-  .hero .links .btn:not(.primary) { background: rgba(0, 0, 0, .22); }
-  .context { margin: -6px 0 20px; padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
+  .context { margin: 0 0 20px; padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface);
              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .cxv { padding: 26px 18px 18px; border-radius: 24px; border: 1px solid var(--line); background: radial-gradient(50% 60% at 50% 34%, color-mix(in srgb, var(--pc) 10%, transparent), transparent 70%), var(--surface);
+         backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
+  .cxv { position: relative; }
+  .step { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 6px; font: 600 .72rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #c4c9e4; }
+  .step b { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font: 700 .78rem var(--font); letter-spacing: 0;
+            color: #0b1024; background: var(--pc); box-shadow: 0 0 12px -2px var(--pc); }
+  .step small { font: .7rem var(--font); letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .step:not(:first-of-type) { margin-top: 22px; }
+  .cxq { position: absolute; right: 16px; top: 16px; z-index: 6; width: 30px; height: 30px; border-radius: 50%; cursor: pointer; font-weight: 700;
+         color: var(--muted); background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
+  .cxq:hover { color: var(--text); border-color: var(--pc); }
+  .cxhelp { position: absolute; right: 16px; top: 54px; z-index: 6; width: 300px; display: grid; gap: 9px; padding: 14px 16px; border-radius: 16px; font-size: .84rem; color: #dfe3f7;
+            background: color-mix(in srgb, var(--solid) 96%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 50%, var(--line)); box-shadow: 0 20px 40px -16px #000;
+            animation: pop .3s ease both; }
+  .cxhelp b { color: var(--pc); margin-right: 4px; } .cxhelp u { text-decoration: none; color: #fff; font-weight: 600; }
+  .cxhelp .btn { justify-self: end; padding: 5px 14px; }
+  /* a tidy tree: BOTS → a stem → one line → equal drops with heads (blocked ends in a bar) */
+  .fan { --line: rgba(190, 200, 255, .28); max-width: 900px; margin: 4px auto 0; }
+  .fan-src { position: relative; width: max-content; margin: 0 auto; padding: 3px 14px; border-radius: 99px; font: 600 .72rem var(--mono); letter-spacing: .1em;
+             text-transform: uppercase; color: #0b1024; background: var(--pc); box-shadow: 0 0 16px -4px var(--pc); }
+  .fan-src::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 16px; margin-left: -1px; background: var(--line); }
+  .fan-cols { display: grid; grid-template-columns: repeat(var(--n), 1fr); margin-top: 16px; }
+  .rcol { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; min-width: 0; padding: 30px 6px 0; }
+  .rcol::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--line); }
+  .rcol::after { content: ""; position: absolute; top: 0; left: 50%; width: 2px; height: 22px; margin-left: -1px; background: var(--line); }
+  .rcol:first-child::before { left: 50%; height: 22px; background: none; border: 2px solid var(--line); border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+  .rcol:last-child::before { right: 50%; height: 22px; background: none; border: 2px solid var(--line); border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
+  .rcol:first-child::after, .rcol:last-child::after { display: none; }
+  .rhead { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border: 6px solid transparent; border-top: 8px solid var(--c); border-bottom: 0; }
+  .rcol.deny .rhead { top: 21px; width: 20px; height: 3px; border: 0; border-radius: 2px; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .rcol .rl { margin-top: 2px; }
+  .rcol .rl { font-size: .86rem; color: var(--c); }
+  .rcol.home .rl { color: #fff; }
+  .rcol .rchips { flex-direction: column; align-items: center; }
+  .rcol .rchip { max-width: 100%; }
+  @media (max-width: 720px) { .fan-src::after, .rcol::before, .rcol::after, .rhead { display: none; } .rcol { padding-top: 0; } .fan-cols { grid-template-columns: 1fr 1fr; gap: 18px 10px; margin-top: 12px; } }
+  @media (max-width: 720px) { .cxhelp { left: 12px; right: 12px; width: auto; } }
+  .headzone { position: relative; width: 420px; max-width: 100%; height: 400px; margin: 0 auto; border-radius: 50%; transition: background .2s; }
+  .headzone.over { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 65%); }
+  .ring { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; transform: translate(-50%, -50%); border-radius: 50%;
+          border: 1px dashed color-mix(in srgb, var(--pc) 45%, transparent); animation: ringspin 60s linear infinite; }
+  .ring.r2 { width: 210px; height: 210px; border-style: solid; border-color: rgba(255, 255, 255, .05); animation-duration: 90s; animation-direction: reverse; }
+  @keyframes ringspin { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
+  .core { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 2; }
+  .core .bot { --sz: 86px; } .core small { font: .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .core .cx-teach { margin-top: 6px; width: 230px; } .core .cx-teach .field { padding: 6px 10px; font-size: .82rem; }
+  .orb { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border-radius: 99px; cursor: pointer; white-space: nowrap; font-size: .82rem; font-weight: 600; color: var(--text);
+         background: color-mix(in srgb, var(--solid) 88%, transparent); border: 1px solid var(--line); box-shadow: 0 8px 20px -12px #000; transition: border-color .15s, box-shadow .15s, transform .25s; }
+  .orb span { font-size: 1rem; }
+  .orb .mv { width: 0; overflow: hidden; font-style: normal; font-size: .8rem; text-align: center; border-radius: 50%; background: var(--surface-2); transition: width .15s; }
+  .orb:hover .mv, .orb:focus-visible .mv { width: 20px; height: 20px; line-height: 20px; margin-left: 2px; }
+  .orb .mv:hover { background: var(--pc); color: #0b1024; }
+  @media (hover: none) { .orb .mv { width: 20px; height: 20px; line-height: 20px; } }
+  .headzone .orb { position: absolute; left: 50%; top: 50%; z-index: 3; animation: pop .35s cubic-bezier(.3, 1.5, .5, 1) both; animation-delay: calc(var(--i) * 40ms);
+                   transform: translate(-50%, -50%) rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); }
+  .headzone .orb:hover { z-index: 4; border-color: var(--pc); box-shadow: 0 0 18px -4px var(--pc); }
+  @keyframes pop { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+  .orb.note { border-color: rgba(167, 139, 250, .5); } .orb.mem { border-color: rgba(236, 72, 153, .45); } .orb.link { border-color: rgba(34, 211, 238, .55); }
+  .orb.teach { border-style: dashed; color: var(--muted); font-weight: 500; }
+  .orb.on, .orb[aria-pressed=true] { border-color: var(--pc); }
+  .shelf { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px auto 0; padding: 12px 14px; max-width: 760px; border-radius: 18px;
+           border: 1px dashed rgba(255, 255, 255, .1); transition: background .2s, border-color .2s; }
+  .shelf.over { border-color: var(--muted); background: rgba(255, 255, 255, .03); }
+  .shelf-l { font: .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+  .shelf small { color: var(--muted); font-size: .78rem; }
+  .orb.shelfitem { opacity: .8; } .orb.shelfitem:hover { opacity: 1; border-color: rgba(34, 211, 238, .55); }
+  .orb.addlink { border-style: dashed; color: var(--muted); font-weight: 500; }
+  .reachbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 18px auto 0; max-width: 900px; }
+  .reachbar .rlab { width: auto; font-size: 1.1rem; }
+  .rplus { padding: 4px 10px; border-radius: 99px; cursor: pointer; font-size: .78rem; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
+  .rplus:hover { color: var(--text); } .rplus.ok:hover { border-color: rgba(52, 211, 153, .6); } .rplus.no:hover { border-color: rgba(244, 63, 94, .6); }
+  .cxv .rreview { max-width: 640px; margin: 12px auto 0; align-items: center; }
+  .cxv .rreview ul { flex: 1; margin: 0; font-family: var(--mono); font-size: .78rem; }
+  .cxv .cx-read { max-width: 760px; margin: 8px auto 0; }
+  @media (max-width: 720px) { .headzone { transform: scale(.78); margin: -40px auto; } }
+  .cxwrap { display: grid; gap: 14px; padding: 0; border: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .cx { position: relative; padding: 16px 18px 18px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
+  .cx::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 3px; border-radius: 0 3px 3px 0; background: var(--k); box-shadow: 0 0 14px var(--k); }
+  .cx > header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .cx > header > div { flex: 1; min-width: 0; }
+  .cx h3 { font-size: 1rem; letter-spacing: -.01em; } .cx header small { color: var(--muted); font-size: .8rem; }
+  .cx-ico { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; font-size: 1.1rem; background: color-mix(in srgb, var(--k) 16%, transparent); }
+  .ctx.on { border-color: var(--k); background: color-mix(in srgb, var(--k) 12%, rgba(0, 0, 0, .22)); }
+  .cx-later { margin-top: 10px; } .cx-later summary { cursor: pointer; color: var(--muted); font-size: .82rem; margin-bottom: 8px; }
+  .cx-read { margin-top: 12px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--k) 40%, var(--line)); background: rgba(0, 0, 0, .25); overflow: hidden; }
+  .cx-read-h { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .cx-read-h b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cx-read-h small { color: var(--muted); }
+  .cx-read-h .btn { padding: 4px 10px; font-size: .8rem; }
+  .cx-text { max-height: 380px; overflow: auto; padding: 12px 16px; font-size: .88rem; color: #d6daf0; }
+  .memrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+  .memrow .grow { flex: 1; min-width: 0; display: grid; } .memrow small { color: var(--muted); font-size: .78rem; }
+  .memrow .btn { padding: 4px 10px; font-size: .8rem; }
+  .cx-teach { display: flex; gap: 8px; margin-top: 14px; } .cx-teach .field { flex: 1; }
+  .cx .ctx-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  .ctx.link { cursor: default; } .ctx.link .lopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; } .ctx.link button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: inherit; }
+  .ctx.link.shared { border-color: color-mix(in srgb, var(--k) 55%, transparent); }
+  .sw { display: inline-flex !important; align-items: center; gap: 7px; flex: none; font-size: .72rem; color: var(--muted) !important; white-space: nowrap; }
+  .sw i { position: relative; width: 30px; height: 17px; border-radius: 99px; background: rgba(255, 255, 255, .12); transition: background .15s; }
+  .sw i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 13px; height: 13px; border-radius: 50%; background: #cfd4ec; transition: transform .15s; }
+  .sw.on { color: var(--k) !important; } .sw.on i { background: var(--k); } .sw.on i::after { transform: translateX(13px); background: #fff; }
+  .reach { display: grid; gap: 10px; }
+  .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .rrow > small { color: var(--muted); font-size: .78rem; }
+  .rlab { width: 116px; flex: none; font: 600 .68rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .rchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 99px; font: .78rem var(--mono); max-width: 320px;
+           border: 1px solid var(--line); background: rgba(0, 0, 0, .22); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rchip.home { padding-right: 10px; border-color: color-mix(in srgb, var(--pc) 55%, transparent); }
+  .rchip.ok { border-color: rgba(52, 211, 153, .45); } .rchip.no { border-color: rgba(244, 63, 94, .5); color: #fecdd3; }
+  .rchip button { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; } .rchip button:hover { color: #fff; }
+  .rchip small { font-size: .64rem; color: var(--muted); padding-right: 4px; } .rchip.fixed { opacity: .75; }
+  .radd .field { width: 230px; padding: 4px 10px; font-size: .8rem; background: transparent; }
+  .rreview { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(52, 211, 153, .4); background: rgba(52, 211, 153, .07); }
+  .rreview .grow { flex: 1; min-width: 0; } .rreview small { display: block; color: var(--muted); font-size: .78rem; }
+  .rreview ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: .82rem; } .rreview li.add { color: #a7f3d0; } .rreview li.del { color: #fecdd3; }
+  .sharechip { padding: 5px 11px; border-radius: 99px; font-size: .8rem; cursor: pointer; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
+  .sharechip.on { color: #a5f3fc; border: 1px solid rgba(34, 211, 238, .45); background: rgba(34, 211, 238, .08); }
+  #mindPop { position: fixed; inset: 0; z-index: 29; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
+  #mindPop[hidden] { display: none; }
+  .mp-card.mind-card { width: min(560px, 100%); border-color: rgba(167, 139, 250, .45); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px #a78bfa; }
+  .mind-card .mp-ico { background: none; } .mind-card .mp-ico .bot { --sz: 34px; }
+  .mind-body { padding: 14px 16px 16px; overflow: auto; }
+  #memPop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
+  #memPop[hidden] { display: none; }
+  .mp-card { width: min(520px, 100%); max-height: 80vh; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
+             background: color-mix(in srgb, var(--solid) 97%, transparent); border: 1px solid rgba(236, 72, 153, .4); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px #ec4899;
+             animation: pop .25s ease both; }
+  .mp-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .mp-head > div { flex: 1; display: grid; } .mp-head small { color: var(--muted); font-size: .78rem; }
+  .mp-ico { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; font-size: 1.2rem; background: rgba(236, 72, 153, .14); }
+  .mp-list { overflow: auto; padding: 8px; display: grid; gap: 6px; }
+  .mp-note { border-radius: 14px; border: 1px solid transparent; }
+  .mp-note.open { border-color: rgba(236, 72, 153, .35); background: rgba(0, 0, 0, .2); }
+  .mp-row { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 10px 12px; border-radius: 14px; cursor: pointer;
+            background: none; border: 0; color: inherit; }
+  .mp-row:hover { background: rgba(255, 255, 255, .04); }
+  .mp-row em { font: normal .68rem var(--mono); color: #f9a8d4; align-self: center; }
+  .mp-row small { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; }
+  .mp-text { padding: 0 14px 8px; font-size: .86rem; color: #d6daf0; }
+  .mp-acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 0 12px 12px; font-size: .8rem; color: #fda4af; }
+  .mp-acts .btn { padding: 4px 12px; font-size: .8rem; }
+  .morb.memb { cursor: pointer; } .morb.memb:hover { border-color: #ec4899; color: #fff; }
+  .mind2 { display: grid; gap: 14px; }
+  .mjob { font-size: 1.02rem; font-weight: 600; color: #fff; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mknows { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mchip { padding: 4px 11px; border-radius: 99px; font-size: .8rem; font-weight: 600; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); color: #dfe3f7; }
+  .mchip.mem { cursor: pointer; border-color: rgba(236, 72, 153, .5); color: #fbcfe8; } .mchip.mem:hover { background: rgba(236, 72, 153, .16); }
+  .mchip.note { border-color: rgba(167, 139, 250, .5); color: #ddd6fe; } .mchip.link { border-color: rgba(34, 211, 238, .5); color: #a5f3fc; }
+  .mchip.none { color: var(--muted); font-weight: 400; border-style: dashed; }
+  .mtiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mtile { display: grid; justify-items: center; gap: 2px; padding: 14px 8px 12px; border-radius: 16px; cursor: pointer; color: inherit;
+           background: rgba(0, 0, 0, .25); border: 1px solid var(--line); transition: border-color .15s, transform .15s; }
+  .mtile:not([disabled]):hover { border-color: #a78bfa; transform: translateY(-2px); }
+  .mtile[disabled] { cursor: default; } .mtile.on { border-color: #a78bfa; background: rgba(167, 139, 250, .1); }
+  .mtiles.two { grid-template-columns: 1fr 1fr; }
+  .mtile small { display: inline-flex; align-items: center; gap: 6px; } .mtile small .star { position: static; transform: none; width: 7px; height: 7px; }
+  .mtile .mt-ico { font-size: 1.2rem; } .mtile b { font: 700 1.5rem var(--mono); color: #fff; } .mtile small { color: var(--muted); font-size: .76rem; }
+  .mbar { display: block; width: 70%; height: 5px; margin-top: 4px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .mbar i { display: block; height: 100%; background: linear-gradient(90deg, #a78bfa, #ec4899); }
+  .mfiles { display: flex; flex-wrap: wrap; gap: 5px; max-height: 180px; overflow: auto; padding: 2px; }
+  .mstatus { text-align: center; font-size: .84rem; font-weight: 600; } .mstatus.ok { color: #6ee7b7; } .mstatus.warn { color: #fda4af; }
+  .mind { display: grid; gap: 10px; }
+  .mtop { display: flex; gap: 14px; align-items: flex-start; }
+  .mtask { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .mtask small { font: .64rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .mtask b { font-size: .9rem; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mtask .mwhere { text-transform: none; letter-spacing: 0; font-size: .72rem; }
+  .mfill { flex: none; width: 150px; display: grid; gap: 4px; }
+  .mfill small { font: .64rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .mfill .bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .mfill .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a78bfa, var(--pc)); box-shadow: 0 0 10px var(--pc); }
+  .mfill b { font: .8rem var(--mono); justify-self: end; color: #dfe3f7; }
+  .msky { position: relative; height: 230px; margin: 0 auto; width: min(100%, 420px); aspect-ratio: auto;
+          background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pc) 14%, transparent), transparent 62%); border-radius: 50%; }
+  .mring { position: absolute; inset: 18% 30%; border-radius: 50%; border: 1px dashed rgba(167, 139, 250, .35); }
+  .mcore { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .mcore .bot { --sz: 56px; }
+  .star { position: absolute; width: calc(4px * var(--s, 1)); height: calc(4px * var(--s, 1)); border-radius: 50%; transform: translate(-50%, -50%); cursor: default;
+          background: rgba(200, 208, 240, .55); transition: transform .15s; }
+  .star:hover { transform: translate(-50%, -50%) scale(2.2); z-index: 2; }
+  .star.chg { background: var(--pc); box-shadow: 0 0 8px var(--pc); width: calc(6px * var(--s, 1)); height: calc(6px * var(--s, 1)); }
+  .star.scr { background: rgba(200, 208, 240, .16); width: 3px; height: 3px; }
+  .star em { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 6px; font: .64rem var(--mono); font-style: normal; color: #dfe3f7;
+             white-space: nowrap; pointer-events: none; text-shadow: 0 1px 4px #000; }
+  .star:hover em { transform: translateY(-50%) scale(.45); }
+  .star.out { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+  .star.ext { background: #34d399; }
+  .morb { position: absolute; left: 50%; top: 50%; white-space: nowrap; padding: 3px 9px; border-radius: 99px; font-size: .72rem; font-weight: 600; z-index: 3;
+          transform: translate(-50%, -50%) rotate(var(--a)) translate(62px) rotate(calc(-1 * var(--a)));
+          background: color-mix(in srgb, var(--solid) 92%, transparent); border: 1px solid rgba(167, 139, 250, .55); color: #ddd6fe; }
+  .morb.link { border-color: rgba(34, 211, 238, .55); color: #a5f3fc; } .morb.none { color: var(--muted); border-style: dashed; border-color: var(--line); }
+  .mkey { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: .76rem; color: var(--muted); }
+  .mkey span { display: inline-flex; align-items: center; gap: 6px; } .mkey .star { position: static; transform: none; width: 7px; height: 7px; }
+  .mkey .warn { color: #fda4af; } .mkey .ok { color: #6ee7b7; }
+  .mlist summary { cursor: pointer; color: var(--muted); font-size: .78rem; text-align: center; }
+  .mlist .krow { margin-top: 8px; }
+  .kgrid { display: grid; gap: 8px; }
+  .krow { display: flex; gap: 10px; align-items: baseline; } .krow > div { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+  .klab { width: 104px; flex: none; font: 600 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ktask { font-size: .86rem; color: #dfe3f7; display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .kf { font: .74rem var(--mono); padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .06); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kf.note { background: rgba(167, 139, 250, .18); color: #ddd6fe; } .kf.link { background: rgba(34, 211, 238, .14); color: #a5f3fc; }
+  .kf.outside { background: rgba(244, 63, 94, .16); color: #fecdd3; } .kf.extra { background: rgba(52, 211, 153, .14); }
+  .kfoot { font-size: .78rem; color: var(--muted); } .kwarn { color: #fda4af; } .kok { color: #6ee7b7; }
   .ctx-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .ctx-head h3 { margin: 0; font-size: 1rem; letter-spacing: -.01em; }
   .ctx-head .n { font: .72rem var(--mono); color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, transparent); border-radius: 99px; padding: 2px 8px; }
@@ -425,13 +609,19 @@
   .suggest .row .grow { flex: 1; min-width: 0; }
 
   /* composer */
-  .composer { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; display: grid; gap: 10px; margin-bottom: 8px;
-              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); position: relative; transition: border-color .15s; }
-  .composer:focus-within { border-color: color-mix(in srgb, var(--pc, var(--primary)) 60%, transparent); }
-  .composer textarea { width: 100%; min-height: 54px; resize: vertical; background: transparent; border: 0; outline: 0; font-size: 1.04rem; }
+  .composer { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 6px 6px 6px 16px; display: grid; gap: 8px; margin-bottom: 4px;
+              backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: border-color .2s, box-shadow .2s; }
+  .composer:focus-within, .composer.filled { border-color: color-mix(in srgb, var(--pc, var(--primary)) 60%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pc, var(--primary)) 12%, transparent); }
+  .composer .cline { display: flex; align-items: center; gap: 10px; }
+  .cplus { color: var(--pc, var(--primary)); font-size: 1.1rem; }
+  .composer textarea { flex: 1; min-height: 38px; max-height: 220px; padding: 7px 0; resize: none; background: transparent; border: 0; outline: 0; font-size: 1rem; line-height: 1.5; }
+  .composer .cmore { display: none; gap: 10px; padding: 0 10px 8px 0; }
+  .composer.open .cmore, .composer.filled .cmore { display: grid; }
   .composer .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .composer .hint { color: var(--muted); font-size: .8rem; margin-right: auto; }
+  .composer .hint { color: var(--muted); font-size: .78rem; }
   .composer .btn.primary { background: var(--pc, var(--primary)); color: #0b1024; }
+  .composer { position: relative; }
+  .composer.dropping .cmore { display: grid; }
   #send { position: relative; }
   .dropping { border-color: var(--primary) !important; }
   .dropping::after { content: "Drop files to upload"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; color: #fff;
@@ -456,23 +646,106 @@
   .chip.on { color: var(--text); border-color: var(--primary); }
   .chip b { color: var(--text); margin-left: 4px; font-family: var(--mono); font-size: .8rem; }
 
-  /* bot cards */
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;
-          backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transition: transform .15s, border-color .15s; }
-  .card:hover { transform: translateY(-2px); border-color: rgba(165, 180, 255, .35); }
-  .card.s-needs-you { border-color: color-mix(in srgb, var(--needs) 45%, transparent); box-shadow: 0 12px 34px -22px var(--needs); }
-  .card .top2 { display: flex; gap: 12px; align-items: center; }
+  /* ----- project page: header, tabs, lanes of bot rows ----- */
+  .page-project #crumb { display: none; }
+  .page-project:not(.ptab-bots) #composer, .page-project:not(.ptab-bots) #view { display: none; }
+  .page-project:not(.ptab-lead) #lead, .page-project:not(.ptab-flows) #flows { display: none; }
+  #pctx { display: none; } .page-project.ptab-ctx #pctx { display: block; }
+  .phead { position: relative; margin: 22px 0 18px; padding: 14px 16px 0; border-radius: 24px; border: 1px solid var(--line);
+           background: radial-gradient(60% 90% at 50% 10%, color-mix(in srgb, var(--pc) 16%, transparent), transparent 70%), var(--surface);
+           backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); overflow: hidden; }
+  .phead::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, var(--pc), transparent); opacity: .7; }
+  .prow { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; }
+  .pabout { flex: 1; min-width: 0; color: #c4c9e4; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; cursor: pointer; color: var(--muted);
+        background: rgba(0, 0, 0, .2); border: 1px solid rgba(255, 255, 255, .07); transition: color .15s, border-color .15s, background .15s; }
+  .ib:hover { color: var(--text); border-color: color-mix(in srgb, var(--pc, var(--primary)) 60%, transparent); background: color-mix(in srgb, var(--pc, var(--primary)) 14%, rgba(0, 0, 0, .2)); }
+  .ib svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ptools { display: flex; gap: 6px; }
+  /* the lead holds the project's name board */
+  .stage { display: flex; justify-content: center; margin: -6px 0 18px; }
+  .lead-me { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer; padding: 0; color: inherit; }
+  .lead-me .bot { --sz: 118px; margin-bottom: 30px; }
+  .lead-me .bot .mark { top: 0; bottom: auto; right: 2%; }
+  .lead-me small { font-size: .76rem; color: var(--muted); } .lead-me:hover small { color: var(--text); }
+  .board { position: absolute; left: 50%; top: 64%; transform: translateX(-50%) rotate(-2deg); z-index: 3; white-space: nowrap;
+           display: flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 12px; font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; color: #fff;
+           background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 30%, #141a36), color-mix(in srgb, var(--pc) 12%, #0b1024));
+           border: 1px solid color-mix(in srgb, var(--pc) 70%, transparent);
+           box-shadow: 0 10px 26px -10px #000, 0 0 22px -6px var(--pc), inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .board::before, .board::after { content: ""; position: absolute; top: -7px; width: 15px; height: 15px; border-radius: 50%;
+           background: radial-gradient(circle at 35% 30%, hsl(var(--h) var(--s) calc(var(--l) + 22%)), hsl(var(--h) var(--s) var(--l)) 60%, hsl(var(--h) var(--s) calc(var(--l) - 14%)));
+           box-shadow: 0 2px 4px rgba(0, 0, 0, .4); }
+  .board::before { left: 14px; } .board::after { right: 14px; }
+  .board.solo { position: static; transform: rotate(-1.5deg); margin: 18px 0 4px; }
+  .board.solo::before, .board.solo::after { display: none; }
+  .ptab:first-child { margin-left: auto; } .ptab:last-child { margin-right: auto; }
+  .ptabs { display: flex; gap: 2px; margin: 0 -16px; padding: 0 14px; border-top: 1px solid var(--line); overflow-x: auto; }
+  .ptab { position: relative; display: flex; align-items: center; gap: 7px; padding: 12px 14px 13px; background: none; border: 0; cursor: pointer;
+          color: var(--muted); font-weight: 500; white-space: nowrap; }
+  .ptab:hover { color: var(--text); }
+  .ptab b { font: .7rem var(--mono); color: var(--muted); background: var(--surface-2); padding: 1px 7px; border-radius: 99px; }
+  .ptab i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .ptab.on { color: var(--text); }
+  .ptab.on::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--pc); box-shadow: 0 0 12px var(--pc); }
+  .ptab.on b { color: var(--pc); background: color-mix(in srgb, var(--pc) 16%, transparent); }
+  .page-project #view { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 16px; }
+  #pTop { flex: none; margin-top: 18px; }
+  #pBody { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 34px; }
+  #pBody > .empty { flex: 1; margin-top: 18px; }
+  #search2 { width: 150px; height: 28px; padding: 2px 12px; font-size: .82rem; transition: width .2s; background: transparent; }
+  .page-project .flows > .ctx-head h3, .page-project .flows > .ctx-head .n, .context > .ctx-head h3, .context > .ctx-head .n { display: none; }
+  #search2:focus { width: 240px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chip { padding: 3px 11px; border-radius: 999px; background: transparent; border: 1px solid transparent; cursor: pointer; font-size: .8rem; color: var(--muted); }
+  .chip:hover { color: var(--text); }
+  .chip.on { color: var(--text); border-color: var(--line); background: var(--surface-2); }
+  .chip b { color: var(--text); margin-left: 5px; font-family: var(--mono); font-size: .76rem; }
+  .lane { margin-top: 22px; }
+  .lane-h { margin: 0 0 8px 6px; }
+  .lane-h button { display: inline-flex; align-items: center; gap: 9px; padding: 0; background: none; border: 0; cursor: pointer;
+                   font: 600 .7rem var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .lane-h button:hover { color: var(--text); }
+  .lane-h u { text-decoration: none; letter-spacing: .04em; text-transform: none; color: var(--c); margin-left: 4px; }
+  .lane-h i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+  .lane-h b { font-weight: 500; letter-spacing: 0; opacity: .7; }
+  .rows { display: flex; flex-direction: column; gap: 6px; }
+  .more { margin: 8px 0 0 6px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .82rem; padding: 0; }
+  .more:hover { color: var(--text); }
+  /* bots: characters in a row, name below; the details card shows on hover */
+  .rows { flex-direction: row; flex-wrap: wrap; gap: 6px 4px; }
+  .card { position: relative; width: 112px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 10px; cursor: pointer;
+          border-radius: 18px; outline: none; transition: background .15s; }
+  .card:hover, .card:focus-visible { background: color-mix(in srgb, var(--c) 9%, transparent); z-index: 5; }
+  .card .bot { --sz: 74px; }
+  .card.s-sleeping .bot { opacity: .72; }
+  .card.s-needs-you .bot::before { content: ""; position: absolute; inset: 4% -2% 10%; border-radius: 50%; box-shadow: 0 0 0 2px var(--needs), 0 0 22px var(--needs);
+          opacity: .55; animation: ping 2.2s ease-out infinite; }
+  @keyframes ping { 0% { transform: scale(.9); opacity: .7; } 100% { transform: scale(1.25); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .card.s-needs-you .bot::before { animation: none; } }
+  .cname { max-width: 100%; font-weight: 700; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card.s-sleeping .cname { color: #b9bfdc; font-weight: 600; }
+  .crole { font: .68rem var(--mono); color: var(--pc, var(--primary)); margin-top: -2px; }
+  .pop { position: absolute; top: 100%; left: 50%; width: 340px; transform: translate(-50%, -4px); padding-top: 4px; z-index: 6;
+         opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .14s, transform .14s, visibility .14s; }
+  .card:hover .pop, .card:focus-within .pop { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); }
+  .card.pop-l .pop { left: 0; transform: translate(0, -4px); } .card.pop-l:hover .pop, .card.pop-l:focus-within .pop { transform: translate(0, 0); }
+  .card.pop-r .pop { left: auto; right: 0; transform: translate(0, -4px); } .card.pop-r:hover .pop, .card.pop-r:focus-within .pop { transform: translate(0, 0); }
+  .card.pop-up .pop { top: auto; bottom: 100%; padding: 0 0 4px; }
+  .pop-in { text-align: left; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--solid) 94%, transparent); border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line));
+            box-shadow: 0 18px 40px -14px #000, 0 0 30px -18px var(--c); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .pop .pstate { color: var(--c); font-family: var(--mono); }
   .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .meta { color: var(--muted); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .meta b { color: #d6daf0; font-weight: 600; }
   .pill { margin-left: auto; font-size: .74rem; padding: 3px 10px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap; font-family: var(--mono); }
   .tag { font-size: .78rem; color: var(--muted); }
-  .snippet { color: #c4c9e4; font-size: .88rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; min-height: 3em; }
+  .snippet { color: #c4c9e4; font-size: .85rem; margin: 6px 0 10px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .snippet .you { color: var(--muted); }
-  .actions { display: flex; gap: 8px; align-items: center; }
-  .actions .btn { padding: 5px 11px; font-size: .84rem; }
-  .actions .tag { margin-left: auto; }
+  .actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .actions .btn { padding: 4px 10px; font-size: .8rem; }
+  .actions .btn.primary { background: var(--needs); color: #2a0718; border-color: transparent; }
+  @media (max-width: 720px) { .page-project #view { flex-direction: column; } #pTop { margin-top: 12px; } #pBody { display: block; } .card { width: 100px; } .card .bot { --sz: 64px; } .pop { width: min(320px, 92vw); } }
   .empty { color: var(--muted); padding: 34px; text-align: center; border: 1px dashed var(--line); border-radius: 20px; }
 
   /* ----- dot bots: 3D floating characters ----- */
@@ -547,6 +820,10 @@
   #drawer { position: fixed; inset: 0 0 0 auto; width: min(660px, 100%); background: rgba(12, 16, 36, .96); border-left: 1px solid var(--line);
             backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transform: translateX(100%); transition: transform .22s; display: flex; flex-direction: column; z-index: 10; }
   #drawer.open { transform: none; }
+  #dConfirm { display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: rgba(244, 63, 94, .1); border-bottom: 1px solid rgba(244, 63, 94, .35); }
+  #dConfirm[hidden] { display: none; }
+  #dConfirm .grow { flex: 1; min-width: 0; display: grid; gap: 2px; } #dConfirm small { color: #f3c2cc; font-size: .78rem; }
+  .btn.danger { background: #f43f5e; color: #fff; border-color: transparent; }
   #drawer .head { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #dName { cursor: text; }
   #dName:hover::after { content: " ✎"; color: var(--muted); font-weight: 400; }
@@ -629,17 +906,21 @@
     <div id="leadNote"></div>
   </section>
   <section id="flows"></section>
+  <section id="pctx"></section>
   <form class="composer" id="composer">
-    <div class="quick" id="quick"></div>
-    <textarea id="task"></textarea>
-    <div class="files" id="taskFiles"></div>
-    <div class="row">
-      <button class="btn attach" type="button" id="taskAttach" title="Attach files (or drag them here)">📎</button>
-      <input type="file" id="taskFileInput" multiple hidden>
-      <input class="field" id="name" placeholder="Bot name (optional)" style="width:190px">
-      <select class="field" id="newProject" hidden></select>
-      <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
-      <button class="btn primary" type="submit">Start bot</button>
+    <div class="cline"><span class="cplus" aria-hidden="true">＋</span><textarea id="task" rows="1"></textarea>
+      <button class="btn primary" type="submit">Start bot</button></div>
+    <div class="cmore">
+      <div class="quick" id="quick"></div>
+      <div class="files" id="taskFiles"></div>
+      <div class="row">
+        <button class="btn attach" type="button" id="taskAttach" title="Attach files (or drag them here)">📎</button>
+        <input type="file" id="taskFileInput" multiple hidden>
+        <input class="field" id="name" placeholder="Bot name (optional)" style="width:190px">
+        <select class="field" id="newProject" hidden></select>
+        <span id="shareChip"></span>
+        <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
+      </div>
     </div>
   </form>
 
@@ -670,6 +951,8 @@
 </main>
 
 <div id="scrim"></div>
+<div id="mindPop" hidden></div>
+<div id="memPop" hidden></div>
 <aside id="drawer">
   <div class="head">
     <div id="dDot"></div>
@@ -679,7 +962,15 @@
     </div>
     <select id="dProject" title="Move to project"></select>
     <button class="btn" id="dTerm">Open in terminal</button>
+    <button class="btn" id="dKnow" title="What this bot knows: notes it read, files it looked at and changed">🧠</button>
+    <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
     <button class="btn" id="dClose">✕</button>
+  </div>
+  <div id="dConfirm" hidden>
+    <div class="grow"><b id="dConfirmQ"></b><small id="dConfirmWhy"></small></div>
+    <button class="btn" type="button" id="dDelFlow" hidden>Open workflow</button>
+    <button class="btn danger" type="button" id="dDelYes">Delete forever</button>
+    <button class="btn ghost" type="button" id="dDelNo">Cancel</button>
   </div>
   <div id="msgs"></div>
   <form id="send">
@@ -871,7 +1162,8 @@ async function load() {
 // ----- render -----
 function render() {
   const r = route();
-  document.body.className = "page-" + r.page + (document.body.classList.contains("lockon") ? " lockon" : "");
+  document.body.className = "page-" + r.page + (r.page === "project" ? " ptab-" + ptabOf(proj(r.id)) : "")
+    + (document.body.classList.contains("lockon") ? " lockon" : "");
   document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" || r.page === "map" ? r.page : "home")));
   setHTML($("#logo"), masterAvatar());
 
@@ -945,7 +1237,7 @@ function renderFlowPage(id) {
   const w = flows.find(x => x.id === id);
   if (!w) { fx = null; setHTML($("#view"), `<p class="map-empty" style="padding-top:60px">This workflow is gone. <a href="#/">Back to projects</a></p>`); return; }
   if (!fx || fx.id !== id || $("#view")._html !== "fx:" + id) { fx = { id, sel: null, dirty: false, zoom: 1, hist: [], model: fxCopy(w) }; fx.w = w; fxShell(w); fxZoomTo(1); }
-  else if (!fx.dirty && !fx.drag) fx.model = fxCopy(w);
+  else if (!fx.dirty && !fx.drag && Date.now() - (fx.savedAt || 0) > 2500) fx.model = fxCopy(w);  // a load started before the last save may be stale
   fx.w = w;
   fxPaint();
 }
@@ -1097,9 +1389,9 @@ function fxChanged(repaint = true) {
   fx.dirty = true;
   if (repaint) fxPaint();
   clearTimeout(fx.saveT);
-  const id = fx.id;
+  const id = fx.id, model = fx.model;  // saved even if you leave the canvas within the half second
   fx.saveT = setTimeout(async () => {
-    try { await post("flow-save", { id, ...fx.model }); if (fx?.id === id) fx.dirty = false; }
+    try { await post("flow-save", { id, ...model }); if (fx?.id === id) { fx.dirty = false; fx.savedAt = Date.now(); } }
     catch (err) { toast(err.message, true); if (fx?.id === id) fx.dirty = false; }
     load();
   }, 500);
@@ -1263,7 +1555,7 @@ function fxUseTemplate(i) {
   const key = x => typeof x === "number" ? ids[x] : x;
   fx.model.edges = t.edges.map(([f, to, context]) => ({ id: key(f) + "-" + key(to), from: key(f), to: key(to), context, passReply: true, when: "always", match: "", approve: false }));
   fx.tpl = null; fx.sel = null; fx.panelKey = null;
-  fxTidy(false); fxChanged(); setTimeout(fxFit, 50);
+  fxTidy(false); fxChanged(); setTimeout(() => fx && fxFit(), 50);
 }
 // "Ready to run?": what's missing before Run
 function fxChecks() {
@@ -1359,7 +1651,7 @@ function fxPanel() {
 }
 function fxPanelInput(e) {
   const k = e.target.dataset.fx;
-  if (!k || !fx.sel) return;
+  if (!fx || !k || !fx.sel) return;  // a late change event after leaving the canvas
   const item = fx.sel.node ? fxNode(fx.sel.node) : fx.model.edges.find(x => x.id === fx.sel.edge);
   if (!item) return;
   item[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
@@ -1444,63 +1736,90 @@ async function renderWelcome(pulse) {
   tickTimes();
 }
 
+// A project page shows one layer at a time: a slim header (name, live counts, the lead's latest word),
+// tabs (Bots · Ask the lead · Workflows · Context), then that tab. Bots sit in lanes by state.
+const ptabs = JSON.parse(localStorage.getItem("blip:ptabs") || "{}");
+const ptabOf = p => p.id === "other" ? "bots" : (ptabs[p.id] || "bots");
+function setPtab(id, t) {
+  if (t === "ctx") loadContext(id);
+  ptabs[id] = t; localStorage.setItem("blip:ptabs", JSON.stringify(ptabs)); render();
+  if (t === "lead") setTimeout(() => $("#leadAsk").focus({ preventScroll: true }), 0);
+}
+const LANES = [["needs-you", "Needs you"], ["working", "Working"], ["done", "Done"], ["awake", "Open"], ["sleeping", "Earlier"]];
+let showEarlier = false, shareCtx = true;
+
 function renderProject(p) {
   const list = bots.filter(b => b.project === p.id);
   $("#crumbName").textContent = `${p.icon} ${p.name}`;
   $("#newProject").value = p.id;
-  $("#task").placeholder = `New job for ${p.name}… the bot starts in ${short(p.path || p.folder)}`;
+  $("#task").placeholder = `New job for ${p.name}…`;
   $("#composer").style.setProperty("--pc", p.color);
   setHTML($("#quick"), (p.tasks || []).map(t => `<button type="button" data-quick="${esc(t)}">${esc(t.length > 60 ? t.slice(0, 57) + "…" : t)}</button>`).join(""));
   updateHint();
+  const shared = (p.links || []).filter(l => l.share);
+  setHTML($("#shareChip"), shared.length ? `<button type="button" class="sharechip ${shareCtx ? "on" : ""}" data-sharectx
+    title="${esc(shared.map(l => l.label).join(", "))}">🔗 ${shareCtx ? `Gets ${plural(shared.length, "shared link")}` : "No shared links"}</button>` : "");
   setHTML($("#hero"), hero(p, list));
+  setHTML($("#pctx"), context(p));
   const q = ($("#search2")?.value || "").toLowerCase();
   const shownAll = list.filter(b => !q || matchText(b).includes(q));
   const counts = { all: shownAll.length };
   shownAll.forEach(b => counts[b.state] = (counts[b.state] || 0) + 1);
   const shown = shownAll.filter(b => filter === "all" || b.state === filter);
-  const chips = `<div class="chips">${["all", ...Object.keys(STATES)].filter(k => k === "all" || counts[k])
-    .map(k => `<span class="chip ${filter === k ? "on" : ""}" data-f="${k}">${k === "all" ? "All" : STATES[k].label}<b>${counts[k] || 0}</b></span>`).join("")}</div>`;
-  const groups = [["Active", shown.filter(active)], ["Earlier", shown.filter(b => !active(b))]];
-  const body = groups.filter(([, g]) => g.length).map(([t, g]) =>
-    `<div class="sec"><h2>${t}</h2><small>${g.length}</small></div><div class="grid">${g.map(b => card(b)).join("")}</div>`).join("")
-    || `<div class="empty" style="margin-top:16px">${q ? "No bots match." : "No bots here yet. Give this project its first job above."}</div>`;
+  const anyActive = shown.some(active);
+  const body = LANES.map(([s, label]) => {
+    let g = shown.filter(b => b.state === s).sort((a, b) => b.updated - a.updated);
+    if (!g.length) return "";
+    const total = g.length, fold = s === "sleeping" && anyActive && !showEarlier && !q && total > 8;
+    if (fold) g = g.slice(0, 8);
+    const focus = filter === s;
+    return `<section class="lane" style="--c:${STATES[s].c}"><h2 class="lane-h"><button type="button" data-f="${focus ? "all" : s}"
+      title="${focus ? "Show every lane" : "Show only this lane"}"><i></i>${label}<b>${total}</b>${focus ? `<u>show all ✕</u>` : ""}</button></h2>
+      <div class="rows">${g.map(b => card(b)).join("")}</div>
+      ${fold ? `<button class="more" type="button" data-earlier>Show ${total - 8} more</button>` : ""}</section>`;
+  }).join("") || `<div class="empty">${q ? "No bots match." : filter !== "all" ? `None left here. <button class="more" type="button" data-f="all">Show all</button>` : "No bots here yet. Give this project its first job above."}</div>`;
   // keep the search box (and its focus) alive between refreshes
-  if (!$("#search2")) setHTML($("#view"), `<div id="pTop"></div><div id="pBody"></div>`);
-  if (!$("#pTop")) setHTML($("#view"), `<div id="pTop"></div><div id="pBody"></div>`);
-  if (!$("#search2")) $("#pTop").innerHTML = `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div id="pChips" style="flex:1"></div>
-      <input id="search2" class="field" style="margin-top:26px;width:240px" placeholder="Search this project…"></div>`;
-  setHTML($("#pChips"), chips);
+  if (!$("#search2") || !$("#pTop")) setHTML($("#view"), `<div id="pTop"><input id="search2" class="field" placeholder="Search…" aria-label="Search this project"></div><div id="pBody"></div>`);
+  $("#pTop").hidden = list.length < 3 && !q;  // nothing to search among one or two bots
   setHTML($("#pBody"), body);
 }
 
+const ICON = {
+  folder: `<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`,
+  term: `<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M12.5 15H17"/></svg>`,
+  gear: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
+  back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
+};
 function hero(p, list) {
   const n = s => list.filter(b => b.state === s).length;
-  const last = list.length ? `<span data-t="${Math.max(...list.map(b => b.updated))}"></span>` : "never";
-  const crew = [...list].sort((a, b) => (active(b) - active(a)) || b.updated - a.updated).slice(0, 5);
-  const links = [
-    p.id !== "other" ? `<button class="btn" data-open="${esc(p.path)}">📂 Open folder</button>` : "",
-    p.id !== "other" ? `<button class="btn" data-pterm="${esc(p.id)}">⌨️ Claude in terminal</button>` : "",
-    p.id !== "other" ? `<button class="btn ghost" data-editproject="${esc(p.id)}" style="margin-left:auto">⚙️ Edit project</button>` : "",
-  ].join("");
-  return `<section class="hero" style="--pc:${esc(p.color)}">
-    <div class="hero-grid">
-      <div>
-        <h1>${esc(p.icon)} ${esc(p.name)}</h1>
-        <div class="about">${esc(p.about || "")}</div>
-        <div class="path mono">${esc(short(p.path || p.folder))}</div>
-        <div class="stats">
-          <div class="stat"><b>${list.length}</b><span>bot${list.length === 1 ? "" : "s"}</span></div>
-          ${n("working") ? `<div class="stat w"><b>${n("working")}</b><span>working</span></div>` : ""}
-          ${n("needs-you") ? `<div class="stat n"><b>${n("needs-you")}</b><span>need you</span></div>` : ""}
-          ${n("done") ? `<div class="stat d"><b>${n("done")}</b><span>done</span></div>` : ""}
-          <div class="stat"><b style="font-size:.95rem;padding-top:5px">${last}</b><span>last activity</span></div>
-        </div>
-      </div>
-      ${p.id === "other" ? `<div class="crew">${crew.map(b => `<div class="member" data-id="${b.sessionId}" title="${esc(botName(b))}: ${esc(b.title)}">${avatar(b)}<small>${esc(botName(b))}</small></div>`).join("")}</div>`
-        : `<div class="lead-me">${leadAvatar(p.id)}<small><b>${esc(leadName(p.id))}</b> · project lead</small></div>`}
+  const other = p.id === "other";
+  const tools = other ? "" : `<div class="ptools">
+      <button class="ib" type="button" data-open="${esc(p.path)}" title="Open the folder">${ICON.folder}</button>
+      <button class="ib" type="button" data-pterm="${esc(p.id)}" title="Open Claude in a terminal here">${ICON.term}</button>
+      <button class="ib" type="button" data-editproject="${esc(p.id)}" title="Edit project: name, notes, links">${ICON.gear}</button></div>`;
+  const board = `<div class="board"><span>${esc(p.icon)}</span>${esc(p.name)}</div>`;
+  // The lead holds the project's name board; the board floats with it. Click the lead to ask it something.
+  const stage = other ? `<div class="stage"><div class="board solo">${esc(p.icon)} ${esc(p.name)}</div></div>`
+    : `<div class="stage"><button class="lead-me" type="button" data-ptab="lead" title="Ask ${esc(leadName(p.id))}, the lead of this project">
+        ${leadAvatar(p.id).replace('<div class="float">', '<div class="float">' + board)}
+        <small>${esc(leadName(p.id))} · project lead</small></button></div>`;
+  const tab = ptabOf(p), mine = flows.filter(w => w.project === p.id);
+  const ctxN = (p.hasClaudeMd ? 1 : 0) + (p.links || []).length;
+  const tabs = other ? "" : `<nav class="ptabs" role="tablist">${[
+      ["bots", "Bots", list.length, n("needs-you") ? "var(--needs)" : n("working") ? "var(--working)" : ""],
+      ["lead", "Ask " + leadName(p.id), 0, leads[p.id]?.busy ? "var(--working)" : ""],
+      ["flows", "Workflows", mine.length, mine.some(w => FLOW_LIVE.includes(w.status)) ? "var(--working)" : ""],
+      ["ctx", "Context", ctxN, ""],
+    ].map(([k, l, c, dot]) => `<button class="ptab ${tab === k ? "on" : ""}" type="button" role="tab" aria-selected="${tab === k}" data-ptab="${k}">${esc(l)}${c ? `<b>${c}</b>` : ""}${dot ? `<i style="--c:${dot}"></i>` : ""}</button>`).join("")}</nav>`;
+  return `<section class="phead" style="--pc:${esc(p.color)}">
+    <div class="prow">
+      <a class="ib back" href="#/" title="All projects">${ICON.back}</a>
+      <div class="pabout" title="${esc(short(p.path || p.folder))}">${esc(p.about || short(p.path || p.folder))}</div>
+      ${tools}
     </div>
-    <div class="links">${links}</div>
-  </section>${context(p)}`;
+    ${stage}
+    ${tabs}
+  </section>`;
 }
 
 // The project's context: its notes (CLAUDE.md) and quick links, as tiles of their own under the hero.
@@ -1517,42 +1836,220 @@ function contextItem(target, p) {
   const base = [p.folder, short(p.path || "")].find(b => b && target.startsWith(b.replace(/\/+$/, "") + "/"));
   return { icon: ext ? (EXT_ICON[ext] || "📄") : "📁", kind: ext ? ext.toUpperCase() : "Folder", where: base ? target.slice(base.replace(/\/+$/, "").length + 1) : short(target) };
 }
+// The Context tab answers three questions, one panel each: what every bot reads (notes, memory), which links
+// bots get, and where bots may go. Data comes from /api/context when the tab is open.
+const ctxData = {}, ctxReach = {};   // per project: what the server said; your unsaved reach changes
+let ctxOpen = null;                  // the note or memory list shown in the reader: { project, path } or { project, memory: true }
+async function loadContext(pid) {
+  try { const r = await fetch("/api/context?project=" + encodeURIComponent(pid)); if (r.ok) { ctxData[pid] = await r.json(); render(); } } catch {}
+}
+const NOTE_LABEL = { project: "Project notes", local: "Your private notes", above: "Notes from a folder above", global: "Your notes for every project", rule: "Rule", folder: "Folder notes" };
+const relTo = (base, f) => f.startsWith(base + "/") ? f.slice(base.length + 1) : short(f);
+// Context as a picture: a bot's head. Everything inside the ring goes into every bot of this project
+// (notes, memory, links you share); links on the shelf below are only for you. Click or drag a link to move it.
+let ctxTeach = false, ctxAdd = null, ctxHelp = !localStorage.getItem("blip:ctxhelp");  // the guide shows until "Got it"  // the teach box is open; which reach input is open ("dirs" / "deny")
+const short1 = t => t.length > 22 ? t.slice(0, 20) + "…" : t;
 function context(p) {
-  const items = [
-    ...(p.hasClaudeMd ? [{ label: "Project notes", target: (p.path || "") + "/CLAUDE.md", icon: "📒", kind: "Notes", where: "CLAUDE.md" }] : []),
-    ...(p.links || []).map(l => ({ label: l.label, target: l.target, ...contextItem(l.target, p) })),
-  ];
   if (p.id === "other") return "";
-  const tiles = items.map(i => `<button class="ctx" data-open="${esc(i.target)}" title="${esc(i.target)}">
-      <span class="ico">${i.icon}</span>
-      <span class="txt"><b>${esc(i.label)}</b><small><em>${esc(i.kind)}</em>${esc(i.where)}</small></span>
-      <span class="go">↗</span></button>`).join("");
-  return `<section class="context" style="--pc:${esc(p.color)}">
-    <div class="ctx-head"><h3>Context</h3><span class="n">${items.length}</span>
-      <span class="hint">Notes and links for this project</span>
-      <button class="btn ghost" data-editproject="${esc(p.id)}">＋ Add link</button></div>
-    ${items.length ? `<div class="ctx-grid">${tiles}</div>` : `<div class="ctx-empty">No notes or links yet. Add past papers, docs or websites you use for this project.</div>`}
+  const d = ctxData[p.id];
+  if (!d) { if (ptabOf(p) === "ctx") loadContext(p.id); return `<section class="context"><div class="ctx-empty">…</div></section>`; }
+  const notes = d.notes.filter(n => n.when === "start"), mem = d.memory.files.filter(f => !f.index), links = p.links || [];
+  const inside = [
+    ...notes.map(n => ({ cls: "note", icon: n.kind === "global" ? "🌐" : n.kind === "rule" ? "📏" : "📒", label: n.kind === "project" ? "Notes" : NOTE_LABEL[n.kind] || "Notes",
+      tip: `${n.path} · ${n.lines} lines · click to read`, attr: `data-ctxread="${esc(n.path)}"` })),
+    ...(d.memory.enabled ? [{ cls: "mem", icon: "🧠", label: `Memory${mem.length ? " · " + mem.length : ""}`, tip: "What bots wrote down to remember · click to see", attr: "data-ctxmem" }] : []),
+    ...links.filter(l => l.share).map(l => ({ cls: "link", icon: contextItem(l.target, p).icon, label: short1(l.label), tip: `${l.label} → ${l.target} · click to open, drag out to keep it for you only`,
+      attr: `data-open="${esc(l.target)}" data-drag="${esc(l.target)}" draggable="true"`, move: `<i class="mv" data-ctxshare="${esc(l.target)}" title="Keep it for you only">↓</i>` })),
+    { cls: "teach", icon: "＋", label: "Teach", tip: "Add a line every bot here will read (saved in CLAUDE.md)", attr: "data-ctxteachopen" },
+  ];
+  const n = inside.length, R = 150;
+  const orbit = inside.map((it, i) => {
+    const a = -90 + 360 * i / n;
+    return `<button type="button" class="orb ${it.cls}" style="--a:${a}deg;--r:${R}px;--i:${i}" title="${esc(it.tip)}" ${it.attr}><span>${it.icon}</span>${esc(it.label)}${it.move || ""}</button>`;
+  }).join("");
+  const shelf = links.filter(l => !l.share).map(l => `<button type="button" class="orb shelfitem" draggable="true" data-open="${esc(l.target)}" data-drag="${esc(l.target)}"
+      title="${esc(l.label)} → ${esc(l.target)} · click to open, drag into the head to give it to every bot"><span>${contextItem(l.target, p).icon}</span>${esc(short1(l.label))}<i class="mv" data-ctxshare="${esc(l.target)}" title="Give it to every bot">↑</i></button>`).join("");
+  const bot = avatar({ sessionId: "ctx-" + p.id, project: p.id, state: "awake" });
+  const help = ctxHelp ? `<div class="cxhelp">
+      <div><b>1</b> Inside the circle: what <u>every new bot</u> in this project knows before you say a word.</div>
+      <div><b>2</b> Your private links. <u>Drag one up</u> into the circle and every bot gets it.</div>
+      <div><b>3</b> Where bots may look on your computer.</div>
+      <button class="btn primary" type="button" data-ctxhelp="0">Got it</button></div>` : "";
+  return `<section class="context cxv" style="--pc:${esc(p.color)}">
+    <button class="cxq" type="button" data-ctxhelp="1" title="How this works">?</button>
+    ${help}
+    <div class="step"><b>1</b> Every bot knows</div>
+    <div class="headzone" data-ctxdrop="in" title="">
+      <div class="ring"></div><div class="ring r2"></div>
+      <div class="core">${bot}<small>a new bot</small>
+        ${ctxTeach ? `<form class="cx-teach" data-ctxteach="${esc(p.id)}"><input class="field" name="t" maxlength="500" placeholder="e.g. Always use SI units" autofocus><button class="btn primary" type="submit">Teach</button></form>` : ""}</div>
+      ${orbit}
+    </div>
+    ${reader(p, d)}
+    <div class="step"><b>2</b> Only you <small>drag ↑ to share</small></div>
+    <div class="shelf" data-ctxdrop="out">${shelf || `<small>no private links</small>`}
+      <button type="button" class="orb addlink" data-editproject="${esc(p.id)}" title="Add a link"><span>＋</span>link</button></div>
+    ${reachSec(p, d)}
   </section>`;
 }
 
-const plain = t => t.replace(/```[\s\S]*?```/g, " ").replace(/\|?\s*:?-{2,}:?\s*/g, " ").replace(/[*`#>|]+/g, " ").replace(/\s+/g, " ").trim();
-function card(b, showProject) {
-  const st = STATES[b.state], bg = b.live?.kind === "background", p = proj(b.project);
-  const snippet = b.lastReply ? esc(plain(b.lastReply)) : `<span class="you">You: ${esc(b.lastPrompt)}</span>`;
-  return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}">
-    <div class="top2">${avatar(b)}
-      <div style="min-width:0"><div class="name">${esc(b.title)}</div>
-      <div class="meta"><b>${esc(botName(b))}</b> · ${b.flow ? `<span class="flowtag">⇄ ${esc(b.flow.role)}</span>` : botTrait(b)} · <span data-t="${b.updated}"></span></div></div>
-      <span class="pill">${st.label}</span></div>
-    <div class="snippet">${snippet}</div>
-    <div class="actions">
-      <button class="btn" data-a="chat">Chat</button>
-      <button class="btn" data-a="terminal">Terminal</button>
-      ${bg && b.state !== "done" ? `<button class="btn" data-a="stop">Stop</button>` : ""}
-      ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
-      ${showProject ? `<span class="tag">${esc(p.icon)} ${esc(p.name)}</span>` : `<span class="tag">${plural(b.turns, "message")}</span>`}
-    </div></div>`;
+function reader(p, d) {
+  if (!ctxOpen || ctxOpen.project !== p.id) return "";
+  if (ctxOpen.memory) {
+    const files = d.memory.files.filter(f => !f.index);
+    return `<div class="cx-read"><div class="cx-read-h"><b>🧠 Memory</b><small class="mono">${esc(short(d.memory.dir))}</small><button class="btn ghost" data-ctxclose>✕</button></div>
+      ${files.length ? files.map(f => `<div class="memrow"><div class="grow"><b>${esc(f.title)}</b><small>${esc(f.description || f.name)}</small></div>
+        <button class="btn ghost" data-ctxread="${esc(f.path)}">Read</button>
+        <button class="btn ghost" data-ctxforget="${esc(f.name)}">Forget</button></div>`).join("")
+        : `<div class="ctx-empty">Nothing remembered yet. Bots write notes here when they learn something worth keeping about this project.</div>`}</div>`;
+  }
+  const inProject = ctxOpen.path.startsWith(d.path + "/");
+  return `<div class="cx-read"><div class="cx-read-h"><b>${esc(relTo(d.path, ctxOpen.path))}</b>
+      ${inProject ? `<button class="btn ghost" data-open="${esc(ctxOpen.path)}">Open in editor</button>` : ""}<button class="btn ghost" data-ctxclose>✕</button></div>
+    <div class="cx-text">${ctxOpen.text == null ? "Loading…" : fmt(ctxOpen.text)}</div></div>`;
 }
+
+// Where bots can go: the project folder, extra folders, blocked paths, approvals given before.
+// Only the project's local Claude settings are changed here, after you review the change.
+function reachSec(p, d) {
+  const r = d.reach, mine = ctxReach[p.id] || null;
+  const local = k => r[k].filter(x => x.source === "local").map(x => x.value);
+  const cur = mine || { dirs: local("dirs"), deny: local("deny"), allow: local("allow") };
+  const fixed = k => r[k].filter(x => x.source !== "local");
+  const nice = v => short(v.replace(/^(Read|Edit)\((.*)\)$/, "$2").replace(/\/\*\*$/, "").replace(/^\.\//, "").replace(/^\/\//, "/"));
+  const tipOf = { dirs: "may also read this folder", deny: "blocked: bots can't read this", allow: "approved before (don't ask again)" };
+  const cls = { dirs: "ok", deny: "no", allow: "" };
+  const chip = (k, v) => `<span class="rchip ${cls[k]}" title="${esc(v)} · ${tipOf[k]}">${esc(nice(v))}<button type="button" data-rdel="${k}" data-v="${esc(v)}" title="Remove">✕</button></span>`;
+  const fixedChip = (k, x) => `<span class="rchip ${cls[k]} fixed" title="${esc(x.value)} · ${tipOf[k]} · set in ${x.source === "you" ? "your Claude settings" : "the project's shared settings"}">${esc(nice(x.value))}</span>`;
+  const changes = mine ? ["dirs", "deny", "allow"].flatMap(k => [
+    ...cur[k].filter(v => !local(k).includes(v)).map(v => `<li class="add">+ ${esc(v)}</li>`),
+    ...local(k).filter(v => !cur[k].includes(v)).map(v => `<li class="del">− ${esc(v)}</li>`)]) : [];
+  const adder = k => ctxAdd === k
+    ? `<form class="radd" data-radd="${k}"><input class="field" name="v" autofocus placeholder="${k === "dirs" ? "~/datasets" : "secrets/ or ~/.ssh"}"></form>`
+    : `<button type="button" class="rplus ${cls[k]}" data-raddopen="${k}" title="${k === "dirs" ? "Let bots read another folder" : "Block a file or folder"}">＋ ${k === "dirs" ? "folder" : "block"}</button>`;
+  // A fan: curved arrows from the bots to each place, side by side. Blocked ends in a bar instead of a head.
+  const list = k => fixed(k).map(x => fixedChip(k, x)).join("") + cur[k].map(v => chip(k, v)).join("");
+  const cols = [
+    ["Works here", "home", `<span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">${esc(short(d.path))}</span>`],
+    ["Can also read", "dirs", list("dirs") + adder("dirs")],
+    ["Blocked", "deny", list("deny") + adder("deny")],
+    ...(r.allow.length ? [["Approved before", "allow", list("allow")]] : []),
+  ];
+  const n = cols.length, COLOR = { home: "var(--pc)", dirs: "#34d399", deny: "#f43f5e", allow: "#9aa3c7" };
+  return `<div class="step"><b>3</b> Bots can go</div>
+  <div class="fan">
+    <div class="fan-src">bots</div>
+    <div class="fan-cols" style="--n:${n}">${cols.map(([label, k, inner]) => `<div class="rcol ${k}" style="--c:${COLOR[k]}">
+      <span class="rhead"></span><b class="rl">${label}</b><div class="rchips">${inner}</div></div>`).join("")}</div>
+  </div>
+  ${changes.length ? `<div class="rreview"><ul title="Will be written to ${esc(short(r.file))}">${changes.join("")}</ul>
+    <button class="btn primary" type="button" data-rsave="${esc(p.id)}" title="Write to ${esc(short(r.file))}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}`;
+}
+// "secrets/" → Read(./secrets/**), "~/.ssh" → Read(~/.ssh/**), "/etc/x.txt" → Read(//etc/x.txt)
+function blockRule(t) {
+  t = t.trim().replace(/\/+$/, ""); if (!t) return "";
+  const file = /\.[A-Za-z0-9]{1,6}$/.test(t.split("/").pop()) && !t.split("/").pop().startsWith(".");
+  const base = t.startsWith("~/") || t === "~" ? t : t.startsWith("/") ? "/" + t : t.startsWith("./") ? t : "./" + t;
+  return `Read(${base}${file ? "" : "/**"})`;
+}
+
+const plain = t => t.replace(/```[\s\S]*?```/g, " ").replace(/\|?\s*:?-{2,}:?\s*/g, " ").replace(/[*`#>|]+/g, " ").replace(/\s+/g, " ").trim();
+function card(b) {  // a bot as a character with its name; hover (or focus) shows what it's doing and its buttons
+  const st = STATES[b.state], bg = b.live?.kind === "background", needs = b.state === "needs-you";
+  const snippet = b.lastReply ? esc(plain(b.lastReply)) : `<span class="you">You: ${esc(b.lastPrompt)}</span>`;
+  return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}" tabindex="0">
+    ${avatar(b)}
+    <div class="cname">${esc(botName(b))}</div>
+    ${b.flow ? `<div class="crole">⇄ ${esc(b.flow.role)}</div>` : ""}
+    <div class="pop"><div class="pop-in">
+      <div class="name">${esc(b.title)}</div>
+      <div class="meta"><span class="pstate">${st.label}</span> · ${botTrait(b)} · <span data-t="${b.updated}"></span> · ${plural(b.turns, "message")}</div>
+      <div class="snippet">${snippet}</div>
+      <div class="actions">
+        <button class="btn ${needs ? "primary" : ""}" data-a="chat">${needs ? "Reply" : "Chat"}</button>
+        <button class="btn" data-a="terminal">Terminal</button>
+        ${bg && b.state !== "done" ? `<button class="btn" data-a="stop">Stop</button>` : ""}
+        ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
+      </div></div></div></div>`;
+}
+function reachDraft(pid) {
+  if (!ctxReach[pid]) { const r = ctxData[pid].reach, local = k => r[k].filter(x => x.source === "local").map(x => x.value);
+    ctxReach[pid] = { dirs: local("dirs"), deny: local("deny"), allow: local("allow") }; }
+  return ctxReach[pid];
+}
+document.addEventListener("submit", async e => {
+  const teach = e.target.closest("[data-ctxteach]"), add = e.target.closest("[data-radd]");
+  if (!teach && !add) return;
+  e.preventDefault();
+  const pid = route().id, v = e.target.elements[teach ? "t" : "v"].value.trim(); if (!v) return;
+  if (teach) { try { toast(await post("context-note", { project: pid, text: v })); ctxTeach = false; ctxOpen = null; loadContext(pid); load(); } catch (err) { toast(err.message, true); } return; }
+  const kind = add.dataset.radd, cur = reachDraft(pid), val = kind === "deny" ? blockRule(v) : v.replace(/\/+$/, "");
+  if (val && !cur[kind].includes(val)) cur[kind].push(val);
+  ctxAdd = null; render();
+});
+// Drag a link into the head to share it with every bot, or onto the shelf to keep it for you.
+document.addEventListener("dragstart", e => { const el = e.target.closest?.("[data-drag]"); if (el) e.dataTransfer.setData("text/blip-link", el.dataset.drag); });
+document.addEventListener("dragover", e => { const z = e.target.closest?.("[data-ctxdrop]"); if (z && e.dataTransfer.types.includes("text/blip-link")) { e.preventDefault(); z.classList.add("over"); } });
+document.addEventListener("dragleave", e => e.target.closest?.("[data-ctxdrop]")?.classList.remove("over"));
+document.addEventListener("drop", async e => {
+  const z = e.target.closest?.("[data-ctxdrop]"), target = e.dataTransfer.getData("text/blip-link"); if (!z || !target) return;
+  e.preventDefault(); z.classList.remove("over");
+  const r = route(), l = (proj(r.id).links || []).find(x => x.target === target), share = z.dataset.ctxdrop === "in";
+  if (!l || !!l.share === share) return;
+  try { toast(await post("context-share", { project: r.id, target, share })); l.share = share; render(); load(); } catch (err) { toast(err.message, true); }
+});
+// Memory pop-up: only the memory notes bots wrote down, shown when you ask. Click a note to read it; Forget deletes it.
+let memState = null;  // { dir, files, open: name, confirm: name }
+async function openMemory(dir) {
+  memState = { dir, files: null };
+  paintMemory();
+  try { const r = await fetch("/api/memory?dir=" + encodeURIComponent(dir)), m = await r.json(); if (!r.ok) throw new Error(m.error); if (memState?.dir === dir) { memState.files = m.files; paintMemory(); } }
+  catch (e) { if (memState) { memState.error = e.message; paintMemory(); } }
+}
+function closeMemory() { memState = null; $("#memPop").hidden = true; }
+const MEMTYPE = { user: "about you", feedback: "how you like it", project: "about the work", reference: "where to look" };
+function paintMemory() {
+  const m = memState, el = $("#memPop"); if (!m) return closeMemory();
+  el.hidden = false;
+  const notes = m.files || [];
+  el.innerHTML = `<div class="mp-card" role="dialog" aria-label="Memory">
+    <div class="mp-head"><span class="mp-ico">🧠</span><div><b>Memory</b><small>${m.files ? plural(notes.length, "thing") + " bots remember here" : "…"}</small></div>
+      <button class="btn ghost" type="button" data-memclose>✕</button></div>
+    ${m.error ? `<div class="ctx-empty">${esc(m.error)}</div>` : !m.files ? "" : !notes.length ? `<div class="ctx-empty">Nothing remembered yet.</div>`
+      : `<div class="mp-list">${notes.map(f => `<div class="mp-note ${m.open === f.name ? "open" : ""}">
+        <button type="button" class="mp-row" data-memopen="${esc(f.name)}"><b>${esc(f.title)}</b>${f.type && MEMTYPE[f.type] ? `<em>${MEMTYPE[f.type]}</em>` : ""}
+          <small>${esc(f.description)}</small></button>
+        ${m.open === f.name ? `<div class="mp-text">${fmt(f.text || "")}</div>
+          <div class="mp-acts">${m.confirm === f.name ? `<span>Forget this for every bot?</span><button class="btn danger" type="button" data-memforget="${esc(f.name)}">Forget</button><button class="btn ghost" type="button" data-memkeep>Keep</button>`
+            : `<button class="btn ghost" type="button" data-memask="${esc(f.name)}">Forget…</button>`}</div>` : ""}
+      </div>`).join("")}</div>`}
+  </div>`;
+}
+$("#memPop").addEventListener("click", async e => {
+  const t = e.target.closest.bind(e.target);
+  if (e.target === $("#memPop") || t("[data-memclose]")) return closeMemory();
+  if (t("[data-memopen]")) { const n = t("[data-memopen]").dataset.memopen; memState.open = memState.open === n ? null : n; memState.confirm = null; return paintMemory(); }
+  if (t("[data-memask]")) { memState.confirm = t("[data-memask]").dataset.memask; return paintMemory(); }
+  if (t("[data-memkeep]")) { memState.confirm = null; return paintMemory(); }
+  if (t("[data-memforget]")) {
+    const name = t("[data-memforget]").dataset.memforget;
+    try { toast(await post("memory-forget", { dir: memState.dir, name })); memState.files = memState.files.filter(f => f.name !== name); memState.open = memState.confirm = null; paintMemory();
+      const r = route(); if (r.page === "project" && ctxData[r.id]) loadContext(r.id); } catch (err) { toast(err.message, true); }
+  }
+});
+// Esc closes the top pop-up only (not the chat behind it)
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || (!memState && $("#mindPop").hidden)) return;
+  e.stopPropagation(); if (memState) closeMemory(); else closeMind();
+}, true);
+// Keep a bot's hover card inside the window: near an edge it opens toward the middle.
+document.addEventListener("pointerover", e => {
+  const c = e.target.closest?.(".rows .card"); if (!c) return;
+  const r = c.getBoundingClientRect(), half = 170;
+  c.classList.toggle("pop-l", r.left + r.width / 2 - half < 8);
+  c.classList.toggle("pop-r", r.left + r.width / 2 + half > innerWidth - 8);
+  c.classList.toggle("pop-up", r.bottom + 230 > innerHeight && r.top > 260);
+});
 
 // ----- the void: ask the master bot, and find bots instantly while typing -----
 const matchText = b => (b.title + " " + b.cwd + " " + b.lastPrompt + " " + b.lastReply + " " + botName(b) + " " + proj(b.project).name).toLowerCase();
@@ -1697,6 +2194,7 @@ function autosize() { const t = $("#ask"); t.style.height = "44px"; t.style.heig
 const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
+  $("#dConfirm").hidden = true; closeMind();
   openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
@@ -1772,6 +2270,7 @@ function updateHint() {
     : `Drop files here or click 📎 · saved in ${uploadDir(p)} · Ctrl+Enter to start`;
 }
 function renderFiles(list, el) {
+  if (list === taskFiles) $("#composer").classList.toggle("filled", !!$("#task").value.trim() || list.length > 0);
   el.innerHTML = list.map((f, i) => `<span class="file ${f.error ? "err" : ""}" title="${esc(f.error || f.fullPath || f.name)}">
     📄 <span class="fn">${esc(f.name)}</span><span class="sz">${f.error ? "failed" : f.done ? fmtSize(f.size) : Math.round(f.progress * 100) + "%"}</span>
     <button type="button" data-rm="${i}" title="Remove from this message (the file stays in the folder)">✕</button>
@@ -1826,7 +2325,7 @@ window.addEventListener("dragover", e => e.preventDefault());
 window.addEventListener("drop", e => e.preventDefault());
 $("#quick").addEventListener("click", e => {
   const t = e.target.closest("[data-quick]"); if (!t) return;
-  const box = $("#task"); box.value = box.value.trim() ? `${box.value.trim()}\n${t.dataset.quick}` : t.dataset.quick; box.focus();
+  const box = $("#task"); box.value = box.value.trim() ? `${box.value.trim()}\n${t.dataset.quick}` : t.dataset.quick; box.focus(); composerSize();
 });
 
 // ----- project editor -----
@@ -1875,6 +2374,8 @@ document.addEventListener("click", async e => {
   const t = e.target.closest.bind(e.target);
   if (t("[data-newproject]")) return openProjectEditor(null);
   if (t("[data-suggest]")) { const el = t("[data-suggest]"); return openProjectEditor(null, { folder: el.dataset.suggest, name: el.dataset.sname }); }
+  if (t(".mv[data-ctxshare]")) { const r = route(), el = t(".mv[data-ctxshare]"), l = (proj(r.id).links || []).find(x => x.target === el.dataset.ctxshare);
+    try { toast(await post("context-share", { project: r.id, target: el.dataset.ctxshare, share: !l?.share })); if (l) l.share = !l.share; render(); load(); } catch (err) { toast(err.message, true); } return; }
   if (t("[data-editproject]")) return openProjectEditor(t("[data-editproject]").dataset.editproject);
   if (t("[data-open]")) { post("open", { target: t("[data-open]").dataset.open }).catch(err => toast(err.message, true)); return; }
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
@@ -1884,6 +2385,25 @@ document.addEventListener("click", async e => {
   if (t("[data-fxact]")) return fxAct(t("[data-fxact]").dataset.fxact, t("[data-fxact]"));
   if (t("[data-fxchip]")) { const ta = $("#fxPanel [data-fx=context]"); if (ta) { ta.value = (ta.value ? ta.value + "\n" : "") + "See " + t("[data-fxchip]").dataset.fxchip; ta.dispatchEvent(new Event("input", { bubbles: true })); } return; }
   if (t("[data-newflow]")) { try { const id = await post("flow-new", { project: t("[data-newflow]").dataset.newflow, name: "New workflow" }); await load(); location.hash = "#/flow/" + id; } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-ptab]")) { const r = route(); if (r.page === "project") setPtab(r.id, t("[data-ptab]").dataset.ptab); return; }
+  if (t("[data-ctxread]")) { const r = route(), path = t("[data-ctxread]").dataset.ctxread; ctxOpen = { project: r.id, path, text: null }; render();
+    try { const res = await (await fetch(`/api/context-file?project=${encodeURIComponent(r.id)}&path=${encodeURIComponent(path)}`)).json(); if (ctxOpen?.path === path) { ctxOpen.text = res.text ?? res.error; render(); } } catch {}
+    return; }
+  if (t("[data-ctxhelp]")) { ctxHelp = t("[data-ctxhelp]").dataset.ctxhelp === "1" ? !ctxHelp : false; if (!ctxHelp) localStorage.setItem("blip:ctxhelp", "1"); return render(); }
+  if (t("[data-ctxteachopen]")) { ctxTeach = !ctxTeach; render(); setTimeout(() => $("[data-ctxteach] input")?.focus(), 0); return; }
+  if (t("[data-raddopen]")) { ctxAdd = t("[data-raddopen]").dataset.raddopen; render(); setTimeout(() => $("[data-radd] input")?.focus(), 0); return; }
+  if (t("[data-ctxmem]")) { const d = ctxData[route().id]; if (d) openMemory(d.memory.dir); return; }
+  if (t("[data-mem]")) return openMemory(t("[data-mem]").dataset.mem);
+  if (t("[data-ctxclose]")) { ctxOpen = null; return render(); }
+  if (t("[data-ctxforget]")) { const r = route(), name = t("[data-ctxforget]").dataset.ctxforget;
+    try { toast(await post("memory-forget", { project: r.id, name })); loadContext(r.id); } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-ctxshare]")) { const r = route(), el = t("[data-ctxshare]"), p = proj(r.id), l = (p.links || []).find(x => x.target === el.dataset.ctxshare);
+    try { toast(await post("context-share", { project: r.id, target: el.dataset.ctxshare, share: !l?.share })); if (l) l.share = !l.share; render(); load(); } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-rdel]")) { const r = route(), el = t("[data-rdel]"); const cur = reachDraft(r.id); cur[el.dataset.rdel] = cur[el.dataset.rdel].filter(v => v !== el.dataset.v); return render(); }
+  if (t("[data-rundo]")) { delete ctxReach[t("[data-rundo]").dataset.rundo]; return render(); }
+  if (t("[data-rsave]")) { const id = t("[data-rsave]").dataset.rsave;
+    try { toast(await post("reach-save", { project: id, ...ctxReach[id] })); delete ctxReach[id]; loadContext(id); } catch (err) { toast(err.message, true); } return; }
+  if (t("[data-sharectx]")) { shareCtx = !shareCtx; return render(); }
   if (t("[data-a-chat]")) return openDrawer(t("[data-a-chat]").dataset.aChat);
   if (t(".member")) return openDrawer(t(".member").dataset.id);
   if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
@@ -1905,13 +2425,14 @@ document.addEventListener("click", async e => {
 });
 $("#view").addEventListener("click", e => {
   const f = e.target.closest("[data-f]"); if (f) { filter = f.dataset.f; render(); return; }
+  if (e.target.closest("[data-earlier]")) { showEarlier = true; render(); return; }
   const c = e.target.closest(".card"); if (!c) return;
   doAction(e.target.closest("[data-a]")?.dataset.a || "chat", c.dataset.id);
 });
 $("#view").addEventListener("input", e => { if (e.target.id === "search2") render(); });
 window.addEventListener("hashchange", () => {
   leadConv = null; if (route().page === "project") pollLead();
-  filter = "all"; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
+  filter = "all"; showEarlier = false; ctxOpen = null; ctxTeach = false; ctxAdd = null; document.body.classList.remove("lockon"); $("#void").classList.remove("open");
   const s2 = $("#search2"); if (s2) s2.value = "";
   render(); window.scrollTo(0, 0);
 });
@@ -1930,6 +2451,108 @@ $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
+// What a bot knows, from its conversation file: notes it loaded, files it read and changed, how full its memory window is.
+const LOADED = { Project: "Project notes", Local: "Private notes", User: "Your notes", AutoMem: "Memory", Managed: "Company notes" };
+// A bot's mind, as a picture: the bot in the middle, the notes it read at start and the links it gets around it,
+// and every file it touched as a star (bright = it changed it, red = outside the project). A bar shows how full
+// its memory window is. The plain lists are one click away.
+// It opens as a pop-up over the chat, like Memory, so the chat stays where it was.
+$("#dKnow").onclick = async () => {
+  const id = openId, b = bot(id); if (!b) return;
+  const pop = $("#mindPop"), card = inner => `<div class="mp-card mind-card" role="dialog" aria-label="What ${esc(botName(b))} knows">
+    <div class="mp-head"><span class="mp-ico">${avatar(b)}</span><div><b>${esc(botName(b))}'s mind</b><small>${esc(b.title)}</small></div>
+      <button class="btn ghost" type="button" data-mindclose>✕</button></div><div class="mind-body">${inner}</div></div>`;
+  mindOpen = null;
+  pop.hidden = false; pop.innerHTML = card(`<div class="meta">Reading ${esc(botName(b))}'s mind…</div>`);
+  try {
+    const r = await fetch("/api/knows?id=" + encodeURIComponent(id)), k = await r.json();
+    if (!r.ok) throw new Error(k.error);
+    if (openId !== id || pop.hidden) return;
+    pop.innerHTML = card(mindView(b, k));
+  } catch (e) { pop.innerHTML = card(`<div class="meta">Couldn't read it: ${esc(e.message)}</div>`); }
+};
+const closeMind = () => { $("#mindPop").hidden = true; $("#mindPop").innerHTML = ""; };
+$("#mindPop").addEventListener("click", e => { if (e.target === $("#mindPop") || e.target.closest("[data-mindclose]")) closeMind(); });
+// One glance: what it was asked, four tiles (knows · changed · looked at · memory full) and one status line.
+// A tile with files opens its list below when clicked.
+let mindOpen = null, mindLast = null;
+function mindView(b, k) {
+  mindLast = { b, k };
+  const p = proj(b.project), shared = (p.links || []).filter(l => l.share);
+  const real = list => list.filter(f => f.where !== "scratch");
+  const changed = real(k.changed), changedSet = new Set(changed.map(f => f.path));
+  const read = real(k.read).filter(f => !changedSet.has(f.path));
+  const scratchFiles = [...k.read, ...k.changed].filter(f => f.where === "scratch"), scratch = scratchFiles.length;
+  const outside = [...read, ...changed].filter(f => f.where === "outside");
+  // stars: changed files on the inner ring, read files further out, outside ones at the edge
+  const star = (f, kind) => {
+    const h = hash(f.path), a = (h % 3600) / 10, band = kind === "changed" ? [.46, .62] : kind === "scratch" ? [.7, 1] : f.where === "outside" ? [.86, .96] : [.64, .86];
+    const r = band[0] + ((h >>> 12) % 100) / 100 * (band[1] - band[0]);
+    const x = 50 + Math.cos(a * Math.PI / 180) * r * 50, y = 50 + Math.sin(a * Math.PI / 180) * r * 50;
+    const cls = kind === "changed" ? "chg" : kind === "scratch" ? "scr" : f.where === "outside" ? "out" : f.where === "extra" ? "ext" : "rd";
+    const name = relTo(k.cwd, f.path), label = kind === "changed" && changed.length <= 6 ? `<em>${esc(f.path.split("/").pop())}</em>` : "";
+    return `<i class="star ${cls}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--s:${Math.min(3, 1 + Math.log2(f.times))}"
+      title="${kind === "changed" ? "Changed" : kind === "scratch" ? "Scratch (its temporary workspace)" : "Read"}${f.times > 1 ? ` ${f.times}×` : ""}: ${esc(name)}">${label}</i>`;
+  };
+  const stars = [...scratchFiles.slice(0, 90).map(f => star(f, "scratch")), ...read.slice(0, 140).map(f => star(f, "read")), ...changed.slice(0, 40).map(f => star(f, "changed"))].join("");
+  const loaded = k.loaded.map(f => ({ label: LOADED[f.type] || "Notes", tip: f.path, cls: "note", mem: f.type === "AutoMem" ? f.path.replace(/\/[^/]*$/, "") : "" }));
+  const halo = [...loaded, ...shared.map(l => ({ label: "🔗 " + short1(l.label), tip: l.target, cls: "link" }))];
+  const orbs = halo.map((o, i) => { const a = -90 + 360 * i / Math.max(halo.length, 1);
+    return o.mem ? `<button type="button" class="morb ${o.cls} memb" style="--a:${a}deg" data-mem="${esc(o.mem)}" title="See what's in its memory">🧠 ${esc(o.label)}</button>`
+      : `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
+  const WINDOW = 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
+  const list = (l) => l.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
+  return `<div class="mind" style="--pc:${esc(p.color)}">
+    <div class="mtop">
+      <div class="mtask"><small>Started with</small><b>${esc(k.task || b.title)}</b>
+        <small class="mwhere">in ${esc(short(k.start || k.cwd))}${k.start && k.cwd && k.start !== k.cwd ? ` → now ${esc(short(k.cwd))}` : ""}</small></div>
+      <div class="mfill" title="Its memory window holds about ${Math.round(k.tokens / 1000)}k tokens of this chat. When it fills up, Claude Code summarises older parts.">
+        <small>memory window</small><div class="bar"><i style="width:${pct}%"></i></div><b>≈${Math.round(k.tokens / 1000)}k</b></div>
+    </div>
+    <div class="msky">
+      <div class="mring"></div>
+      ${stars}
+      <div class="mcore">${avatar(b)}</div>
+      ${orbs || `<span class="morb none" style="--a:-90deg" title="It read no notes when it started">no notes</span>`}
+    </div>
+    <div class="mtiles two">
+      <button type="button" class="mtile ${mindOpen === "changed" ? "on" : ""}" ${changed.length ? `data-mindtab="changed"` : "disabled"}><b>${changed.length}</b><small><i class="star chg"></i>files changed</small></button>
+      <button type="button" class="mtile ${mindOpen === "read" ? "on" : ""}" ${read.length ? `data-mindtab="read"` : "disabled"}><b>${read.length}</b><small><i class="star rd"></i>files looked at</small></button>
+    </div>
+    ${mindOpen === "changed" ? `<div class="mfiles">${list(changed)}</div>` : mindOpen === "read" ? `<div class="mfiles">${list(read)}</div>` : ""}
+    <div class="mstatus ${outside.length ? "warn" : "ok"}">${outside.length ? `⚠ Went outside its folder: ${plural(outside.length, "file")}` : "✓ Stayed in its folder"}</div>
+  </div>`;
+}
+$("#mindPop").addEventListener("click", e => {
+  const t = e.target.closest("[data-mindtab]"); if (!t || !mindLast) return;
+  mindOpen = mindOpen === t.dataset.mindtab ? null : t.dataset.mindtab;
+  $("#mindPop .mind-body").innerHTML = mindView(mindLast.b, mindLast.k);
+});
+// Deleting asks once more, right in the drawer, and says what goes and what stays.
+// A bot in a workflow: a running one must be paused or stopped first; from any other it is taken out, with its arrows.
+let delFlows = { running: [], other: [] };
+$("#dDel").onclick = () => {
+  const b = bot(openId); if (!b) return;
+  const mine = flows.filter(w => w.nodes.some(n => n.sid === b.sessionId)), names = ws => ws.map(w => `“${w.name}”`).join(", ");
+  delFlows = { running: mine.filter(w => FLOW_LIVE.includes(w.status)), other: mine.filter(w => !FLOW_LIVE.includes(w.status)) };
+  const blocked = delFlows.running.length > 0;
+  $("#dConfirmQ").textContent = blocked ? `${botName(b)} is working in the workflow ${names(delFlows.running)}.` : `Delete ${botName(b)} (“${b.title}”) forever?`;
+  $("#dConfirmWhy").textContent = blocked ? "Pause or stop that workflow first, then you can delete this bot."
+    : (delFlows.other.length ? `It's in the workflow ${names(delFlows.other)}: it will be taken out of it, with its arrows. ` : "")
+      + "This erases its chat history and everything Claude Code keeps for it on this computer. It can't be undone. Files it made in your project stay.";
+  $("#dDelYes").hidden = blocked;
+  $("#dDelFlow").hidden = !blocked;
+  $("#dConfirm").hidden = false;
+};
+$("#dDelFlow").onclick = () => { const w = delFlows.running[0]; if (!w) return; $("#dConfirm").hidden = true; closeDrawer(); location.hash = "#/flow/" + encodeURIComponent(w.id); };
+$("#dDelNo").onclick = () => { $("#dConfirm").hidden = true; };
+$("#dDelYes").onclick = async () => {
+  const id = openId; if (!id) return;
+  $("#dDelYes").disabled = true;
+  try { toast(await post("delete", { sessionId: id, removeFromFlows: delFlows.other.length > 0 })); chatCache.delete(id); closeDrawer(); bots = bots.filter(b => b.sessionId !== id); render(); setTimeout(load, 600); }
+  catch (e) { toast(e.message, true); }
+  $("#dDelYes").disabled = false; $("#dConfirm").hidden = true;
+};
 $("#dProject").onchange = async e => {
   try { await post("assign", { sessionId: openId, project: e.target.value }); toast(`Moved to ${proj(e.target.value).name}`); load(); }
   catch (err) { toast(err.message, true); }
@@ -1945,6 +2568,15 @@ $("#dName").onblur = async e => {
   catch (err) { toast(err.message, true); }
 };
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
+function composerSize() {
+  const t = $("#task"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 220) + "px";
+  $("#composer").classList.toggle("filled", !!t.value.trim() || taskFiles.length > 0);
+}
+$("#task").addEventListener("input", composerSize);
+// Open while you use it; close a moment after focus leaves, so the click that moved focus lands where you aimed.
+$("#composer").addEventListener("focusin", () => { clearTimeout(composerSize.t); $("#composer").classList.add("open"); });
+$("#composer").addEventListener("focusout", () => { clearTimeout(composerSize.t);
+  composerSize.t = setTimeout(() => { if (!$("#composer").contains(document.activeElement)) $("#composer").classList.remove("open"); }, 250); });
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 
@@ -1957,8 +2589,8 @@ $("#composer").addEventListener("submit", async e => {
   try {
     if (taskFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
     if (!$("#task").value.trim() && taskFiles.length) throw new Error("Write what the bot should do with the files");
-    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder });
-    $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles"));
+    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder, shareContext: shareCtx });
+    $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles")); composerSize();
     toast(`New ${p.name} bot started`);
     setTimeout(load, 1500);
   } catch (err) { toast(err.message, true); }

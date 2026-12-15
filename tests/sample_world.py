@@ -4,6 +4,8 @@ Built on the fake world in world.py, so nothing real is read, changed or opened.
     python3 tests/sample_world.py [port]     runs it on http://localhost:8798 (default) until Ctrl+C
     node tests/shots.mjs                     takes the screenshots in docs/
 """
+import json
+import re
 import os
 import signal
 import sys
@@ -27,8 +29,8 @@ PROJECTS = [
      "about": "Chapters, character notes, editing passes", "tasks": ["Proofread the latest chapter"]},
     {"id": "shop", "name": "Shop website", "icon": "🛍️", "color": "#f97316", "folder": "~/work/shop",
      "about": "Online store: product pages, checkout, SEO", "tasks": ["Run the test suite"],
-     "links": [{"label": "Live shop", "target": "https://shop.example.com"},
-               {"label": "Design mockups", "target": "~/work/shop/design/mockups.pdf"},
+     "links": [{"label": "Live shop", "target": "https://shop.example.com", "share": True},
+               {"label": "Design mockups", "target": "~/work/shop/design/mockups.pdf", "share": True},
                {"label": "Product photos", "target": "~/work/shop/photos"},
                {"label": "Price list", "target": "~/work/shop/prices.xlsx"},
                {"label": "Payment docs", "target": "https://docs.example.com/payments"}]},
@@ -129,6 +131,18 @@ class SampleWorld(World):
         for p in PROJECTS:
             (self.home / p["folder"][2:]).mkdir(parents=True, exist_ok=True)
             (self.home / p["folder"][2:] / "CLAUDE.md").write_text(f"# {p['name']}\n")
+        shop = self.home / "work" / "shop"
+        (shop / "CLAUDE.md").write_text("# Shop website\n\nNext.js store. Run `npm test` before you say a change is done.\n\n"
+                                        "## Notes from Blip\n- Prices are in EUR, always with VAT\n- Never touch the payment keys in .env\n")
+        mem = self.home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(shop)) / "memory"
+        mem.mkdir(parents=True, exist_ok=True)
+        (mem / "MEMORY.md").write_text("- [Checkout flow](checkout.md) — discount runs before shipping\n- [Test data](test-data.md) — fixtures live in tests/fixtures\n")
+        (mem / "checkout.md").write_text("---\nname: checkout\ndescription: The discount is applied before shipping is added\n---\nShipping resets the total, so discounts must be re-applied.\n")
+        (mem / "test-data.md").write_text("---\nname: test-data\ndescription: Product fixtures live in tests/fixtures/products.json\n---\n")
+        (shop / ".claude").mkdir(exist_ok=True)
+        (shop / ".claude" / "settings.local.json").write_text(json.dumps({"permissions": {
+            "additionalDirectories": [str(self.home / "work" / "shared-assets")], "deny": ["Read(./.env)"], "allow": ["Bash(npm test:*)"]}}))
+        (self.home / "work" / "shared-assets").mkdir(parents=True, exist_ok=True)
         for i, (key, chat) in enumerate([*LEAD_CHATS.items(), ("master", MASTER_CHAT)]):
             s = sid(100 + i)
             cwd = str(self.blip_home / "master" if key == "master" else self.blip_home / "leads" / key)
