@@ -10,5 +10,5 @@ A general, installable local dashboard for Claude Code sessions ("bots"), groupe
 - `blip` is the launcher and `install.sh` the installer (symlinks `blip` into ~/.local/bin).
 - Restart after changing server.py: `pkill -f '^python3 .*blip/server.py'` then `blip`. Don't use a pattern that also matches your own shell command.
 - Security: POST requests need the `X-Blip: 1` header and a localhost Host header. `open` only allows http(s) URLs or paths inside project folders. Never bind to 0.0.0.0.
-- Screenshots in `docs/` are made with sample data, never real sessions: run a second server with `HOME`, `BLIP_HOME` and `BLIP_PORT` pointed at a fake home, and `BLIP_CLAUDE` at a fake `claude` that prints sample `agents --json` output.
+- Screenshots in `docs/` are made with sample data, never real sessions: `PLAYWRIGHT_CORE=<path> node tests/shots.mjs` runs `tests/sample_world.py` (made-up projects, bots and lead chats on the fake world) and rewrites home, project, chat and ask PNGs.
 - Tests (fake home, fake `claude`, fake terminal/browser; never touch real sessions): `python3 -m unittest discover -s tests -v` for the server, `PLAYWRIGHT_CORE=<path to playwright-core> node tests/ui_test.mjs` for the page (headless Chrome). `python3 tests/world.py` runs a test server with sample data on :8799.

@@ -14,11 +14,13 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Ask Blip:** a white master bot on its own page. It can read every bot and every project folder, so you can ask "which bot made that PDF?" or "what needs me?". It also suggests jobs: tell a bot something, stop a bot, or start a new one. Each suggestion is a button, and nothing happens until you click it.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
-![Blip home: projects and their bots](docs/home.png)
+![Blip home: one lead bot per project](docs/home.png)
 
-| A project page | Chatting with a bot |
+| A project page with its lead bot | Chatting with a bot |
 |---|---|
 | ![Project page](docs/project.png) | ![Chat panel](docs/chat.png) |
+
+![Ask Blip: the white master bot suggests what to do next](docs/ask.png)
 
 Everything runs on your own computer. Nothing is sent anywhere except what Claude Code itself does.
 

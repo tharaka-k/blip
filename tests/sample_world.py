@@ -1,0 +1,140 @@
+"""Sample data for the README screenshots: made-up projects, bots, lead chats and a Blip conversation.
+Built on the fake world in world.py, so nothing real is read, changed or opened.
+
+    python3 tests/sample_world.py [port]     runs it on http://localhost:8798 (default) until Ctrl+C
+    node tests/shots.mjs                     takes the screenshots in docs/
+"""
+import os
+import signal
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+from world import World
+
+
+def sid(n):
+    return f"{n:08x}-aaaa-4aaa-8aaa-{n:012x}"
+
+
+def stamp(minutes_ago):
+    t = datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+PROJECTS = [
+    {"id": "novel", "name": "Novel draft", "icon": "✍️", "color": "#8b5cf6", "folder": "~/work/novel",
+     "about": "Chapters, character notes, editing passes", "tasks": ["Proofread the latest chapter"]},
+    {"id": "shop", "name": "Shop website", "icon": "🛍️", "color": "#f97316", "folder": "~/work/shop",
+     "about": "Online store: product pages, checkout, SEO", "tasks": ["Run the test suite"]},
+    {"id": "sales", "name": "Sales analysis", "icon": "📊", "color": "#06b6d4", "folder": "~/work/sales",
+     "about": "Monthly reports, charts, forecasts"},
+    {"id": "habit", "name": "Habit app", "icon": "📱", "color": "#22c55e", "folder": "~/work/habit",
+     "about": "Mobile app for daily habits"},
+]
+
+# (session number, project, title, minutes ago, [(role, text), ...], agent entry or None)
+BOTS = [
+    (1, "novel", "Chapter 7 rewrite", 1, [
+        ("user", "Rewrite chapter 7 so the letter scene comes last."),
+        ("assistant", "I moved the letter scene to the end of the chapter and smoothed the two transitions it touched. Reading it through once more now.")],
+     {"kind": "background", "status": "busy"}),
+    (2, "novel", "Character timeline", 95, [
+        ("user", "Make a timeline of where every character is in chapters 1-6."),
+        ("assistant", "Done: timeline.md lists each character by chapter. Two clashes: Mara is in two cities in chapter 4.")],
+     {"kind": "background", "status": "idle", "state": "done"}),
+    (3, "novel", "Title ideas", 60 * 26, [
+        ("user", "Give me 20 title ideas."), ("assistant", "Here are twenty, grouped by mood.")], None),
+    (4, "shop", "Product page speed", 0, [
+        ("user", "The product pages are slow on phones. Find out why and fix it."),
+        ("assistant", "Working on it: images are now lazy-loaded and resized. Page weight went from 4.1 MB to 900 KB.")],
+     {"kind": "background", "status": "busy"}),
+    (5, "shop", "Checkout bug", 3, [
+        ("user", "Customers say the discount code disappears at checkout."),
+        ("assistant", "Found it: the code is applied before shipping is added, then shipping resets the total. Shall I fix it and add a test?")],
+     {"kind": "background", "status": "idle", "state": "waiting"}),
+    (6, "shop", "SEO titles", 60 * 5, [
+        ("user", "Write better page titles for the 12 category pages."),
+        ("assistant", "Updated all 12 titles and descriptions.")], None),
+    (7, "sales", "November report", 22, [
+        ("user", "Make the November sales report with charts."),
+        ("assistant", "report-nov.pdf is ready: sales up 8%, returns down. Charts are in charts/.")],
+     {"kind": "background", "status": "idle", "state": "done"}),
+    (8, "sales", "Forecast Q1", 60 * 30, [
+        ("user", "Forecast Q1 from the last two years."), ("assistant", "Forecast saved to forecast-q1.xlsx.")], None),
+    (9, "habit", "Streak reminders", 12, [
+        ("user", "Add a reminder when a streak is about to break."),
+        ("assistant", "Added an evening reminder that only fires if today's habit is not done yet.")],
+     {"kind": "interactive", "status": "idle"}),
+    (10, "habit", "Dark mode", 60 * 9, [
+        ("user", "Add dark mode."), ("assistant", "Dark mode follows the phone's setting now.")], None),
+]
+
+LEAD_CHATS = {
+    "shop": [
+        ("user", "What's going on in the shop today?"),
+        ("assistant", "Two bots are busy here. **Product page speed** is almost done: pages went from 4.1 MB to 900 KB. "
+                      "**Checkout bug** found the cause and is waiting for your OK to fix it.\n\n"
+                      "[[tell " + sid(5) + " | Yes, fix it and add a test for discount + shipping.]]"),
+    ],
+}
+
+MASTER_CHAT = [
+    ("user", "What needs me right now?"),
+    ("assistant", "One thing: **Checkout bug** in Shop website is waiting for your OK to fix the discount code.\n\n"
+                  "Everything else is fine: Chapter 7 rewrite and Product page speed are working, and the November report is done.\n\n"
+                  "[[tell " + sid(5) + " | Yes, go ahead and fix it, with a test.]]\n"
+                  "[[ask novel | Are there other continuity clashes like Mara in chapter 4?]]"),
+]
+
+
+class SampleWorld(World):
+    def reset(self):
+        import shutil
+        shutil.rmtree(self.home / ".claude", ignore_errors=True)
+        agents = []
+        for n, pid, title, ago, chat, agent in BOTS:
+            cwd = str(self.home / "work" / pid)
+            lines = [{"type": role, "cwd": cwd, "timestamp": stamp(ago + (len(chat) - i)),
+                      "message": {"role": role, "content": text if role == "user" else [{"type": "text", "text": text}]}}
+                     for i, (role, text) in enumerate(chat)]
+            lines.append({"type": "ai-title", "aiTitle": title})
+            self.write_session(sid(n), cwd, lines)
+            t = time.time() - ago * 60
+            os.utime(self.session_path(sid(n), cwd), (t, t))
+            if agent:
+                a = {"sessionId": sid(n), "cwd": cwd, **agent}
+                if a["kind"] == "background":
+                    a["id"] = f"bg-{n}"
+                else:
+                    a["pid"] = 4000 + n
+                agents.append(a)
+        cfg = {"projects": [dict(p) for p in PROJECTS], "sessions": {}, "bots": {}, "leads": {}}
+        for p in PROJECTS:
+            (self.home / p["folder"][2:]).mkdir(parents=True, exist_ok=True)
+        for i, (key, chat) in enumerate([*LEAD_CHATS.items(), ("master", MASTER_CHAT)]):
+            s = sid(100 + i)
+            cwd = str(self.blip_home / "master" if key == "master" else self.blip_home / "leads" / key)
+            self.write_session(s, cwd, [{"type": role, "cwd": cwd, "timestamp": stamp(5 - j),
+                                         "message": {"role": role, "content": text if role == "user" else [{"type": "text", "text": text}]}}
+                                        for j, (role, text) in enumerate(chat)])
+            if key == "master":
+                cfg["master"] = {"sessionId": s}
+            else:
+                cfg["leads"][key] = {"sessionId": s}
+        (self.state / "state.json").unlink(missing_ok=True)
+        self.set_state(agents=agents, master_reply="")
+        self.set_config(cfg)
+        self.clear_calls()
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
+    w = SampleWorld(int(sys.argv[1]) if len(sys.argv) > 1 else 8798).start()
+    print(f"Sample Blip on http://localhost:{w.port}  (fake home {w.home})  Ctrl+C to stop", flush=True)
+    try:
+        w.proc.wait()
+    except (KeyboardInterrupt, SystemExit):
+        pass
+    finally:
+        w.stop()
