@@ -125,18 +125,43 @@
   /* closed: only the white bot and "Ask Blip". Click it: they fade away and the search bar appears. */
   .summon { display: grid; place-items: center; gap: 6px; background: none; border: 0; padding: 0; margin: 0 auto; cursor: pointer; color: #fff; width: 100%;
             transition: opacity .7s ease, transform .7s ease, filter .7s ease; }
-  .summon .bot { --sz: 140px; transition: transform .3s; }
-  .summon:hover .bot { transform: scale(1.06); }
+  .summon .bot { --sz: 150px; transition: transform .3s; }
+  .summon:hover .bot { transform: scale(1.05); }
   .summon h1 { margin: 8px 0 0; }
   .ask-area { opacity: 0; transform: translateY(18px); pointer-events: none; visibility: hidden; transition: opacity .7s ease .25s, transform .7s ease .25s, visibility 0s .95s; }
-  .void.open .summon { position: absolute; left: 0; top: 0; opacity: 0; transform: scale(.8); filter: blur(8px); pointer-events: none; }
+  .summon { transform-origin: 50% 100%; }
+  /* opening: the cloud flattens and melts down into the mist under the search bar */
+  .void.open .summon { position: absolute; left: 0; top: 0; opacity: 0; transform: translateY(35%) scale(1.7, .18); filter: blur(14px); pointer-events: none; }
+
+  @keyframes puff { 50% { transform: scale(1.045); } }
+
+  /* when open, the sky goes darker so the search bar stands out */
+  .void .dim { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.1s ease;
+               background: radial-gradient(ellipse 60% 45% at 50% 50%, rgba(1, 2, 8, .55), rgba(1, 2, 8, .88)); }
+  .void.open .dim { opacity: 1; }
+  .void.open .askbox { background: rgba(10, 13, 34, .97);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .55), 0 0 40px -2px rgba(255, 255, 255, .45), 0 0 140px -10px rgba(160, 175, 255, .6); }
+
+  /* the mist bed the search bar rests on; it ripples while Blip thinks */
+  .mist { position: absolute; left: -8%; right: -8%; bottom: -58px; height: 120px; z-index: -1; pointer-events: none; filter: blur(14px);
+          opacity: 0; transform: scaleX(.3) translateY(-40px); transition: opacity 1s ease .2s, transform 1s cubic-bezier(.2,.8,.2,1) .2s; }
+  .void.open .mist { opacity: .5; transform: none; }
+  .mist i { position: absolute; bottom: 0; aspect-ratio: 1.8; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #fff, #c9cfe6 55%, transparent 71%);
+            animation: puff 5s ease-in-out infinite; }
+  .void.busy .mist i { animation: ripple 1.3s ease-in-out infinite; }
+  .void.busy .mist { opacity: .75; }
+  .mist i:nth-child(2) { animation-delay: -.2s; } .mist i:nth-child(3) { animation-delay: -.4s; } .mist i:nth-child(4) { animation-delay: -.6s; }
+  .mist i:nth-child(5) { animation-delay: -.8s; } .mist i:nth-child(6) { animation-delay: -1s; }
+  @keyframes ripple { 50% { transform: translateY(-16px) scale(1.08); } }
+
+  @media (prefers-reduced-motion: reduce) { .mist i { animation: none !important; } }
   .void.open .ask-area { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .7s ease .25s, transform .7s ease .25s, visibility 0s; }
 
   .portal { position: relative; text-align: left; }
   .portal::before { content: ""; position: absolute; inset: -60px -30px; z-index: -1; pointer-events: none; border-radius: 50%;
                     background: radial-gradient(closest-side, rgba(255, 255, 255, .16), rgba(124, 140, 255, .12) 55%, transparent); filter: blur(10px); animation: glow 5s ease-in-out infinite; }
   @keyframes glow { 50% { opacity: .7; transform: scale(1.05); } }
-  .askbox { display: flex; gap: 8px; align-items: flex-end; padding: 8px 8px 8px 20px; border-radius: 20px; background: rgba(16, 20, 48, .8);
+  .askbox { display: flex; gap: 8px; align-items: flex-end; padding: 8px 8px 8px 20px; border-radius: 20px; background: rgba(16, 20, 48, .92);
             box-shadow: 0 0 0 1px rgba(255, 255, 255, .22), 0 0 50px -6px rgba(255, 255, 255, .28), 0 0 120px -20px rgba(124, 140, 255, .5); }
   .askbox textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; resize: none; font-size: 1.06rem; padding: 9px 0; height: 44px; max-height: 180px; color: #fff; overflow: hidden; }
   .askbox textarea::placeholder { color: rgba(220, 226, 255, .45); }
@@ -382,6 +407,11 @@
 </style>
 </head>
 <body class="page-home">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="cBody" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#f1f3fb"/><stop offset=".8" stop-color="#c9cfe6"/><stop offset="1" stop-color="#8f97b8"/></radialGradient>
+  <linearGradient id="cUnder" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#7e88b4" stop-opacity=".55"/></linearGradient>
+  <radialGradient id="cEye" cx=".38" cy=".24" r=".9"><stop offset="0" stop-color="#fff"/><stop offset=".14" stop-color="#fff"/><stop offset=".16" stop-color="#1b2040"/><stop offset="1" stop-color="#070a17"/></radialGradient>
+</defs></svg>
 <header class="top">
   <a class="brand" href="#/"><span id="logo"></span>Blip</a>
   <nav class="tnav">
@@ -418,11 +448,13 @@
   <!-- the void: the white master bot that sees every other bot -->
   <section class="void" id="void">
     <canvas id="stars" aria-hidden="true"></canvas>
+    <div class="dim" aria-hidden="true"></div>
     <div class="void-in">
       <button type="button" class="summon" id="summon" title="Ask Blip"><div id="masterBot"></div><h1>Ask Blip</h1></button>
       <div class="ask-area">
       <div id="thread"></div>
       <form class="portal" id="askForm">
+        <div class="mist" aria-hidden="true"><i style="left:4%;width:20%"></i><i style="left:16%;width:26%"></i><i style="left:33%;width:32%"></i><i style="left:54%;width:28%"></i><i style="left:72%;width:22%"></i><i style="left:84%;width:16%"></i></div>
         <div class="askbox">
           <textarea id="ask" rows="1" placeholder="Ask anything… e.g. which bot made the revision paper PDF?"></textarea>
           <button class="btn white" type="submit" id="askBtn">Ask</button>
@@ -576,7 +608,8 @@ function avatar(b, extraClass = "") {
     <div class="float"><div class="halo"></div><div class="ball" style="${ballStyle}"><div class="follow"><div class="face"><span class="eye l"></span><span class="eye r"></span></div></div></div></div>
     ${MARKS[b.state] ? `<span class="mark">${MARKS[b.state]}</span>` : ""}</div>`;
 }
-const masterAvatar = () => avatar({ sessionId: "blip-master", project: "other", state: master.busy ? "working" : "awake" }, "master");
+// The master bot is the same round bot as all the others, in white.
+const masterAvatar = () => avatar({ sessionId: "blip-master", project: "other", state: master.busy || pendingAsk ? "working" : "awake" }, "master");
 // Bots look at your mouse when it is near them.
 const LOOK = ".card, .block, .hero, #drawer .head, .void-in, .top, .hit";
 document.addEventListener("mousemove", e => {
@@ -591,8 +624,8 @@ document.addEventListener("mousemove", e => {
     f.style.setProperty("--ly", (dy / d * k * .7).toFixed(1) + "px");
   }
 });
-document.addEventListener("mouseover", e => { const c = e.target.closest?.(LOOK); if (c) c.querySelectorAll(".face").forEach(f => f.style.animationPlayState = "paused"); });
-document.addEventListener("mouseout", e => { const c = e.target.closest?.(LOOK); if (c && !c.contains(e.relatedTarget)) c.querySelectorAll(".face").forEach(f => f.style.animationPlayState = ""); });
+document.addEventListener("mouseover", e => { const c = e.target.closest?.(LOOK); if (c) c.querySelectorAll(".face, .look").forEach(f => f.style.animationPlayState = "paused"); });
+document.addEventListener("mouseout", e => { const c = e.target.closest?.(LOOK); if (c && !c.contains(e.relatedTarget)) c.querySelectorAll(".face, .look").forEach(f => f.style.animationPlayState = ""); });
 
 // ----- bot personality: a name and a trait for every bot -----
 const NAMES = ["Nova", "Pip", "Echo", "Juno", "Milo", "Iris", "Kiko", "Sol", "Luma", "Bram", "Tavi", "Rumi", "Ozzy", "Wren", "Pixel", "Mochi",
@@ -620,7 +653,7 @@ function render() {
   const r = route();
   document.body.className = "page-" + r.page + (document.body.classList.contains("lockon") ? " lockon" : "");
   document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" ? "ask" : "home")));
-  setHTML($("#logo"), avatar({ sessionId: "blip-master", project: "other", state: master.busy ? "working" : "awake" }, "master"));
+  setHTML($("#logo"), masterAvatar());
 
   const pOpts = allProjects().map(p => `<option value="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</option>`).join("");
   setHTML($("#newProject"), pOpts); setHTML($("#dProject"), pOpts);
@@ -763,6 +796,7 @@ function renderVoid(page) {
   $("#askBtn").disabled = !!busy;
   $("#askBtn").textContent = busy ? "Thinking…" : "Ask";
   if (page === "ask" && (master.messages.length || busy)) $("#void").classList.add("open");
+  $("#void").classList.toggle("busy", !!busy);
   setHTML($("#voidNote"), page === "ask" && master.messages.length && !busy ? `<button type="button" id="masterNew">Start a new conversation</button>` : "");
   if (page === "ask") renderThread(); else setHTML($("#thread"), "");
   renderFound();
