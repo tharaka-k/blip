@@ -67,6 +67,17 @@ BOTS = [
      {"kind": "background", "status": "idle", "state": "done"}),
     (8, "sales", "Forecast Q1", 60 * 30, [
         ("user", "Forecast Q1 from the last two years."), ("assistant", "Forecast saved to forecast-q1.xlsx.")], None),
+    (11, "shop", "Discount codes · Coder", 6, [
+        ("user", "You are the Coder in \"Discount codes\"..."),
+        ("assistant", "Added discount codes to the cart: code field, validation and the total. Tester: please test codes with shipping and expired codes."),
+        ("user", "[Discount codes · round 2] From the Tester: 2 of 9 tests fail: expired codes are accepted."),
+        ("assistant", "Fixed: expired codes are refused with a clear message. Tester: please run the tests again.")],
+     {"kind": "background", "status": "idle", "state": "done"}),
+    (12, "shop", "Discount codes · Tester", 0, [
+        ("user", "You are the Tester in \"Discount codes\"..."),
+        ("assistant", "Wrote 9 tests in tests/test_discount.py. 2 fail: expired codes are accepted (test_expired, test_expired_with_shipping)."),
+        ("user", "[Discount codes · round 2] From the Coder: Fixed: expired codes are refused...")],
+     {"kind": "background", "status": "busy"}),
     (9, "habit", "Streak reminders", 12, [
         ("user", "Add a reminder when a streak is about to break."),
         ("assistant", "Added an evening reminder that only fires if today's habit is not done yet.")],
@@ -128,6 +139,17 @@ class SampleWorld(World):
                 cfg["master"] = {"sessionId": s}
             else:
                 cfg["leads"][key] = {"sessionId": s}
+        now = int(time.time() * 1000)
+        cfg["workflows"] = [{
+            "id": "discount", "name": "Discount codes", "project": "shop", "status": "running", "note": "", "round": 2, "maxRounds": 3,
+            "goal": "Let customers enter a discount code at checkout, with tests for expired codes and shipping.",
+            "steps": [{"role": "Coder", "instructions": "Write the code."}, {"role": "Tester", "instructions": "Write and run tests."}],
+            "approve": False, "permission": "acceptEdits", "at": 1, "bots": [sid(11), sid(12)], "pending": None,
+            "expect": {"sid": sid(12), "turns": 1}, "created": now - 40 * 60000,
+            "log": [{"t": now - 40 * 60000, "from": None, "to": "Coder", "text": "Let customers enter a discount code at checkout."},
+                    {"t": now - 25 * 60000, "from": "Coder", "to": "Tester", "text": "Added discount codes to the cart: code field, validation and the total."},
+                    {"t": now - 12 * 60000, "from": "Tester", "to": "Coder", "text": "2 of 9 tests fail: expired codes are accepted."},
+                    {"t": now - 1 * 60000, "from": "Coder", "to": "Tester", "text": "Fixed: expired codes are refused with a clear message."}]}]
         (self.state / "state.json").unlink(missing_ok=True)
         self.set_state(agents=agents, master_reply="")
         self.set_config(cfg)

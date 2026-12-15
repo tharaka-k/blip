@@ -546,3 +546,112 @@ class Leads(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- workflows
+CODE_TEST = [{"role": "Coder", "instructions": "Write the code."},
+             {"role": "Tester", "instructions": "Write and run tests. Report failures."}]
+
+
+class Workflows(Base):
+    def flow(self, fid):
+        return next(w for w in W.get("/api/bots")[1]["flows"] if w["id"] == fid)
+
+    def wait(self, fid, pred, what):
+        for _ in range(150):
+            w = self.flow(fid)
+            if pred(w):
+                return w
+            time.sleep(0.1)
+        self.fail(f"workflow never got {what}: {w['status']} {w.get('note')}")
+
+    def start(self, **kw):
+        body = {"project": "physics", "name": "Calc", "goal": "Make add() in calc.py", "steps": CODE_TEST, **kw}
+        return self.ok("flow-new", body)
+
+    def bg_calls(self):
+        return [c for c in W.actions() if c["argv"][:1] == ["--bg"]]
+
+    def test_coder_and_tester_take_turns_until_approved(self):
+        W.set_state(simulate_bg=True, bg_replies=["Wrote add() in calc.py.", "FAIL: add(2, 2) gave 5.",
+                                                  "Fixed the off-by-one.", "All 3 tests pass.\n\n**APPROVED**"])
+        fid = self.start()
+        w = self.wait(fid, lambda w: w["status"] == "finished", "finished")
+        self.assertIn("Tester approved", w["note"])
+        self.assertEqual(w["round"], 2)
+        self.assertEqual([(e["from"], e["to"]) for e in w["log"]],
+                         [(None, "Coder"), ("Coder", "Tester"), ("Tester", "Coder"), ("Coder", "Tester"), ("Tester", None)])
+        coder, tester = w["bots"]
+        calls = self.bg_calls()
+        self.assertEqual(len(calls), 4)
+        first = calls[0]["argv"]
+        self.assertEqual(first[first.index("--session-id") + 1], coder)
+        self.assertEqual(first[first.index("-n") + 1], "Calc · Coder")
+        self.assertNotIn("--permission-mode", first)
+        self.assertEqual(calls[0]["cwd"], str(W.physics))
+        self.assertIn("You are the Coder", first[-1])
+        self.assertIn("Goal: Make add() in calc.py", first[-1])
+        tester_first = calls[1]["argv"]
+        self.assertEqual(tester_first[tester_first.index("--session-id") + 1], tester)
+        self.assertIn("You are the Tester", tester_first[-1])
+        self.assertIn("Wrote add() in calc.py.", tester_first[-1])
+        self.assertIn("APPROVED on a line of its own", tester_first[-1])
+        back = calls[2]["argv"]   # the coder is continued, not started again
+        self.assertEqual(back[:3], ["--bg", "--resume", coder])
+        self.assertIn("FAIL: add(2, 2) gave 5.", back[-1])
+        self.assertIn("round 2", back[-1])
+        bots = W.bots()
+        self.assertEqual(bots[coder]["flow"], {"id": fid, "name": "Calc", "role": "Coder"})
+        self.assertEqual(bots[tester]["flow"]["role"], "Tester")
+
+    def test_coder_writing_approved_does_not_end_it(self):
+        W.set_state(simulate_bg=True, bg_replies=["APPROVED", "APPROVED"])
+        fid = self.start()
+        w = self.wait(fid, lambda w: w["status"] == "finished", "finished")
+        self.assertEqual(len(w["log"]), 3)   # start, Coder -> Tester, Tester approves
+
+    def test_round_limit_then_resume(self):
+        W.set_state(simulate_bg=True)
+        fid = self.start(maxRounds=1)
+        w = self.wait(fid, lambda w: w["status"] == "finished", "the round limit")
+        self.assertIn("Stopped after 1 rounds", w["note"])
+        self.assertEqual(len(self.bg_calls()), 2)
+        self.ok("flow-resume", {"id": fid, "maxRounds": 2})
+        w = self.wait(fid, lambda w: w["status"] == "finished" and len(self.bg_calls()) == 4, "round 2")
+        self.assertEqual(w["round"], 2)
+
+    def test_ask_before_each_handoff(self):
+        W.set_state(simulate_bg=True, bg_replies=["Wrote it.", "APPROVED"])
+        fid = self.start(approve=True)
+        w = self.wait(fid, lambda w: w["status"] == "waiting", "waiting for you")
+        self.assertEqual(len(self.bg_calls()), 1)   # the tester has not started
+        self.assertIn("Wrote it.", w["pending"]["text"])
+        self.ok("flow-resume", {"id": fid, "text": "Test it well, please."})
+        w = self.wait(fid, lambda w: w["status"] == "finished", "finished")
+        self.assertIn("Test it well, please.", self.bg_calls()[1]["argv"][-1])
+
+    def test_permission_mode_is_passed_on(self):
+        W.set_state(simulate_bg=True, bg_replies=["x", "APPROVED"])
+        fid = self.start(permission="acceptEdits")
+        self.wait(fid, lambda w: w["status"] == "finished", "finished")
+        argv = self.bg_calls()[0]["argv"]
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "acceptEdits")
+
+    def test_bad_workflows_are_refused(self):
+        self.fails("flow-new", {"project": "physics", "goal": "x", "steps": CODE_TEST[:1]}, "2 to 4 steps")
+        self.fails("flow-new", {"project": "physics", "goal": " ", "steps": CODE_TEST}, "should achieve")
+        self.fails("flow-new", {"project": "nope", "goal": "x", "steps": CODE_TEST}, "pick a project")
+        self.fails("flow-new", {"project": "physics", "goal": "x", "steps": CODE_TEST, "permission": "bypassPermissions"},
+                   "permission")
+        self.assertEqual(W.config().get("workflows", []), [])
+
+    def test_pause_stop_and_delete(self):
+        fid = self.start(approve=True)   # simulate_bg off: the coder never answers
+        self.wait(fid, lambda w: w["bots"][0], "a coder bot")
+        self.fails("flow-delete", {"id": fid}, "stop the workflow first")
+        self.ok("flow-pause", {"id": fid})
+        self.assertEqual(self.flow(fid)["status"], "paused")
+        self.assertIn("stopped", self.ok("flow-stop", {"id": fid}))
+        self.assertEqual(self.flow(fid)["status"], "stopped")
+        self.assertIn("removed", self.ok("flow-delete", {"id": fid}))
+        self.assertEqual(W.config()["workflows"], [])

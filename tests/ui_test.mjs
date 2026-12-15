@@ -296,6 +296,32 @@ try {
     await page.screenshot({ path: path.join(SHOTS, "map.png"), fullPage: true });
   });
 
+  await check("a Coder + Tester workflow is made in the dialog and runs until the Tester approves", async () => {
+    setState({ simulate_bg: true, bg_replies: ["Wrote add() in calc.py.", "FAIL: add(2, 2) gave 5.", "Fixed it.", "All tests pass.\nAPPROVED"] });
+    await go("#/p/physics");
+    await page.locator("[data-newflow]").click();
+    assert(await page.locator("#flowSteps .fstep").count() === 2, "Code + test template should have 2 steps");
+    await page.selectOption("#flowTemplate", "Code + test + review");
+    assert(await page.locator("#flowSteps .fstep").count() === 3, "template did not change the steps");
+    await page.locator("#flowSteps .fstep .x").last().click();
+    assert(await page.locator("#flowSteps [name=role]").last().inputValue() === "Tester", "wrong step removed");
+    await page.fill("#flowForm [name=name]", "Calc");
+    await page.fill("#flowForm [name=goal]", "Make add() in calc.py");
+    await page.screenshot({ path: path.join(SHOTS, "flow-dialog.png") });
+    await page.click("#flowForm button[value=save]");
+    await until(async () => (await page.locator("#flows .flow .pill").innerText()) === "Finished", "workflow did not finish", 15000);
+    const w = config().workflows[0];
+    assert(w.steps.map(s => s.role).join() === "Coder,Tester" && w.round === 2, "workflow " + JSON.stringify(w.steps) + " round " + w.round);
+    assert(await page.locator("#flows .pipe .step.member").count() === 2, "pipeline should show both bots");
+    await page.locator("#flows details summary").click();
+    assert((await page.locator("#flows .log").innerText()).includes("FAIL: add(2, 2) gave 5."), "hand-off history missing");
+    assert(await page.locator(`.card .flowtag`).count() === 2, "bot cards should show their workflow role");
+    await page.screenshot({ path: path.join(SHOTS, "flow.png"), fullPage: true });
+    await page.locator("#flows [data-flowact=delete]").click();
+    await until(() => config().workflows.length === 0, "workflow not removed");
+    setState({ simulate_bg: false });
+  });
+
   await check("Ask Blip: question, answer, and its action button", async () => {
     await post("master-new", {});
     setState({ master_reply: `The printer bot needs you.\n[[tell ${S_WAIT} | Yes, go ahead]]\n[[start physics | Check paper 3]]` });

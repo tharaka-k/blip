@@ -12,6 +12,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Quick tasks:** one-click task buttons per project for the jobs you give often. Set them in **Edit project**.
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal.
 - **Ask Blip:** a white master bot on its own page. It can read every bot and every project folder, so you can ask "which bot made that PDF?" or "what needs me?". It also suggests jobs: tell a bot something, stop a bot, or start a new one. Each suggestion is a button, and nothing happens until you click it.
+- **Workflows:** connect bots that take turns. For example a Coder writes the code, a Tester writes and runs tests and reports what fails, and the work goes back and forth until the Tester writes APPROVED (or a round limit is reached). Pick a template (Code + test, Code + review, Write + edit) or make your own steps, and choose whether you check each hand-off first.
 - **Map:** one picture of how everything connects: Blip at the top, each project's lead bot under it, and each lead's bots under that. Click any of them.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 

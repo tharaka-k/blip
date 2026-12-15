@@ -53,7 +53,7 @@
   .tnav a.ask.on { background: #fff; color: #0b1024; }
 
   main { width: min(1240px, 100%); margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px) 70px; }
-  .page-home #crumb, .page-home #hero, .page-home #composer, .page-home #lead, .page-ask #lead { display: none; }
+  .page-home #crumb, .page-home #hero, .page-home #composer, .page-home #lead, .page-ask #lead, .page-home #flows, .page-ask #flows, .page-map #flows { display: none; }
   .page-project #intro, .page-project #dive, .page-project #void { display: none; }
   .page-map #intro, .page-map #crumb, .page-map #hero, .page-map #composer, .page-map #lead, .page-map #dive, .page-map #void { display: none; }
   .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
@@ -268,6 +268,47 @@
   .ctx:hover .go { opacity: 1; }
   .ctx-empty { color: var(--muted); font-size: .88rem; }
   .crew { display: flex; gap: 6px; align-items: flex-end; }
+
+  /* ---------- workflows ---------- */
+  #flows { margin: 0 0 20px; }
+  .flows { padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+  .flows > .ctx-head { margin-bottom: 12px; }
+  .flow { border-radius: 18px; padding: 16px 18px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); display: grid; gap: 12px; }
+  .flow + .flow { margin-top: 10px; }
+  .flow .top-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .flow .top-row h4 { margin: 0; font-size: 1rem; }
+  .flow .pill { margin-left: 0; font: .7rem var(--mono); padding: 2px 9px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
+  .flow .round { color: var(--muted); font-size: .78rem; }
+  .flow .acts { margin-left: auto; display: flex; gap: 6px; }
+  .flow .goal { color: #c4c9e4; font-size: .9rem; }
+  .flow .note { font-size: .84rem; color: var(--c, var(--muted)); }
+  .pipe { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pipe .step { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
+                cursor: default; color: var(--text); font: inherit; text-align: left; }
+  .pipe .step.member { cursor: pointer; } .pipe .step.member:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
+  .pipe .step.now { border-color: var(--pc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 22%, transparent), 0 0 30px -8px var(--pc); }
+  .pipe .step .bot { --sz: 38px; }
+  .pipe .step.ghost .bot { opacity: .35; filter: grayscale(.6); }
+  .pipe .step b { display: block; font-size: .88rem; } .pipe .step small { color: var(--muted); font-size: .74rem; }
+  .pipe .arrow { color: color-mix(in srgb, var(--pc) 70%, var(--muted)); font-size: 1.1rem; padding: 0 2px; }
+  .pipe .loop { color: var(--muted); font-size: .78rem; margin-left: 4px; }
+  .flow .handoff { display: grid; gap: 8px; }
+  .flow .handoff textarea { min-height: 110px; font-size: .84rem; }
+  .flow details summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+  .flow .log { display: grid; gap: 8px; margin-top: 10px; max-height: 320px; overflow: auto; }
+  .flow .log div { font-size: .82rem; padding: 8px 10px; border-radius: 12px; background: var(--surface); }
+  .flow .log div b { font-size: .76rem; color: var(--pc); } .flow .log div small { color: var(--muted); margin-left: 6px; }
+  .flow .log p { margin: 4px 0 0; color: #c4c9e4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .flowtag { font: .68rem var(--mono); color: var(--pc, #b9a8ff); background: rgba(255, 255, 255, .06); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
+  #flowDlg { width: min(680px, 94vw); }
+  #flowDlg .flowtop { grid-template-columns: 1fr 1fr; }
+  #flowDlg select { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; color: var(--text); }
+  .fstep { display: grid; grid-template-columns: 30px 150px 1fr 30px; gap: 8px; align-items: start; margin-bottom: 8px; }
+  .fstep .num { width: 28px; height: 28px; margin-top: 6px; border-radius: 50%; display: grid; place-items: center; font: .8rem var(--mono); background: var(--surface-2); color: var(--muted); }
+  .fstep textarea { min-height: 54px; }
+  .fstep .x { margin-top: 4px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
+  dialog label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+  @media (max-width: 640px) { .fstep { grid-template-columns: 30px 1fr 30px; } .fstep textarea { grid-column: 2 / 4; } #flowDlg .flowtop { grid-template-columns: 1fr; } }
 
   /* ---------- map ---------- */
   .map { padding: 34px 0 10px; }
@@ -523,6 +564,7 @@
     </form>
     <div id="leadNote"></div>
   </section>
+  <section id="flows"></section>
   <form class="composer" id="composer">
     <div class="quick" id="quick"></div>
     <textarea id="task"></textarea>
@@ -611,6 +653,32 @@
     </div>
   </form>
 </dialog>
+<dialog id="flowDlg">
+  <form method="dialog" id="flowForm">
+    <h2>New workflow</h2>
+    <p class="hint" style="margin:-6px 0 0">Bots that take turns: each one's answer goes to the next, and after the last it goes back to the first,
+      until the last bot writes <b class="mono">APPROVED</b> or the round limit is reached.</p>
+    <div class="two flowtop">
+      <label>Name<input name="name" maxlength="40" placeholder="e.g. Login page"></label>
+      <label>Template<select name="template" class="field" id="flowTemplate"></select></label>
+    </div>
+    <label>Goal: what should they build?<textarea name="goal" required placeholder="e.g. Add a login page with email and password, and tests for it"></textarea></label>
+    <div id="flowSteps"></div>
+    <button class="btn ghost" type="button" id="flowAddStep">＋ Add a step</button>
+    <div class="two flowtop">
+      <label>Rounds at most<input name="maxRounds" type="number" min="1" max="10" value="3"></label>
+      <label>What may the bots do without asking you?<select name="permission" class="field">
+        <option value="">Ask me, as in my Claude Code settings</option>
+        <option value="acceptEdits">Edit files without asking</option>
+        <option value="auto">Auto mode: edit and run commands, with Claude's safety checks</option></select></label>
+    </div>
+    <label class="check"><input type="checkbox" name="approve"> Let me check each hand-off before it is sent</label>
+    <div class="bar">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="save">Start workflow</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast"></div>
 
 <script>
@@ -627,7 +695,8 @@ const OTHER = { id: "other", name: "Unsorted", icon: "📥", color: "#7d8394", f
 const PALETTE = ["#5b8def", "#a77bf3", "#f2a33a", "#3fbf7f", "#ef5a6f", "#e8875b", "#38c3d6", "#d8c24a"];
 let bots = [], projects = [], home = "", openId = null, filter = "all", suggestionsCache = null;
 let master = { messages: [], busy: false, version: 0 }, pendingAsk = null;
-let leads = {}, leadConv = null, pendingLead = null;  // project leads: status of all, conversation of the open project
+let leads = {}, leadConv = null, pendingLead = null;
+let flows = [];  // workflows: bots that hand work to each other  // project leads: status of all, conversation of the open project
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const short = p => home && (p === home || p.startsWith(home + "/")) ? "~" + p.slice(home.length) : p;
@@ -753,7 +822,7 @@ async function load() {
     const r = route(), pid = r.page === "project" && r.id !== "other" ? r.id : null;
     const [j, m, l] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json()),
       pid ? fetch("/api/master?project=" + encodeURIComponent(pid)).then(r => r.ok ? r.json() : null) : null]);
-    bots = j.bots; projects = j.projects; home = j.home; master = m; leads = j.leads || {};
+    bots = j.bots; projects = j.projects; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
     leadConv = l ? { ...l, project: pid } : null;
     render();
     if (openId) refreshDrawer(false);
@@ -775,6 +844,7 @@ function render() {
   if (r.page === "map") renderMap();
   if (r.page === "project") renderProject(proj(r.id));
   renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
+  renderFlows(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
   tickTimes();
 }
 
@@ -790,6 +860,113 @@ function renderHome() {
   setHTML($("#view"),
     `<div class="blocks leads">${projects.map(block).join("")}<div class="block leadblock new" data-newproject>＋ New project</div></div>` +
     (unsorted ? `<a class="unsorted-link" href="#/p/other">📥 ${plural(unsorted, "bot")} not in a project yet →</a>` : ""));
+}
+
+// ----- workflows: bots that hand work to each other -----
+const FLOW_TEMPLATES = {
+  "Code + test": [
+    ["Coder", "Write or change the code to reach the goal. When the Tester reports failures, fix them. Keep each change focused."],
+    ["Tester", "Write tests for the goal (or use the existing ones), run them, and report exactly what fails, with the error output. Don't fix the code yourself."]],
+  "Code + review": [
+    ["Coder", "Write or change the code to reach the goal. When the Reviewer lists problems, fix them."],
+    ["Reviewer", "Read the changes (git diff). Check that they are correct, handle edge cases and are easy to read. List concrete problems for the Coder. Don't change the code yourself."]],
+  "Code + test + review": [
+    ["Coder", "Write or change the code to reach the goal. Fix what the Tester and Reviewer report."],
+    ["Tester", "Write and run tests for the goal. Report what fails, with the error output. Don't fix the code yourself."],
+    ["Reviewer", "Read the changes (git diff) and the test results. List concrete problems for the Coder. Don't change the code yourself."]],
+  "Write + edit": [
+    ["Writer", "Write or revise the text to reach the goal. Apply the Editor's notes."],
+    ["Editor", "Read the text and give clear, specific notes on content, structure and wording. Don't rewrite it yourself."]],
+  "Custom": [["", ""], ["", ""]],
+};
+const FLOW_STATUS = {
+  running: ["Running", "var(--working)"], "needs-you": ["Needs you", "var(--needs)"], waiting: ["Your turn", "var(--needs)"],
+  paused: ["Paused", "var(--sleeping)"], finished: ["Finished", "var(--done)"], stopped: ["Stopped", "var(--sleeping)"], failed: ["Failed", "var(--needs)"],
+};
+let flowProject = null;
+function renderFlows(p) {
+  if (!p) { setHTML($("#flows"), ""); return; }
+  const mine = flows.filter(w => w.project === p.id).sort((a, b) => b.created - a.created);
+  const card = w => {
+    const [label, c] = FLOW_STATUS[w.status] || [w.status, "var(--muted)"];
+    const live = ["running", "needs-you"].includes(w.status);
+    const steps = w.steps.map((s, i) => {
+      const b = bots.find(x => x.sessionId === (w.bots || [])[i]);
+      const face = b ? avatar(b) : avatar({ sessionId: "flow-" + w.id + i, project: p.id, state: "sleeping" });
+      const now = live && w.at === i && !w.pending;
+      return `<${b ? `button type="button" class="step member${now ? " now" : ""}" data-id="${b.sessionId}" title="Open ${esc(s.role)}'s chat"` : `div class="step ghost"`}>
+        ${face}<span><b>${esc(s.role)}</b><small>${b ? esc(botName(b)) + " · " + STATES[b.state].label.toLowerCase() : "not started"}</small></span></${b ? "button" : "div"}>`;
+    }).join(`<span class="arrow">→</span>`);
+    const acts = {
+      running: ["pause", "stop"], "needs-you": ["pause", "stop"], waiting: ["pause", "stop"], paused: ["resume", "stop"],
+      finished: [...(w.pending ? ["more"] : []), "delete"], stopped: ["resume", "delete"], failed: ["resume", "delete"],
+    }[w.status] || [];
+    const btn = { pause: "Pause", stop: "Stop", resume: "Resume", more: "One more round", delete: "Remove" };
+    const ask = w.status === "needs-you" && (w.bots || [])[w.at];
+    const log = (w.log || []).slice().reverse().map(e => `<div><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "done"}</b><small data-t="${e.t}"></small>
+      <p>${esc(plain(e.text).slice(0, 600))}${e.text.length > 600 ? "…" : ""}</p></div>`).join("");
+    return `<div class="flow" data-flow="${esc(w.id)}" style="--pc:${esc(p.color)}">
+      <div class="top-row"><h4>${esc(w.name)}</h4><span class="pill" style="--c:${c}">${label}</span>
+        <span class="round">round ${w.round} of ${w.maxRounds}${w.approve ? " · you check each hand-off" : ""}</span>
+        <span class="acts">${acts.map(a => `<button type="button" class="btn${a === "stop" || a === "delete" ? " ghost" : ""}" data-flowact="${a}">${btn[a]}</button>`).join("")}</span></div>
+      <div class="goal">${esc(w.goal)}</div>
+      <div class="pipe">${steps}<span class="loop" title="After the last step it goes back to the first">↺ back to ${esc(w.steps[0].role)}</span></div>
+      ${w.note ? `<div class="note" style="--c:${c}">${esc(w.note)}${ask ? ` <button type="button" class="btn" data-a-chat="${esc(ask)}">Open chat</button>` : ""}</div>` : ""}
+      ${w.status === "waiting" && w.pending ? `<div class="handoff"><textarea class="field" data-handoff>${esc(w.pending.text)}</textarea>
+        <div><button type="button" class="btn primary" data-flowact="send">Send to ${esc(w.steps[w.pending.to].role)}</button></div></div>` : ""}
+      ${log ? `<details${w._open ? " open" : ""}><summary>Hand-offs (${w.log.length})</summary><div class="log">${log}</div></details>` : ""}
+    </div>`;
+  };
+  // Keep a hand-off you are editing: don't re-render while its box has focus.
+  if (document.activeElement?.matches?.("#flows [data-handoff]")) return;
+  const open = new Set([...document.querySelectorAll("#flows details[open]")].map(d => d.closest("[data-flow]").dataset.flow));
+  mine.forEach(w => w._open = open.has(w.id));
+  setHTML($("#flows"), `<section class="flows" style="--pc:${esc(p.color)}">
+    <div class="ctx-head"><h3>Workflows</h3>${mine.length ? `<span class="n">${mine.length}</span>` : ""}
+      <span class="hint">Bots that take turns, like a Coder and a Tester</span>
+      <button class="btn ghost" type="button" data-newflow="${esc(p.id)}">＋ New workflow</button></div>
+    ${mine.length ? mine.map(card).join("") : `<div class="ctx-empty">No workflows yet. Connect two bots: one writes the code, the other tests it, and they pass the work back and forth until it's done.</div>`}
+  </section>`);
+}
+function flowStepRow(role = "", instr = "", i = 0) {
+  return `<div class="fstep"><span class="num">${i + 1}</span><input class="field" name="role" maxlength="24" placeholder="Role, e.g. Coder" value="${esc(role)}">
+    <textarea class="field" name="instr" placeholder="What this bot does">${esc(instr)}</textarea><button type="button" class="x" title="Remove step">×</button></div>`;
+}
+function setFlowSteps(list) {
+  $("#flowSteps").innerHTML = list.map(([r, t], i) => flowStepRow(r, t, i)).join("");
+  $("#flowAddStep").hidden = list.length >= 4;
+}
+const readFlowSteps = () => [...document.querySelectorAll("#flowSteps .fstep")].map(r => [r.querySelector("[name=role]").value, r.querySelector("[name=instr]").value]);
+function openFlowEditor(pid) {
+  flowProject = pid;
+  const f = $("#flowForm");
+  f.reset();
+  $("#flowTemplate").innerHTML = Object.keys(FLOW_TEMPLATES).map(k => `<option>${esc(k)}</option>`).join("");
+  setFlowSteps(FLOW_TEMPLATES["Code + test"]);
+  $("#flowDlg").showModal();
+  f.goal.focus();
+}
+$("#flowTemplate").onchange = e => setFlowSteps(FLOW_TEMPLATES[e.target.value]);
+$("#flowAddStep").onclick = () => setFlowSteps([...readFlowSteps(), ["", ""]]);
+$("#flowSteps").onclick = e => { if (e.target.matches(".x")) { const l = readFlowSteps(); if (l.length <= 2) return toast("A workflow needs at least 2 steps", true);
+  l.splice([...$("#flowSteps").children].indexOf(e.target.closest(".fstep")), 1); setFlowSteps(l); } };
+$("#flowForm").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await post("flow-new", { project: flowProject, name: f.name.value || f.template.value, goal: f.goal.value, maxRounds: +f.maxRounds.value,
+      approve: f.approve.checked, permission: f.permission.value, steps: readFlowSteps().map(([role, instructions]) => ({ role, instructions })) });
+    $("#flowDlg").close(); toast("Workflow started"); load();
+  } catch (err) { toast(err.message, true); }
+});
+async function flowAct(el) {
+  const box = el.closest("[data-flow]"), id = box.dataset.flow, a = el.dataset.flowact, w = flows.find(x => x.id === id);
+  const call = { pause: ["flow-pause"], stop: ["flow-stop"], delete: ["flow-delete"], resume: ["flow-resume"],
+    more: ["flow-resume", { maxRounds: (w?.round || 1) + 1 }], send: ["flow-resume", { text: box.querySelector("[data-handoff]")?.value }] }[a];
+  el.disabled = true;
+  try { toast(await post(call[0], { id, ...(call[1] || {}) })); } catch (err) { toast(err.message, true); }
+  finally { el.disabled = false; load(); }
 }
 
 // ----- the map: Blip → one lead per project → that project's bots -----
@@ -808,7 +985,7 @@ function renderMap() {
           <b>${esc(leadName(p.id))}</b><small>${esc(p.icon)} ${esc(p.name)}</small>
           ${ctx ? `<span class="ctxpill" title="Notes and links">📎 ${ctx}</span>` : ""}</a>`;
     const leaves = shown.map(b => `<li><button type="button" class="leaf member" data-id="${b.sessionId}" title="${esc(b.title)}">
-        ${avatar(b)}<span class="txt"><b>${esc(botName(b))}</b><small>${esc(b.title)}</small></span>
+        ${avatar(b)}<span class="txt"><b>${esc(botName(b))}${b.flow ? ` <span class="flowtag">⇄ ${esc(b.flow.role)}</span>` : ""}</b><small>${esc(b.title)}</small></span>
         <i class="dot" style="--c:${STATES[b.state].c}" title="${STATES[b.state].label}"></i></button></li>`).join("");
     return `<div class="branch" style="--pc:${esc(p.color)}">${head}
       ${team.length ? `<ul class="leaves">${leaves}${more ? `<li><a class="leaf more" href="#/p/${encodeURIComponent(p.id)}">+${more} earlier</a></li>` : ""}</ul>`
@@ -947,7 +1124,7 @@ function card(b, showProject) {
   return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}">
     <div class="top2">${avatar(b)}
       <div style="min-width:0"><div class="name">${esc(b.title)}</div>
-      <div class="meta"><b>${esc(botName(b))}</b> · ${botTrait(b)} · <span data-t="${b.updated}"></span></div></div>
+      <div class="meta"><b>${esc(botName(b))}</b> · ${b.flow ? `<span class="flowtag">⇄ ${esc(b.flow.role)}</span>` : botTrait(b)} · <span data-t="${b.updated}"></span></div></div>
       <span class="pill">${st.label}</span></div>
     <div class="snippet">${snippet}</div>
     <div class="actions">
@@ -1283,6 +1460,9 @@ document.addEventListener("click", async e => {
   if (t("[data-editproject]")) return openProjectEditor(t("[data-editproject]").dataset.editproject);
   if (t("[data-open]")) { post("open", { target: t("[data-open]").dataset.open }).catch(err => toast(err.message, true)); return; }
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
+  if (t("[data-flowact]")) return flowAct(t("[data-flowact]"));
+  if (t("[data-newflow]")) return openFlowEditor(t("[data-newflow]").dataset.newflow);
+  if (t("[data-a-chat]")) return openDrawer(t("[data-a-chat]").dataset.aChat);
   if (t(".member")) return openDrawer(t(".member").dataset.id);
   if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
   if (t("#leadNew")) { const pid = route().id; try { await post("master-new", { project: pid }); leadConv = { messages: [], busy: false, project: pid }; render(); $("#leadAsk").focus(); } catch (err) { toast(err.message, true); } return; }
@@ -1342,7 +1522,7 @@ $("#dName").onblur = async e => {
   try { await post("bot-name", { sessionId: openId, name }); b.botName = name || null; toast(name ? `Renamed to ${name}` : "Name reset"); load(); }
   catch (err) { toast(err.message, true); }
 };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open && !$("#flowDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 
