@@ -347,6 +347,11 @@
   .rreview ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: .82rem; } .rreview li.add { color: #a7f3d0; } .rreview li.del { color: #fecdd3; }
   .sharechip { padding: 5px 11px; border-radius: 99px; font-size: .8rem; cursor: pointer; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
   .sharechip.on { color: #a5f3fc; border: 1px solid rgba(34, 211, 238, .45); background: rgba(34, 211, 238, .08); }
+  #mindPop { position: fixed; inset: 0; z-index: 29; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
+  #mindPop[hidden] { display: none; }
+  .mp-card.mind-card { width: min(560px, 100%); border-color: rgba(167, 139, 250, .45); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px #a78bfa; }
+  .mind-card .mp-ico { background: none; } .mind-card .mp-ico .bot { --sz: 34px; }
+  .mind-body { padding: 14px 16px 16px; overflow: auto; }
   #memPop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
   #memPop[hidden] { display: none; }
   .mp-card { width: min(520px, 100%); max-height: 80vh; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
@@ -402,8 +407,6 @@
   .mkey .warn { color: #fda4af; } .mkey .ok { color: #6ee7b7; }
   .mlist summary { cursor: pointer; color: var(--muted); font-size: .78rem; text-align: center; }
   .mlist .krow { margin-top: 8px; }
-  #dKnowBox { padding: 12px 16px; border-bottom: 1px solid var(--line); background: rgba(167, 139, 250, .06); max-height: 46vh; overflow: auto; }
-  #dKnowBox[hidden] { display: none; }
   .kgrid { display: grid; gap: 8px; }
   .krow { display: flex; gap: 10px; align-items: baseline; } .krow > div { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
   .klab { width: 104px; flex: none; font: 600 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -929,6 +932,7 @@
 </main>
 
 <div id="scrim"></div>
+<div id="mindPop" hidden></div>
 <div id="memPop" hidden></div>
 <aside id="drawer">
   <div class="head">
@@ -943,7 +947,6 @@
     <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
     <button class="btn" id="dClose">✕</button>
   </div>
-  <div id="dKnowBox" hidden></div>
   <div id="dConfirm" hidden>
     <div class="grow"><b id="dConfirmQ"></b><small id="dConfirmWhy"></small></div>
     <button class="btn" type="button" id="dDelFlow" hidden>Open workflow</button>
@@ -2015,7 +2018,11 @@ $("#memPop").addEventListener("click", async e => {
       const r = route(); if (r.page === "project" && ctxData[r.id]) loadContext(r.id); } catch (err) { toast(err.message, true); }
   }
 });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && memState) closeMemory(); });
+// Esc closes the top pop-up only (not the chat behind it)
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || (!memState && $("#mindPop").hidden)) return;
+  e.stopPropagation(); if (memState) closeMemory(); else closeMind();
+}, true);
 // Keep a bot's hover card inside the window: near an edge it opens toward the middle.
 document.addEventListener("pointerover", e => {
   const c = e.target.closest?.(".rows .card"); if (!c) return;
@@ -2168,7 +2175,7 @@ function autosize() { const t = $("#ask"); t.style.height = "44px"; t.style.heig
 const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
-  $("#dConfirm").hidden = true; $("#dKnowBox").hidden = true;
+  $("#dConfirm").hidden = true; closeMind();
   openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
@@ -2430,17 +2437,22 @@ const LOADED = { Project: "Project notes", Local: "Private notes", User: "Your n
 // A bot's mind, as a picture: the bot in the middle, the notes it read at start and the links it gets around it,
 // and every file it touched as a star (bright = it changed it, red = outside the project). A bar shows how full
 // its memory window is. The plain lists are one click away.
+// It opens as a pop-up over the chat, like Memory, so the chat stays where it was.
 $("#dKnow").onclick = async () => {
-  const box = $("#dKnowBox"); if (!box.hidden) { box.hidden = true; return; }
   const id = openId, b = bot(id); if (!b) return;
-  box.hidden = false; box.innerHTML = `<div class="meta">Reading ${esc(botName(b))}'s mind…</div>`;
+  const pop = $("#mindPop"), card = inner => `<div class="mp-card mind-card" role="dialog" aria-label="What ${esc(botName(b))} knows">
+    <div class="mp-head"><span class="mp-ico">${avatar(b)}</span><div><b>${esc(botName(b))}'s mind</b><small>what it read, touched and remembers</small></div>
+      <button class="btn ghost" type="button" data-mindclose>✕</button></div><div class="mind-body">${inner}</div></div>`;
+  pop.hidden = false; pop.innerHTML = card(`<div class="meta">Reading ${esc(botName(b))}'s mind…</div>`);
   try {
     const r = await fetch("/api/knows?id=" + encodeURIComponent(id)), k = await r.json();
     if (!r.ok) throw new Error(k.error);
-    if (openId !== id) return;
-    box.innerHTML = mindView(b, k);
-  } catch (e) { box.innerHTML = `<div class="meta">Couldn't read it: ${esc(e.message)}</div>`; }
+    if (openId !== id || pop.hidden) return;
+    pop.innerHTML = card(mindView(b, k));
+  } catch (e) { pop.innerHTML = card(`<div class="meta">Couldn't read it: ${esc(e.message)}</div>`); }
 };
+const closeMind = () => { $("#mindPop").hidden = true; $("#mindPop").innerHTML = ""; };
+$("#mindPop").addEventListener("click", e => { if (e.target === $("#mindPop") || e.target.closest("[data-mindclose]")) closeMind(); });
 function mindView(b, k) {
   const p = proj(b.project), shared = (p.links || []).filter(l => l.share);
   const real = list => list.filter(f => f.where !== "scratch");
