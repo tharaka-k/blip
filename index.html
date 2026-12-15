@@ -55,6 +55,7 @@
   main { width: min(1240px, 100%); margin: 0 auto; padding: 0 clamp(14px, 4vw, 40px) 70px; }
   .page-home #crumb, .page-home #hero, .page-home #composer, .page-home #lead, .page-ask #lead, .page-home #flows, .page-ask #flows, .page-map #flows { display: none; }
   .page-project #intro, .page-project #dive, .page-project #void { display: none; }
+  .page-flow #intro, .page-flow #crumb, .page-flow #hero, .page-flow #composer, .page-flow #lead, .page-flow #flows, .page-flow #dive, .page-flow #void { display: none; }
   .page-map #intro, .page-map #crumb, .page-map #hero, .page-map #composer, .page-map #lead, .page-map #dive, .page-map #void { display: none; }
   .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
 
@@ -273,42 +274,77 @@
   #flows { margin: 0 0 20px; }
   .flows { padding: 18px 20px 20px; border-radius: 22px; border: 1px solid var(--line); background: var(--surface); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
   .flows > .ctx-head { margin-bottom: 12px; }
-  .flow { border-radius: 18px; padding: 16px 18px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); display: grid; gap: 12px; }
-  .flow + .flow { margin-top: 10px; }
-  .flow .top-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .flow .top-row h4 { margin: 0; font-size: 1rem; }
-  .flow .pill { margin-left: 0; font: .7rem var(--mono); padding: 2px 9px; border-radius: 99px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
-  .flow .round { color: var(--muted); font-size: .78rem; }
-  .flow .acts { margin-left: auto; display: flex; gap: 6px; }
-  .flow .goal { color: #c4c9e4; font-size: .9rem; }
-  .flow .note { font-size: .84rem; color: var(--c, var(--muted)); }
-  .pipe { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .pipe .step { display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
-                cursor: default; color: var(--text); font: inherit; text-align: left; }
-  .pipe .step.member { cursor: pointer; } .pipe .step.member:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
-  .pipe .step.now { border-color: var(--pc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pc) 22%, transparent), 0 0 30px -8px var(--pc); }
-  .pipe .step .bot { --sz: 38px; }
-  .pipe .step.ghost .bot { opacity: .35; filter: grayscale(.6); }
-  .pipe .step b { display: block; font-size: .88rem; } .pipe .step small { color: var(--muted); font-size: .74rem; }
-  .pipe .arrow { color: color-mix(in srgb, var(--pc) 70%, var(--muted)); font-size: 1.1rem; padding: 0 2px; }
-  .pipe .loop { color: var(--muted); font-size: .78rem; margin-left: 4px; }
-  .flow .handoff { display: grid; gap: 8px; }
-  .flow .handoff textarea { min-height: 110px; font-size: .84rem; }
-  .flow details summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
-  .flow .log { display: grid; gap: 8px; margin-top: 10px; max-height: 320px; overflow: auto; }
-  .flow .log div { font-size: .82rem; padding: 8px 10px; border-radius: 12px; background: var(--surface); }
-  .flow .log div b { font-size: .76rem; color: var(--pc); } .flow .log div small { color: var(--muted); margin-left: 6px; }
-  .flow .log p { margin: 4px 0 0; color: #c4c9e4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .flowrow { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); color: var(--text); transition: border-color .2s; }
+  .flowrow + .flowrow { margin-top: 8px; }
+  .flowrow:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
+  .flowrow .faces { display: flex; } .flowrow .faces .bot { --sz: 30px; margin-right: -6px; }
+  .flowrow .grow { flex: 1; min-width: 0; } .flowrow small { display: block; color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flowrow .go { color: var(--muted); font-size: .82rem; white-space: nowrap; }
+  .pill.fpill { margin-left: 6px; font-size: .68rem; padding: 2px 8px; vertical-align: 2px; }
   .flowtag { font: .68rem var(--mono); color: var(--pc, #b9a8ff); background: rgba(255, 255, 255, .06); border-radius: 99px; padding: 1px 7px; white-space: nowrap; }
-  #flowDlg { width: min(680px, 94vw); }
-  #flowDlg .flowtop { grid-template-columns: 1fr 1fr; }
-  #flowDlg select { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; color: var(--text); }
-  .fstep { display: grid; grid-template-columns: 30px 150px 1fr 30px; gap: 8px; align-items: start; margin-bottom: 8px; }
-  .fstep .num { width: 28px; height: 28px; margin-top: 6px; border-radius: 50%; display: grid; place-items: center; font: .8rem var(--mono); background: var(--surface-2); color: var(--muted); }
-  .fstep textarea { min-height: 54px; }
-  .fstep .x { margin-top: 4px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
-  dialog label.check { display: flex; align-items: center; gap: 8px; color: var(--text); }
-  @media (max-width: 640px) { .fstep { grid-template-columns: 30px 1fr 30px; } .fstep textarea { grid-column: 2 / 4; } #flowDlg .flowtop { grid-template-columns: 1fr; } }
+  .page-flow main { width: 100%; max-width: none; }
+  .fx { padding-top: 14px; }
+  .fx-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+  .fx-back { color: var(--muted); } .fx-back:hover { color: var(--text); }
+  .fx-name { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; background: transparent; border: 1px solid transparent; border-radius: 10px; color: var(--text); padding: 4px 8px; width: 280px; }
+  .fx-name:hover, .fx-name:focus { border-color: var(--line); background: var(--surface); outline: none; }
+  .fx-count { color: var(--muted); font-size: .78rem; margin-left: 8px; }
+  .fx-acts { margin-left: auto; display: flex; gap: 8px; }
+  .fx-note { min-height: 22px; font-size: .86rem; margin: 0 0 10px; display: flex; gap: 10px; align-items: center; }
+  .fx-body { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 14px; height: calc(100svh - 190px); min-height: 520px; }
+  .fx-side, .fx-panel { border-radius: 20px; border: 1px solid var(--line); background: var(--surface); padding: 14px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  .fx-lab { display: grid; gap: 6px; font-size: .78rem; color: var(--muted); }
+  .fx-lab small { color: var(--muted); opacity: .7; }
+  .fx-lab textarea { min-height: 84px; resize: vertical; font-size: .86rem; } .fx-lab input { font-size: .9rem; }
+  .fx-check { display: flex; gap: 8px; align-items: center; font-size: .82rem; color: var(--text); }
+  .fx-bots { display: grid; gap: 6px; }
+  .fx-bots .hint { font-size: .8rem; color: var(--muted); margin: 0; }
+  .fx-bot { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 13px; background: rgba(0, 0, 0, .25); border: 1px solid rgba(255, 255, 255, .06); cursor: grab; }
+  .fx-bot:hover { border-color: color-mix(in srgb, var(--pc) 60%, transparent); }
+  .fx-bot .bot { --sz: 30px; flex: none; } .fx-bot .txt { flex: 1; min-width: 0; display: grid; }
+  .fx-bot .txt b { font-size: .84rem; } .fx-bot .txt small { color: var(--muted); font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fx .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .fx-canvas { position: relative; overflow: auto; border-radius: 20px; border: 1px solid var(--line); touch-action: none;
+               background: radial-gradient(circle, rgba(255, 255, 255, .09) 1px, transparent 1.4px) 0 0 / 22px 22px, color-mix(in srgb, var(--bg) 80%, var(--surface)); }
+  .fx-plane { position: relative; width: 2400px; height: 1400px; }
+  .fx-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .fx-edge .line { fill: none; stroke: color-mix(in srgb, var(--pc) 75%, #fff); stroke-width: 2.2; opacity: .75; }
+  .fx-edge.goal .line { stroke: var(--done); }
+  .fx-edge .hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+  .fx-edge:hover .line, .fx-edge.sel .line { opacity: 1; stroke-width: 3.2; }
+  .fx-edge.busy .line { stroke-dasharray: 8 6; animation: fxflow .7s linear infinite; opacity: 1; }
+  @keyframes fxflow { to { stroke-dashoffset: -14; } }
+  .fx-edge circle { fill: var(--solid); stroke: color-mix(in srgb, var(--pc) 70%, #fff); stroke-width: 1.5; cursor: pointer; }
+  .fx-edge text { font-size: 11px; pointer-events: none; }
+  .fx-temp { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 5 5; opacity: .7; }
+  .fx-node { position: absolute; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 10px 26px 10px 12px; min-width: 150px; border-radius: 18px; cursor: grab; user-select: none;
+             background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 16%, var(--solid)), var(--solid)); border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); box-shadow: 0 12px 30px -18px #000; }
+  .fx-node:active { cursor: grabbing; }
+  .fx-node.sel { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .15); }
+  .fx-node.now { border-color: var(--working); box-shadow: 0 0 0 3px color-mix(in srgb, var(--working) 25%, transparent), 0 0 36px -6px var(--working); }
+  .fx-node.next { border-color: var(--needs); }
+  .fx-node.gone { opacity: .55; }
+  .fx-node .bot { --sz: 42px; flex: none; }
+  .fx-node .txt { display: grid; } .fx-node b { font-size: .92rem; } .fx-node small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+  .fx-node.start, .fx-node.goal { flex-direction: column; align-items: flex-start; gap: 0; min-width: 120px; }
+  .fx-node.start { background: linear-gradient(160deg, rgba(255, 255, 255, .12), var(--solid)); border-color: rgba(255, 255, 255, .35); }
+  .fx-node.goal { padding-right: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--done) 20%, var(--solid)), var(--solid)); border-color: color-mix(in srgb, var(--done) 55%, transparent); }
+  .fx-h { position: absolute; right: -8px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; cursor: crosshair;
+          background: var(--solid); border: 2px solid color-mix(in srgb, var(--pc) 80%, #fff); box-shadow: 0 0 10px color-mix(in srgb, var(--pc) 60%, transparent); }
+  .fx-h:hover { transform: scale(1.25); background: color-mix(in srgb, var(--pc) 80%, #fff); }
+  .fx-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--pc); vertical-align: -1px; }
+  .fx-panel h4 { margin: 2px 0 0; font-size: .95rem; display: flex; align-items: center; gap: 8px; } .fx-panel h4 .bot { --sz: 28px; }
+  .fx-panel .n { font: .7rem var(--mono); color: var(--pc); }
+  .fx-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .fx-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .fx-chips .chip { font-size: .76rem; padding: 4px 9px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); cursor: pointer; }
+  .fx-how { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: .84rem; color: #c4c9e4; }
+  .fx-log { display: grid; gap: 8px; }
+  .fx-log div { font-size: .8rem; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+  .fx-log b { font-size: .74rem; color: var(--pc); } .fx-log small { color: var(--muted); margin-left: 6px; }
+  .fx-log p { margin: 4px 0 0; color: #c4c9e4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fx-q { min-height: 120px; }
+  @media (max-width: 1100px) { .fx-body { grid-template-columns: 1fr; height: auto; } .fx-canvas { height: 520px; } }
 
   /* ---------- map ---------- */
   .map { padding: 34px 0 10px; }
@@ -653,32 +689,6 @@
     </div>
   </form>
 </dialog>
-<dialog id="flowDlg">
-  <form method="dialog" id="flowForm">
-    <h2>New workflow</h2>
-    <p class="hint" style="margin:-6px 0 0">Bots that take turns: each one's answer goes to the next, and after the last it goes back to the first,
-      until the last bot writes <b class="mono">APPROVED</b> or the round limit is reached.</p>
-    <div class="two flowtop">
-      <label>Name<input name="name" maxlength="40" placeholder="e.g. Login page"></label>
-      <label>Template<select name="template" class="field" id="flowTemplate"></select></label>
-    </div>
-    <label>Goal: what should they build?<textarea name="goal" required placeholder="e.g. Add a login page with email and password, and tests for it"></textarea></label>
-    <div id="flowSteps"></div>
-    <button class="btn ghost" type="button" id="flowAddStep">＋ Add a step</button>
-    <div class="two flowtop">
-      <label>Rounds at most<input name="maxRounds" type="number" min="1" max="10" value="3"></label>
-      <label>What may the bots do without asking you?<select name="permission" class="field">
-        <option value="">Ask me, as in my Claude Code settings</option>
-        <option value="acceptEdits">Edit files without asking</option>
-        <option value="auto">Auto mode: edit and run commands, with Claude's safety checks</option></select></label>
-    </div>
-    <label class="check"><input type="checkbox" name="approve"> Let me check each hand-off before it is sent</label>
-    <div class="bar">
-      <button class="btn" value="cancel" formnovalidate>Cancel</button>
-      <button class="btn primary" value="save">Start workflow</button>
-    </div>
-  </form>
-</dialog>
 <div id="toast"></div>
 
 <script>
@@ -709,6 +719,7 @@ function route() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
   if (h === "ask") return { page: "ask" };
   if (h === "map") return { page: "map" };
+  if (h.startsWith("flow/")) return { page: "flow", id: h.slice(5) };
   if (h.startsWith("p/")) return { page: "project", id: h.slice(2) };
   if (h && h !== "home") return { page: "project", id: h };
   return { page: "home" };
@@ -789,7 +800,7 @@ const LEAD_NAMES = ["Atlas", "Orion", "Polaris", "Juniper", "Sage", "Comet", "Ti
 const leadName = pid => leads[pid]?.name || LEAD_NAMES[hash("lead-" + pid + "name") % LEAD_NAMES.length];
 const leadAvatar = pid => avatar({ sessionId: "lead-" + pid, project: pid, state: leadMood(pid) }, "lead");
 // Bots look at your mouse when it is near them.
-const LOOK = ".card, .block, .hero, .map, #drawer .head, .void-in, .top, .hit";
+const LOOK = ".card, .block, .hero, .map, .fx-canvas, .flows, #drawer .head, .void-in, .top, .hit";
 document.addEventListener("mousemove", e => {
   const area = e.target.closest?.(LOOK);
   document.querySelectorAll(".bot .follow[style]").forEach(f => { if (!area || !area.contains(f)) f.removeAttribute("style"); });
@@ -842,6 +853,7 @@ function render() {
   renderVoid(r.page);
   if (r.page === "home") renderHome();
   if (r.page === "map") renderMap();
+  if (r.page === "flow") renderFlowPage(r.id); else if (fx) fx = null;
   if (r.page === "project") renderProject(proj(r.id));
   renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
   renderFlows(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
@@ -862,111 +874,344 @@ function renderHome() {
     (unsorted ? `<a class="unsorted-link" href="#/p/other">📥 ${plural(unsorted, "bot")} not in a project yet →</a>` : ""));
 }
 
-// ----- workflows: bots that hand work to each other -----
-const FLOW_TEMPLATES = {
-  "Code + test": [
-    ["Coder", "Write or change the code to reach the goal. When the Tester reports failures, fix them. Keep each change focused."],
-    ["Tester", "Write tests for the goal (or use the existing ones), run them, and report exactly what fails, with the error output. Don't fix the code yourself."]],
-  "Code + review": [
-    ["Coder", "Write or change the code to reach the goal. When the Reviewer lists problems, fix them."],
-    ["Reviewer", "Read the changes (git diff). Check that they are correct, handle edge cases and are easy to read. List concrete problems for the Coder. Don't change the code yourself."]],
-  "Code + test + review": [
-    ["Coder", "Write or change the code to reach the goal. Fix what the Tester and Reviewer report."],
-    ["Tester", "Write and run tests for the goal. Report what fails, with the error output. Don't fix the code yourself."],
-    ["Reviewer", "Read the changes (git diff) and the test results. List concrete problems for the Coder. Don't change the code yourself."]],
-  "Write + edit": [
-    ["Writer", "Write or revise the text to reach the goal. Apply the Editor's notes."],
-    ["Editor", "Read the text and give clear, specific notes on content, structure and wording. Don't rewrite it yourself."]],
-  "Custom": [["", ""], ["", ""]],
-};
+// ----- workflows: connect your bots on a canvas -----
+// Each workflow has a canvas page (#/flow/<id>): drag the project's bots onto it, connect them with arrows
+// (Start → first bot, bot → bot, the deciding bot → Goal), and set what each arrow passes on.
 const FLOW_STATUS = {
-  running: ["Running", "var(--working)"], "needs-you": ["Needs you", "var(--needs)"], waiting: ["Your turn", "var(--needs)"],
-  paused: ["Paused", "var(--sleeping)"], finished: ["Finished", "var(--done)"], stopped: ["Stopped", "var(--sleeping)"], failed: ["Failed", "var(--needs)"],
+  draft: ["Draft", "var(--muted)"], running: ["Running", "var(--working)"], "needs-you": ["Needs you", "var(--needs)"],
+  waiting: ["Your turn", "var(--needs)"], paused: ["Paused", "var(--sleeping)"], finished: ["Finished", "var(--done)"],
+  stopped: ["Stopped", "var(--sleeping)"], failed: ["Failed", "var(--needs)"],
 };
-let flowProject = null;
-function renderFlows(p) {
+const FLOW_LIVE = ["running", "needs-you", "waiting"];
+const ROLE_GUESS = ["Coder", "Tester", "Reviewer", "Writer", "Helper"];
+const flowPill = w => { const [l, c] = FLOW_STATUS[w.status] || [w.status, "var(--muted)"]; return `<span class="pill fpill" style="--c:${c}">${l}</span>`; };
+let fx = null;  // the open canvas: { id, model, sel, dirty, drag }
+
+function renderFlows(p) {  // the list on a project page
   if (!p) { setHTML($("#flows"), ""); return; }
   const mine = flows.filter(w => w.project === p.id).sort((a, b) => b.created - a.created);
-  const card = w => {
-    const [label, c] = FLOW_STATUS[w.status] || [w.status, "var(--muted)"];
-    const live = ["running", "needs-you"].includes(w.status);
-    const steps = w.steps.map((s, i) => {
-      const b = bots.find(x => x.sessionId === (w.bots || [])[i]);
-      const face = b ? avatar(b) : avatar({ sessionId: "flow-" + w.id + i, project: p.id, state: "sleeping" });
-      const now = live && w.at === i && !w.pending;
-      return `<${b ? `button type="button" class="step member${now ? " now" : ""}" data-id="${b.sessionId}" title="Open ${esc(s.role)}'s chat"` : `div class="step ghost"`}>
-        ${face}<span><b>${esc(s.role)}</b><small>${b ? esc(botName(b)) + " · " + STATES[b.state].label.toLowerCase() : "not started"}</small></span></${b ? "button" : "div"}>`;
-    }).join(`<span class="arrow">→</span>`);
-    const acts = {
-      running: ["pause", "stop"], "needs-you": ["pause", "stop"], waiting: ["pause", "stop"], paused: ["resume", "stop"],
-      finished: [...(w.pending ? ["more"] : []), "delete"], stopped: ["resume", "delete"], failed: ["resume", "delete"],
-    }[w.status] || [];
-    const btn = { pause: "Pause", stop: "Stop", resume: "Resume", more: "One more round", delete: "Remove" };
-    const ask = w.status === "needs-you" && (w.bots || [])[w.at];
-    const log = (w.log || []).slice().reverse().map(e => `<div><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "done"}</b><small data-t="${e.t}"></small>
-      <p>${esc(plain(e.text).slice(0, 600))}${e.text.length > 600 ? "…" : ""}</p></div>`).join("");
-    return `<div class="flow" data-flow="${esc(w.id)}" style="--pc:${esc(p.color)}">
-      <div class="top-row"><h4>${esc(w.name)}</h4><span class="pill" style="--c:${c}">${label}</span>
-        <span class="round">round ${w.round} of ${w.maxRounds}${w.approve ? " · you check each hand-off" : ""}</span>
-        <span class="acts">${acts.map(a => `<button type="button" class="btn${a === "stop" || a === "delete" ? " ghost" : ""}" data-flowact="${a}">${btn[a]}</button>`).join("")}</span></div>
-      <div class="goal">${esc(w.goal)}</div>
-      <div class="pipe">${steps}<span class="loop" title="After the last step it goes back to the first">↺ back to ${esc(w.steps[0].role)}</span></div>
-      ${w.note ? `<div class="note" style="--c:${c}">${esc(w.note)}${ask ? ` <button type="button" class="btn" data-a-chat="${esc(ask)}">Open chat</button>` : ""}</div>` : ""}
-      ${w.status === "waiting" && w.pending ? `<div class="handoff"><textarea class="field" data-handoff>${esc(w.pending.text)}</textarea>
-        <div><button type="button" class="btn primary" data-flowact="send">Send to ${esc(w.steps[w.pending.to].role)}</button></div></div>` : ""}
-      ${log ? `<details${w._open ? " open" : ""}><summary>Hand-offs (${w.log.length})</summary><div class="log">${log}</div></details>` : ""}
-    </div>`;
+  const row = w => {
+    const roles = w.nodes.filter(n => n.kind === "bot");
+    const judge = w.edges.some(e => e.to === "goal");
+    return `<a class="flowrow" href="#/flow/${encodeURIComponent(w.id)}">
+      <span class="faces">${roles.slice(0, 4).map(n => { const b = bots.find(x => x.sessionId === n.sid); return b ? avatar(b) : ""; }).join("")}</span>
+      <span class="grow"><b>${esc(w.name)}</b> ${flowPill(w)}
+        <small>${roles.length ? roles.map(n => esc(n.role)).join(" ⇄ ") + (judge ? " → 🏁" : "") : "Empty canvas"} · ${plural(w.handoffs || 0, "hand-off")}${w.note ? " · " + esc(w.note) : ""}</small></span>
+      <span class="go">Open canvas →</span></a>`;
   };
-  // Keep a hand-off you are editing: don't re-render while its box has focus.
-  if (document.activeElement?.matches?.("#flows [data-handoff]")) return;
-  const open = new Set([...document.querySelectorAll("#flows details[open]")].map(d => d.closest("[data-flow]").dataset.flow));
-  mine.forEach(w => w._open = open.has(w.id));
   setHTML($("#flows"), `<section class="flows" style="--pc:${esc(p.color)}">
     <div class="ctx-head"><h3>Workflows</h3>${mine.length ? `<span class="n">${mine.length}</span>` : ""}
-      <span class="hint">Bots that take turns, like a Coder and a Tester</span>
+      <span class="hint">Connect your bots so they pass work to each other</span>
       <button class="btn ghost" type="button" data-newflow="${esc(p.id)}">＋ New workflow</button></div>
-    ${mine.length ? mine.map(card).join("") : `<div class="ctx-empty">No workflows yet. Connect two bots: one writes the code, the other tests it, and they pass the work back and forth until it's done.</div>`}
+    ${mine.length ? mine.map(row).join("") : `<div class="ctx-empty">No workflows yet. Make one, drag your bots onto its canvas and connect them: for example a Coder and a Tester that pass the work back and forth until it's done.</div>`}
   </section>`);
 }
-function flowStepRow(role = "", instr = "", i = 0) {
-  return `<div class="fstep"><span class="num">${i + 1}</span><input class="field" name="role" maxlength="24" placeholder="Role, e.g. Coder" value="${esc(role)}">
-    <textarea class="field" name="instr" placeholder="What this bot does">${esc(instr)}</textarea><button type="button" class="x" title="Remove step">×</button></div>`;
+
+// ----- the canvas page -----
+const fxCopy = w => JSON.parse(JSON.stringify({ name: w.name, goal: w.goal, maxHandoffs: w.maxHandoffs, approve: w.approve, nodes: w.nodes, edges: w.edges }));
+const fxLive = () => fx?.w && FLOW_LIVE.includes(fx.w.status);
+const fxNode = id => fx.model.nodes.find(n => n.id === id);
+const fxRole = id => id === "start" ? "Start" : id === "goal" ? "Goal" : fxNode(id)?.role || "Bot";
+
+function renderFlowPage(id) {
+  const w = flows.find(x => x.id === id);
+  if (!w) { fx = null; setHTML($("#view"), `<p class="map-empty" style="padding-top:60px">This workflow is gone. <a href="#/">Back to projects</a></p>`); return; }
+  if (!fx || fx.id !== id || $("#view")._html !== "fx:" + id) { fx = { id, sel: null, dirty: false, model: fxCopy(w) }; fx.w = w; fxShell(w); }
+  else if (!fx.dirty && !fx.drag) fx.model = fxCopy(w);
+  fx.w = w;
+  fxPaint();
 }
-function setFlowSteps(list) {
-  $("#flowSteps").innerHTML = list.map(([r, t], i) => flowStepRow(r, t, i)).join("");
-  $("#flowAddStep").hidden = list.length >= 4;
+
+function fxShell(w) {
+  const p = proj(w.project);
+  $("#view")._html = "fx:" + w.id;
+  $("#view").innerHTML = `<section class="fx" style="--pc:${esc(p.color)}">
+    <div class="fx-top">
+      <a class="fx-back" href="#/p/${encodeURIComponent(p.id)}">← ${esc(p.icon)} ${esc(p.name)}</a>
+      <input id="fxName" class="fx-name" maxlength="40" aria-label="Workflow name">
+      <span id="fxStatus"></span><span class="fx-acts" id="fxActs"></span>
+    </div>
+    <div class="fx-note" id="fxNote"></div>
+    <div class="fx-body">
+      <aside class="fx-side">
+        <label class="fx-lab">End goal<textarea id="fxGoal" class="field" placeholder="What should these bots achieve together? e.g. A login page with tests that pass"></textarea></label>
+        <div class="fx-lab">Your bots <small>drag onto the canvas</small></div>
+        <div id="fxBots" class="fx-bots"></div>
+        <label class="fx-lab">Hand-offs at most<input id="fxMax" type="number" min="1" max="50" class="field"></label>
+        <label class="fx-check"><input id="fxApprove" type="checkbox"> Let me check each hand-off before it is sent</label>
+      </aside>
+      <div class="fx-canvas" id="fxCanvas"><div class="fx-plane" id="fxPlane">
+        <svg class="fx-edges" id="fxEdges"><defs>
+          <marker id="fxArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+        </defs><g id="fxPaths"></g><path id="fxTemp" class="fx-temp"/></svg>
+        <div id="fxNodes"></div></div></div>
+      <aside class="fx-panel" id="fxPanel"></aside>
+    </div></section>`;
+  $("#fxName").oninput = e => { fx.model.name = e.target.value; fxChanged(false); };
+  $("#fxGoal").oninput = e => { fx.model.goal = e.target.value; fxChanged(false); };
+  $("#fxMax").oninput = e => { fx.model.maxHandoffs = +e.target.value || 8; fxChanged(false); };
+  $("#fxApprove").onchange = e => { fx.model.approve = e.target.checked; fxChanged(false); };
+  const cv = $("#fxCanvas");
+  cv.addEventListener("pointerdown", fxDown);
+  cv.addEventListener("dragover", e => { if (e.dataTransfer.types.includes("text/blip-bot")) e.preventDefault(); });
+  cv.addEventListener("drop", e => {
+    const sid = e.dataTransfer.getData("text/blip-bot");
+    if (!sid) return;
+    e.preventDefault();
+    const pt = fxPoint(e);
+    fxAddBot(sid, pt.x - 90, pt.y - 34);
+  });
+  $("#fxBots").addEventListener("dragstart", e => { const c = e.target.closest("[data-fxbot]"); if (c) e.dataTransfer.setData("text/blip-bot", c.dataset.fxbot); });
+  $("#fxBots").addEventListener("click", e => {  // clicking also adds it, for touch screens
+    const c = e.target.closest("[data-fxbot]");
+    if (c) fxAddBot(c.dataset.fxbot, 260 + 40 * fx.model.nodes.length % 400, 80 + 60 * (fx.model.nodes.length % 6));
+  });
+  $("#fxPanel").addEventListener("input", fxPanelInput);
+  $("#fxPanel").addEventListener("change", fxPanelInput);
 }
-const readFlowSteps = () => [...document.querySelectorAll("#flowSteps .fstep")].map(r => [r.querySelector("[name=role]").value, r.querySelector("[name=instr]").value]);
-function openFlowEditor(pid) {
-  flowProject = pid;
-  const f = $("#flowForm");
-  f.reset();
-  $("#flowTemplate").innerHTML = Object.keys(FLOW_TEMPLATES).map(k => `<option>${esc(k)}</option>`).join("");
-  setFlowSteps(FLOW_TEMPLATES["Code + test"]);
-  $("#flowDlg").showModal();
-  f.goal.focus();
+
+function fxPoint(e) { const r = $("#fxPlane").getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function fxSelect(sel) { fx.sel = sel; fx.panelKey = null; fxPaint(); }
+function fxLocked() { if (fxLive()) { toast("Pause or stop the workflow to change it. You can still move things around.", true); return true; } return false; }
+function fxAddBot(sid, x, y) {
+  if (fxLocked()) return;
+  if (fx.model.nodes.some(n => n.sid === sid)) return toast("That bot is already on the canvas", true);
+  const used = fx.model.nodes.filter(n => n.kind === "bot").map(n => n.role);
+  const role = ROLE_GUESS.find(r => !used.includes(r)) || "Helper";
+  const id = "n" + Math.random().toString(36).slice(2, 8);
+  fx.model.nodes.push({ id, kind: "bot", sid, role, brief: "", x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) });
+  fx.sel = { node: id }; fx.panelKey = null;
+  fxChanged();
 }
-$("#flowTemplate").onchange = e => setFlowSteps(FLOW_TEMPLATES[e.target.value]);
-$("#flowAddStep").onclick = () => setFlowSteps([...readFlowSteps(), ["", ""]]);
-$("#flowSteps").onclick = e => { if (e.target.matches(".x")) { const l = readFlowSteps(); if (l.length <= 2) return toast("A workflow needs at least 2 steps", true);
-  l.splice([...$("#flowSteps").children].indexOf(e.target.closest(".fstep")), 1); setFlowSteps(l); } };
-$("#flowForm").addEventListener("submit", async e => {
-  if (e.submitter?.value !== "save") return;
+function fxConnect(from, to) {
+  if (fxLocked()) return;
+  const bad = from === to ? "A bot can't send to itself" : to === "start" ? "Nothing can point to Start" : from === "goal" ? "Goal is the end: nothing leaves it"
+    : from === "start" && to === "goal" ? "Start needs a bot first" : fx.model.edges.some(e => e.from === from && e.to === to) ? "Those two are already connected" : "";
+  if (bad) return toast(bad, true);
+  const id = from + "-" + to;
+  fx.model.edges.push({ id, from, to, context: "", passReply: true });
+  fx.sel = { edge: id }; fx.panelKey = null;
+  fxChanged();
+}
+function fxRemoveSel() {
+  if (!fx.sel || fxLocked()) return;
+  if (fx.sel.edge) fx.model.edges = fx.model.edges.filter(e => e.id !== fx.sel.edge);
+  if (fx.sel.node) {
+    const n = fxNode(fx.sel.node);
+    if (!n || n.kind !== "bot") return;
+    fx.model.nodes = fx.model.nodes.filter(x => x.id !== n.id);
+    fx.model.edges = fx.model.edges.filter(e => e.from !== n.id && e.to !== n.id);
+  }
+  fx.sel = null; fx.panelKey = null;
+  fxChanged();
+}
+function fxChanged(repaint = true) {
+  fx.dirty = true;
+  if (repaint) fxPaint();
+  clearTimeout(fx.saveT);
+  const id = fx.id;
+  fx.saveT = setTimeout(async () => {
+    try { await post("flow-save", { id, ...fx.model }); if (fx?.id === id) fx.dirty = false; }
+    catch (err) { toast(err.message, true); if (fx?.id === id) fx.dirty = false; }
+    load();
+  }, 500);
+}
+
+// pointer: move nodes, draw arrows from a node's handle, select things
+function fxDown(e) {
+  if (e.button) return;
+  const handle = e.target.closest("[data-handle]"), node = e.target.closest("[data-node]"), edge = e.target.closest("[data-edge]");
+  if (handle) {
+    if (fxLocked()) return;
+    fx.drag = { kind: "link", from: handle.dataset.handle };
+  } else if (node) {
+    const n = fxNode(node.dataset.node);
+    fx.drag = { kind: "move", id: n.id, sx: e.clientX, sy: e.clientY, x: n.x, y: n.y, moved: false };
+  } else if (edge) { fxSelect({ edge: edge.dataset.edge }); return; }
+  else { if (fx.sel) fxSelect(null); return; }
   e.preventDefault();
-  const f = e.target;
-  try {
-    await post("flow-new", { project: flowProject, name: f.name.value || f.template.value, goal: f.goal.value, maxRounds: +f.maxRounds.value,
-      approve: f.approve.checked, permission: f.permission.value, steps: readFlowSteps().map(([role, instructions]) => ({ role, instructions })) });
-    $("#flowDlg").close(); toast("Workflow started"); load();
-  } catch (err) { toast(err.message, true); }
+  const move = ev => fxMove(ev), up = ev => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); fxUp(ev); };
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", up);
+}
+function fxMove(e) {
+  const d = fx.drag;
+  if (!d) return;
+  if (d.kind === "move") {
+    const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
+    const n = fxNode(d.id);
+    n.x = Math.max(0, Math.round(d.x + dx)); n.y = Math.max(0, Math.round(d.y + dy));
+    const el = $(`#fxNodes [data-node="${n.id}"]`);
+    el.style.left = n.x + "px"; el.style.top = n.y + "px";
+    fxEdges();
+  } else {
+    const a = fxPort(d.from, "out"), pt = fxPoint(e);
+    $("#fxTemp").setAttribute("d", fxCurve(a, pt));
+  }
+}
+function fxUp(e) {
+  const d = fx.drag;
+  fx.drag = null;
+  if (!d) return;
+  if (d.kind === "move") { if (d.moved) fxChanged(); else fxSelect({ node: d.id }); return; }
+  $("#fxTemp").setAttribute("d", "");
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-node]");
+  if (target) fxConnect(d.from, target.dataset.node);
+}
+document.addEventListener("keydown", e => {
+  if (!fx || route().page !== "flow" || !fx.sel || !["Delete", "Backspace"].includes(e.key)) return;
+  if (e.target.closest("input, textarea, select")) return;
+  e.preventDefault(); fxRemoveSel();
 });
-async function flowAct(el) {
-  const box = el.closest("[data-flow]"), id = box.dataset.flow, a = el.dataset.flowact, w = flows.find(x => x.id === id);
-  const call = { pause: ["flow-pause"], stop: ["flow-stop"], delete: ["flow-delete"], resume: ["flow-resume"],
-    more: ["flow-resume", { maxRounds: (w?.round || 1) + 1 }], send: ["flow-resume", { text: box.querySelector("[data-handoff]")?.value }] }[a];
+
+// drawing
+function fxPort(id, side) {
+  const n = fxNode(id), el = $(`#fxNodes [data-node="${id}"]`);
+  const w = el?.offsetWidth || 180, h = el?.offsetHeight || 60;
+  if (side === "bottom") return { x: n.x + w / 2, y: n.y + h };
+  return { x: n.x + (side === "out" ? w : 0), y: n.y + h / 2 };
+}
+function fxCurve(a, b, oy = 0) {
+  const dx = Math.max(70, Math.abs(b.x - a.x) / 2);
+  return `M${a.x} ${a.y + oy} C${a.x + dx} ${a.y + oy} ${b.x - dx} ${b.y + oy} ${b.x} ${b.y + oy}`;
+}
+function fxEdges() {
+  const busy = new Set((fx.w.queue || []).map(q => q.edge));
+  const html = fx.model.edges.map(e => {
+    if (!fxNode(e.from) || !fxNode(e.to)) return "";
+    let a = fxPort(e.from, "out"), b = fxPort(e.to, "in"), d, mx, my;
+    if (b.x < a.x + 30) {  // going back to the left: loop underneath both boxes
+      a = fxPort(e.from, "bottom"); b = fxPort(e.to, "bottom");
+      const low = Math.max(a.y, b.y) + 70;
+      d = `M${a.x} ${a.y} C${a.x} ${low} ${b.x} ${low} ${b.x} ${b.y + 4}`;
+      mx = (a.x + b.x) / 2; my = (a.y + 3 * low + 3 * low + b.y) / 8;
+    } else {
+      const dx = Math.max(70, Math.abs(b.x - a.x) / 2);
+      d = fxCurve(a, b); mx = (a.x + 3 * (a.x + dx) + 3 * (b.x - dx) + b.x) / 8; my = (a.y + b.y) / 2;
+    }
+    const sel = fx.sel?.edge === e.id, tip = e.context ? "💬" : sel ? "✎" : "";
+    return `<g class="fx-edge${sel ? " sel" : ""}${busy.has(e.id) ? " busy" : ""}${e.to === "goal" ? " goal" : ""}" data-edge="${esc(e.id)}">
+      <path class="hit" d="${d}"/><path class="line" d="${d}" marker-end="url(#fxArrow)"/>
+      ${tip ? `<circle cx="${mx}" cy="${my}" r="11"/><text x="${mx}" y="${my + 4}" text-anchor="middle">${tip}</text>` : ""}</g>`;
+  }).join("");
+  $("#fxPaths").innerHTML = html;
+}
+function fxPaint() {
+  const w = fx.w, m = fx.model, live = fxLive();
+  const focus = document.activeElement;
+  if (focus !== $("#fxName")) $("#fxName").value = m.name;
+  if (focus !== $("#fxGoal")) $("#fxGoal").value = m.goal;
+  if (focus !== $("#fxMax")) $("#fxMax").value = m.maxHandoffs;
+  $("#fxApprove").checked = !!m.approve;
+  $("#fxStatus").innerHTML = flowPill(w) + `<small class="fx-count">${plural(w.handoffs || 0, "hand-off")} of ${w.maxHandoffs}</small>`;
+  const acts = {
+    draft: ["run", "delete"], running: ["pause", "stop"], "needs-you": ["pause", "stop"], waiting: ["pause", "stop"], paused: ["resume", "stop"],
+    finished: [...((w.queue || []).length ? ["resume"] : []), "run", "delete"], stopped: ["run", "delete"], failed: ["run", "delete"],
+  }[w.status] || [];
+  const label = { run: w.status === "draft" ? "▶ Run" : "▶ Run again", pause: "Pause", stop: "Stop", resume: w.status === "finished" ? "Continue" : "Resume", delete: "Delete" };
+  setHTML($("#fxActs"), acts.map(a => `<button type="button" class="btn${a === "run" || a === "resume" ? " primary" : a === "delete" || a === "stop" ? " ghost" : ""}" data-fxact="${a}">${label[a]}</button>`).join(""));
+  setHTML($("#fxNote"), w.note ? `<span style="color:${(FLOW_STATUS[w.status] || [])[1] || "var(--muted)"}">${esc(w.note)}</span>${w.ask ? ` <button type="button" class="btn" data-a-chat="${esc(w.ask)}">Open its chat</button>` : ""}`
+    : live ? `<span class="hint">Running. Connections are locked until you pause or stop it; you can still move things around.</span>` : "");
+  // the project's bots that aren't on the canvas yet
+  const on = new Set(m.nodes.map(n => n.sid)), mine = bots.filter(b => b.project === w.project && !on.has(b.sessionId))
+    .sort((a, b) => (active(b) - active(a)) || b.updated - a.updated);
+  setHTML($("#fxBots"), mine.length ? mine.map(b => `<div class="fx-bot" draggable="true" data-fxbot="${b.sessionId}" title="Drag onto the canvas (or click)">
+      ${avatar(b)}<span class="txt"><b>${esc(botName(b))}</b><small>${esc(b.title)}</small></span><i class="dot" style="--c:${STATES[b.state].c}"></i></div>`).join("")
+    : `<p class="hint">${on.size > 2 ? "All of this project's bots are on the canvas." : "This project has no bots yet. Start some on the project page first, then come back and connect them."}</p>`);
+  // nodes (not while one is being dragged: it moves by itself)
+  if (fx.drag?.kind !== "move") {
+    const activeIds = new Set(Object.keys(w.active || {})), nextIds = new Set((w.queue || []).map(q => q.to));
+    setHTML($("#fxNodes"), m.nodes.map(n => {
+      const sel = fx.sel?.node === n.id ? " sel" : "";
+      const pos = `style="left:${n.x}px;top:${n.y}px"`;
+      if (n.kind === "start") return `<div class="fx-node start${sel}" data-node="start" ${pos}><b>▶ Start</b><small>first message</small><span class="fx-h" data-handle="start" title="Drag to the first bot"></span></div>`;
+      if (n.kind === "goal") return `<div class="fx-node goal${sel}" data-node="goal" ${pos}><b>🏁 Goal</b><small>${w.status === "finished" && /approved/.test(w.note || "") ? "reached" : "APPROVED ends it"}</small></div>`;
+      const b = bots.find(x => x.sessionId === n.sid);
+      const face = b ? avatar(b) : avatar({ sessionId: n.sid, project: w.project, state: "sleeping" });
+      const now = activeIds.has(n.id) && live, next = nextIds.has(n.id) && live;
+      return `<div class="fx-node fbot${sel}${now ? " now" : ""}${next ? " next" : ""}${b ? "" : " gone"}" data-node="${esc(n.id)}" ${pos}>
+        ${face}<span class="txt"><b>${esc(n.role)}</b><small>${b ? `${esc(botName(b))} · ${now ? "on it" : next ? "next" : STATES[b.state].label.toLowerCase()}` : "session gone"}</small></span>
+        <span class="fx-h" data-handle="${esc(n.id)}" title="Drag to another bot to connect"></span></div>`;
+    }).join(""));
+  }
+  fxEdges();
+  fxPanel();
+}
+
+// the panel on the right: what's selected, or the run (hand-offs waiting for you, history)
+function fxPanel() {
+  const w = fx.w, s = fx.sel;
+  const key = JSON.stringify([s, w.status, (w.log || []).length, (w.queue || []).length, fx.model.edges.length, fx.model.nodes.length]);
+  if (fx.panelKey === key || ($("#fxPanel").contains(document.activeElement) && fx.panelKey?.startsWith(JSON.stringify([s]).slice(0, -1)))) return;
+  fx.panelKey = key;
+  const p = proj(w.project), live = fxLive(), dis = live ? "disabled" : "";
+  let html = "";
+  if (s?.node && fxNode(s.node)) {
+    const n = fxNode(s.node);
+    if (n.kind === "start") html = `<h4>▶ Start</h4><p class="hint">Start gives the first message to each bot it points to. Click its arrow to write that message (the goal is always sent too).</p>`;
+    else if (n.kind === "goal") html = `<h4>🏁 Goal</h4><p class="hint">Connect the bot that decides when the work is done, like the Tester. When it writes <b class="mono">APPROVED</b> on a line of its own, the workflow ends.</p>`;
+    else {
+      const b = bots.find(x => x.sessionId === n.sid);
+      html = `<h4>${b ? avatar(b) : ""} ${esc(n.role)}</h4>
+        <label class="fx-lab">Role<input class="field" data-fx="role" maxlength="24" value="${esc(n.role)}" ${dis}></label>
+        <label class="fx-lab">What it does in this workflow<textarea class="field" data-fx="brief" placeholder="e.g. Write the code and fix what the Tester reports" ${dis}>${esc(n.brief || "")}</textarea></label>
+        <p class="hint">${b ? `Bot <b>${esc(botName(b))}</b>: ${esc(b.title)}` : "This bot's session is gone."}</p>
+        <div class="fx-row">${b ? `<button type="button" class="btn" data-a-chat="${b.sessionId}">Open chat</button>` : ""}
+        <button type="button" class="btn ghost" data-fxact="remove" ${dis}>Remove from canvas</button></div>`;
+    }
+  } else if (s?.edge && fx.model.edges.find(e => e.id === s.edge)) {
+    const e = fx.model.edges.find(x => x.id === s.edge), first = e.from === "start", toGoal = e.to === "goal";
+    const chips = [...(p.hasClaudeMd ? [{ label: "Project notes", target: (p.path || "") + "/CLAUDE.md" }] : []), ...(p.links || [])];
+    html = `<h4>${esc(fxRole(e.from))} → ${esc(fxRole(e.to))}</h4>` + (toGoal
+      ? `<p class="hint">${esc(fxRole(e.from))} decides when the goal is reached. Its instructions tell it to write <b class="mono">APPROVED</b> on a line of its own when nothing is left to fix.</p>`
+      : `${first ? "" : `<label class="fx-check"><input type="checkbox" data-fx="passReply" ${e.passReply !== false ? "checked" : ""} ${dis}> Pass on ${esc(fxRole(e.from))}'s reply</label>`}
+        <label class="fx-lab">${first ? `First message to ${esc(fxRole(e.to))}` : "Context and instructions sent along"}
+          <textarea class="field" data-fx="context" placeholder="${first ? "e.g. Start with the login form. The design is in design/login.pdf" : "e.g. Run the tests with pytest -q and report only failures"}" ${dis}>${esc(e.context || "")}</textarea></label>
+        ${chips.length ? `<div class="fx-lab">Add from Context</div><div class="fx-chips">${chips.map(c => `<button type="button" class="chip" data-fxchip="${esc(c.label + ": " + c.target)}" ${dis}>📎 ${esc(c.label)}</button>`).join("")}</div>` : ""}`)
+      + `<div class="fx-row"><button type="button" class="btn ghost" data-fxact="remove" ${dis}>Delete arrow</button></div>`;
+  } else {
+    const q = w.queue || [];
+    html = (w.status === "draft" && fx.model.nodes.length <= 2 ? `<h4>How to build it</h4><ol class="fx-how">
+        <li>Write the <b>end goal</b> on the left.</li><li>Drag your <b>bots</b> onto the canvas.</li>
+        <li>Drag from a dot <span class="fx-dot"></span> to connect: <b>Start</b> → first bot → next bot… and back, if they should loop.</li>
+        <li>Connect the bot that decides "done" to <b>🏁 Goal</b>.</li><li>Click an arrow to add context, then press <b>▶ Run</b>.</li></ol>` : "")
+      + (w.status === "waiting" && q.length ? `<h4>Ready to send</h4>${q.map((x, i) => `<label class="fx-lab">${esc(fxRole(x.from))} → ${esc(fxRole(x.to))}
+          <textarea class="field fx-q" data-q="${i}">${esc(x.text)}</textarea></label>`).join("")}<button type="button" class="btn primary" data-fxact="send">Send ${q.length > 1 ? "them" : "it"} on</button>` : "")
+      + `<h4>Hand-offs${(w.log || []).length ? ` <span class="n">${w.log.length}</span>` : ""}</h4>`
+      + ((w.log || []).length ? `<div class="fx-log">${w.log.slice().reverse().map(e => `<div><b>${e.from ? esc(e.from) : "You"} → ${e.to ? esc(e.to) : "end"}</b><small data-t="${e.t}"></small>
+          <p>${esc(plain(e.text).slice(0, 500))}${e.text.length > 500 ? "…" : ""}</p></div>`).join("")}</div>` : `<p class="hint">Nothing passed yet. Messages between the bots show up here.</p>`);
+  }
+  $("#fxPanel").innerHTML = html;
+  tickTimes();
+}
+function fxPanelInput(e) {
+  const k = e.target.dataset.fx;
+  if (!k || !fx.sel) return;
+  const item = fx.sel.node ? fxNode(fx.sel.node) : fx.model.edges.find(x => x.id === fx.sel.edge);
+  if (!item) return;
+  item[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (k === "role") { const t = $(`#fxNodes [data-node="${item.id}"] .txt b`); if (t) t.textContent = item.role; }
+  if (k === "context") fxEdges();
+  fxChanged(false);
+}
+async function fxAct(a, el) {
+  if (a === "remove") return fxRemoveSel();
+  const id = fx.id;
+  if (a === "delete") {
+    try { toast(await post("flow-delete", { id })); location.hash = "#/p/" + encodeURIComponent(fx.w.project); load(); } catch (err) { toast(err.message, true); }
+    return;
+  }
+  clearTimeout(fx.saveT);
   el.disabled = true;
-  try { toast(await post(call[0], { id, ...(call[1] || {}) })); } catch (err) { toast(err.message, true); }
-  finally { el.disabled = false; load(); }
+  try {
+    if (fx.dirty) { await post("flow-save", { id, ...fx.model }); fx.dirty = false; }
+    const texts = {};
+    document.querySelectorAll("#fxPanel [data-q]").forEach(t => texts[t.dataset.q] = t.value);
+    const call = { run: ["flow-run"], pause: ["flow-pause"], stop: ["flow-stop"], resume: ["flow-resume"], send: ["flow-resume", { texts }] }[a];
+    toast(await post(call[0], { id, ...(call[1] || {}) }));
+  } catch (err) { toast(err.message, true); }
+  finally { el.disabled = false; fx.panelKey = null; load(); }
 }
 
 // ----- the map: Blip → one lead per project → that project's bots -----
@@ -1460,8 +1705,9 @@ document.addEventListener("click", async e => {
   if (t("[data-editproject]")) return openProjectEditor(t("[data-editproject]").dataset.editproject);
   if (t("[data-open]")) { post("open", { target: t("[data-open]").dataset.open }).catch(err => toast(err.message, true)); return; }
   if (t("[data-pterm]")) { post("project-terminal", { id: t("[data-pterm]").dataset.pterm }).then(toast).catch(err => toast(err.message, true)); return; }
-  if (t("[data-flowact]")) return flowAct(t("[data-flowact]"));
-  if (t("[data-newflow]")) return openFlowEditor(t("[data-newflow]").dataset.newflow);
+  if (t("[data-fxact]")) return fxAct(t("[data-fxact]").dataset.fxact, t("[data-fxact]"));
+  if (t("[data-fxchip]")) { const ta = $("#fxPanel [data-fx=context]"); if (ta) { ta.value = (ta.value ? ta.value + "\n" : "") + "See " + t("[data-fxchip]").dataset.fxchip; ta.dispatchEvent(new Event("input", { bubbles: true })); } return; }
+  if (t("[data-newflow]")) { try { const id = await post("flow-new", { project: t("[data-newflow]").dataset.newflow, name: "New workflow" }); await load(); location.hash = "#/flow/" + id; } catch (err) { toast(err.message, true); } return; }
   if (t("[data-a-chat]")) return openDrawer(t("[data-a-chat]").dataset.aChat);
   if (t(".member")) return openDrawer(t(".member").dataset.id);
   if (t("[data-hit]")) return openDrawer(t("[data-hit]").dataset.hit);
@@ -1522,7 +1768,7 @@ $("#dName").onblur = async e => {
   try { await post("bot-name", { sessionId: openId, name }); b.botName = name || null; toast(name ? `Renamed to ${name}` : "Name reset"); load(); }
   catch (err) { toast(err.message, true); }
 };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open && !$("#flowDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 

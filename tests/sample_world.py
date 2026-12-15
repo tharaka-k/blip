@@ -141,12 +141,19 @@ class SampleWorld(World):
                 cfg["leads"][key] = {"sessionId": s}
         now = int(time.time() * 1000)
         cfg["workflows"] = [{
-            "id": "discount", "name": "Discount codes", "project": "shop", "status": "running", "note": "", "round": 2, "maxRounds": 3,
-            "goal": "Let customers enter a discount code at checkout, with tests for expired codes and shipping.",
-            "steps": [{"role": "Coder", "instructions": "Write the code."}, {"role": "Tester", "instructions": "Write and run tests."}],
-            "approve": False, "permission": "acceptEdits", "at": 1, "bots": [sid(11), sid(12)], "pending": None,
-            "expect": {"sid": sid(12), "turns": 1}, "created": now - 40 * 60000,
-            "log": [{"t": now - 40 * 60000, "from": None, "to": "Coder", "text": "Let customers enter a discount code at checkout."},
+            "id": "discount", "name": "Discount codes", "project": "shop", "status": "running", "note": "", "handoffs": 3, "maxHandoffs": 8,
+            "goal": "Customers can enter a discount code at checkout. Expired codes are refused, and the tests pass.",
+            "approve": False, "created": now - 40 * 60000, "ask": None, "introduced": ["c", "t"], "queue": [],
+            "active": {"t": {"turns": 1, "since": now - 60000}},
+            "nodes": [{"id": "start", "kind": "start", "x": 30, "y": 230},
+                      {"id": "c", "kind": "bot", "sid": sid(11), "role": "Coder", "brief": "Write the code and fix what the Tester reports.", "x": 210, "y": 110},
+                      {"id": "t", "kind": "bot", "sid": sid(12), "role": "Tester", "brief": "Write and run tests. Report failures with the output.", "x": 480, "y": 250},
+                      {"id": "goal", "kind": "goal", "x": 720, "y": 120}],
+            "edges": [{"id": "start-c", "from": "start", "to": "c", "context": "Start with the code field in checkout.html.", "passReply": True},
+                      {"id": "c-t", "from": "c", "to": "t", "context": "Run pytest -q and report only failures.", "passReply": True},
+                      {"id": "t-c", "from": "t", "to": "c", "context": "", "passReply": True},
+                      {"id": "t-goal", "from": "t", "to": "goal", "context": "", "passReply": True}],
+            "log": [{"t": now - 40 * 60000, "from": None, "to": "Coder", "text": "Customers can enter a discount code at checkout."},
                     {"t": now - 25 * 60000, "from": "Coder", "to": "Tester", "text": "Added discount codes to the cart: code field, validation and the total."},
                     {"t": now - 12 * 60000, "from": "Tester", "to": "Coder", "text": "2 of 9 tests fail: expired codes are accepted."},
                     {"t": now - 1 * 60000, "from": "Coder", "to": "Tester", "text": "Fixed: expired codes are refused with a clear message."}]}]

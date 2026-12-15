@@ -244,9 +244,9 @@ def all_bots(cfg=None):
         b["project"] = project_of(b, cfg, projects)
         b["botName"] = (cfg["bots"].get(b["sessionId"]) or {}).get("name")
     for wf in cfg.get("workflows") or []:  # bots in a workflow carry its name and their role
-        for i, sid in enumerate(wf.get("bots") or []):
-            if sid in bots:
-                bots[sid]["flow"] = {"id": wf["id"], "name": wf["name"], "role": wf["steps"][i]["role"]}
+        for n in wf.get("nodes") or []:
+            if n.get("sid") in bots:
+                bots[n["sid"]]["flow"] = {"id": wf["id"], "name": wf["name"], "role": n["role"]}
     return sorted(bots.values(), key=lambda b: b["updated"], reverse=True), projects
 
 
@@ -578,7 +578,7 @@ def slugify(name, taken):
 
 
 SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name"}
-FLOW_ACTIONS = {"flow-new", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
+FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
 BOT_ACTIONS = {"message", "terminal", "stop", "logs"}
 
 
@@ -734,17 +734,19 @@ def _act(action, data):
     raise ValueError("Unknown action")
 
 
-# ---------- workflows: bots that hand work to each other ----------
-# A workflow is a loop of steps (roles), like Coder -> Tester. Each step is a normal background bot in
-# the project folder. When a step's bot finishes a turn, its last reply is passed to the next step's bot,
-# and after the last step it goes back to the first. It ends when the last step's bot writes the done
-# word on a line of its own, or after maxRounds rounds. With "approve" on, it waits for you before each
-# hand-off. Bots only run when the workflow sends them something, so nothing runs behind your back.
+# ---------- workflows: bots you connect on a canvas ----------
+# A workflow is a graph you draw on its canvas page: a Start node, existing bots of the project, and a
+# Goal node, joined by arrows. Start's arrows give the first bots their first message. When a bot the
+# workflow sent something to finishes its turn, its reply goes along each of its arrows to the next bots,
+# with the arrow's own context added. A bot with an arrow to Goal decides when it's done: it writes the
+# done word on a line of its own. The workflow also ends after maxHandoffs hand-offs, or when every
+# branch has ended. With "approve" on, it waits for you before each hand-off is sent. The bots are your
+# own existing sessions: Blip only sends them messages, the way you would from their chat.
 FLOW_TICK = float(os.environ.get("BLIP_FLOW_TICK", "4"))
 FLOW_SETTLE = float(os.environ.get("BLIP_FLOW_SETTLE", "8"))  # a reply counts once its transcript is this many seconds quiet
 FLOW_DONE = "APPROVED"
-FLOW_PERMISSIONS = {"", "acceptEdits", "auto"}
-FLOW_LIVE = {"running", "needs-you"}  # statuses the engine looks after
+FLOW_LIVE = {"running", "needs-you", "waiting"}  # statuses the engine looks after
+FLOW_EDITABLE = {"draft", "paused", "finished", "stopped", "failed"}
 _flow_wake = threading.Event()
 _flow_lock = threading.Lock()
 
@@ -764,7 +766,7 @@ def flow_update(fid, fn):
         if wf is None:
             return None
         fn(wf)
-        wf["log"] = wf.get("log", [])[-60:]
+        wf["log"] = wf.get("log", [])[-80:]
         save_config(cfg)
         return wf
 
@@ -774,68 +776,46 @@ def flow_log(wf, frm, to, text):
 
 
 def flow_view(wf):
-    return {k: v for k, v in wf.items() if k != "log"} | {"log": (wf.get("log") or [])[-30:]}
+    return {**wf, "log": (wf.get("log") or [])[-40:]}
 
 
-def flow_intro(wf, i):
-    steps = wf["steps"]
-    team = "\n".join(f"{k + 1}. {s['role']}: {s['instructions']}" for k, s in enumerate(steps))
-    last = i == len(steps) - 1
-    return (f'You are the {steps[i]["role"]} in "{wf["name"]}", a Blip workflow: Claude Code bots that hand work to each '
-            f"other in turn, in this order (after the last one it goes back to the first):\n{team}\n\n"
-            f"Goal: {wf['goal']}\n\nYour part: {steps[i]['instructions']}\n\n"
-            "Work in this folder. Your final reply is passed to the next bot, so end every turn with a short summary: "
-            "what you did, and exactly what the next bot should do. Don't stop to ask the user unless you really must. "
-            + (f"When the goal is reached and nothing is left to fix, write {FLOW_DONE} on a line of its own at the very end."
-               if last else f"Never write {FLOW_DONE} on a line of its own: only the last bot decides that the work is done."))
+def flow_node(wf, nid):
+    return next((n for n in wf["nodes"] if n["id"] == nid), None)
 
 
-def flow_handoff(wf, frm, to, reply):
-    s = wf["steps"]
-    return (f"[{wf['name']} · round {wf['round']}] From the {s[frm]['role']}:\n\n{reply[:8000]}\n\n"
-            f"Now do your part as the {s[to]['role']}: {s[to]['instructions']}")
+def flow_role(wf, nid):
+    n = flow_node(wf, nid)
+    return "Start" if nid == "start" else "Goal" if nid == "goal" else (n or {}).get("role") or "Bot"
 
 
-def flow_start_bot(wf, i, text, cwd):
-    """Start a new background bot for step i and return its session id."""
-    sid = str(uuid.uuid4())
-    perm = ["--permission-mode", wf["permission"]] if wf.get("permission") else []
-    name = ["-n", f"{wf['name']} · {wf['steps'][i]['role']}"[:60]]
-    try:
-        run([CLAUDE, "--bg", "--session-id", sid, *name, *perm, "--", text], cwd)
-        return sid
-    except ValueError as e:
-        if "session-id" not in str(e).lower():
-            raise
-    # Older Claude Code without --session-id for --bg: find the new background session instead.
-    before = set(live_sessions())
-    run([CLAUDE, "--bg", *name, *perm, "--", text], cwd)
-    for _ in range(20):
-        new = [s for s, l in live_sessions().items() if s not in before and l.get("kind") == "background"]
-        if new:
-            return new[0]
-        time.sleep(0.5)
-    raise ValueError("Started the bot but couldn't find its session")
+def flow_intro(wf, nid):
+    n = flow_node(wf, nid)
+    ins = [flow_role(wf, e["from"]) for e in wf["edges"] if e["to"] == nid and e["from"] != "start"]
+    outs = [flow_role(wf, e["to"]) for e in wf["edges"] if e["from"] == nid and e["to"] != "goal"]
+    judge = any(e["from"] == nid and e["to"] == "goal" for e in wf["edges"])
+    return (f'[Blip workflow "{wf["name"]}"] You are now the {n["role"]} in a workflow: Claude Code bots that pass work '
+            f"to each other.\nGoal of the whole workflow: {wf['goal']}\n"
+            + (f"Your part: {n['brief']}\n" if n.get("brief") else "")
+            + (f"You get work from: {', '.join(ins)}.\n" if ins else "")
+            + (f"Your final reply is passed to: {', '.join(outs)}, so end every turn with a short summary of what you did "
+               "and exactly what they should do next.\n" if outs else "")
+            + (f"You decide when the goal is reached: then, and only if nothing is left to fix, write {FLOW_DONE} on a line "
+               "of its own at the very end.\n" if judge
+               else f"Never write {FLOW_DONE} on a line of its own: another bot decides when the work is done.\n")
+            + "Don't stop to ask the user unless you really must.")
 
 
-def flow_send(wf, i, text, cfg):
-    """Give step i its next message: start its bot the first time, continue it after that."""
-    p = next((p for p in projects_view(cfg) if p["id"] == wf["project"]), None)
-    if not p:
-        raise ValueError("The workflow's project is gone")
-    cwd = safe_dir(p["path"])
-    sid = (wf.get("bots") or [None] * len(wf["steps"]))[i]
-    if not sid:
-        sid = flow_start_bot(wf, i, flow_intro(wf, i) + ("\n\n" + text if text else ""), cwd)
-        turns = 0
-    else:
-        bots, _ = all_bots(cfg)
-        bot = next((b for b in bots if b["sessionId"] == sid), None)
-        if not bot:
-            raise ValueError(f"The {wf['steps'][i]['role']} bot's session is gone")
-        turns = bot.get("turns", 0)
-        send_message(sid, bot, bot.get("live") or {}, safe_dir(bot.get("cwd") or p["path"]), {"text": text})
-    return sid, turns
+def flow_message(wf, edge, reply):
+    """What travels along an arrow: the sender's reply (if the arrow passes it) and the arrow's context."""
+    parts = []
+    if edge["from"] != "start" and edge.get("passReply", True):
+        frm = flow_node(wf, edge["from"])
+        parts.append(f"From the {frm['role']}:\n\n{(reply or '')[:8000]}")
+    if edge.get("context"):
+        parts.append(("Context and instructions: " if parts else "") + edge["context"])
+    if not parts:
+        parts.append("Start on your part of the goal.")
+    return "\n\n".join(parts)
 
 
 def flow_reply(sid, since_turns):
@@ -849,54 +829,83 @@ def flow_reply(sid, since_turns):
     return None
 
 
-def flow_step(wf, cfg, bots):
+def flow_tick_one(wf, cfg, bots):
     """Move one live workflow along. Returns a function that applies the change, or None."""
-    at, steps = wf["at"], wf["steps"]
-    if wf.get("pending"):  # a hand-off you approved (or the very first message)
-        to, text = wf["pending"]["to"], wf["pending"]["text"]
-        sid, turns = flow_send(wf, to, text, cfg)
+    active, queue = dict(wf.get("active") or {}), list(wf.get("queue") or [])
+    log, extra = [], {}
+    for nid, exp in list(active.items()):
+        n = flow_node(wf, nid)
+        bot = bots.get(n["sid"]) if n else None
+        state = bot["state"] if bot else "sleeping"
+        if state == "working":
+            continue
+        if state == "needs-you":
+            extra.update(status="needs-you", note=f"The {n['role']} is asking you something. Answer in its chat.", ask=n["sid"])
+            continue
+        reply = flow_reply(n["sid"] if n else "", exp.get("turns", 0))
+        if reply is None:
+            continue
+        del active[nid]
+        outs = [e for e in wf["edges"] if e["from"] == nid]
+        if any(e["to"] == "goal" for e in outs) and re.search(rf"^\W*{FLOW_DONE}\W*$", reply, re.M):
+            log.append((n["role"], "Goal", reply))
+            extra.update(status="finished", note=f"The {n['role']} approved the work.", ask=None)
+            queue = []
+            break
+        nexts = [e for e in outs if e["to"] != "goal"]
+        log.append((n["role"], ", ".join(flow_role(wf, e["to"]) for e in nexts) or None, reply))
+        for e in nexts:
+            queue.append({"edge": e["id"], "to": e["to"], "from": nid, "text": flow_message(wf, e, reply), "ok": not wf.get("approve")})
+    if extra.get("status") != "finished":
+        if not any(bots.get((flow_node(wf, a) or {}).get("sid"), {}).get("state") == "needs-you" for a in active):
+            extra.update(ask=None)
+            if wf["status"] == "needs-you":
+                extra.setdefault("status", "running")
+                extra.setdefault("note", "")
+        # Send what may go: approved, and its bot isn't busy with something else.
+        sent = []
+        for q in queue:
+            if not q.get("ok") or q["to"] in active:
+                continue
+            if q["from"] != "start" and wf["handoffs"] + sum(s["from"] != "start" for s in sent) >= wf["maxHandoffs"]:
+                continue
+            n = flow_node(wf, q["to"])
+            bot = bots.get(n["sid"])
+            if not bot:
+                raise ValueError(f"The {n['role']} bot's session is gone. Pick another bot on the canvas.")
+            if bot["state"] == "working":
+                continue  # wait until it's free
+            text = q["text"]
+            if q["to"] not in (wf.get("introduced") or []) and q["to"] not in [s["to"] for s in sent]:
+                text = flow_intro(wf, q["to"]) + "\n\n" + text
+            send_message(n["sid"], bot, bot.get("live") or {}, safe_dir(bot.get("cwd") or "~"), {"text": text})
+            active[q["to"]] = {"turns": bot.get("turns", 0), "since": int(time.time() * 1000)}
+            sent.append(q)
+        queue = [q for q in queue if q not in sent]
+        counted = sum(1 for s in sent if s["from"] != "start")
+        if any(not q.get("ok") for q in queue) and not extra.get("status") == "needs-you":
+            extra.update(status="waiting", note="A hand-off is ready. Check it and send it on.")
+        elif queue and all(q.get("ok") for q in queue) and wf["handoffs"] + counted >= wf["maxHandoffs"] and not active:
+            extra.update(status="finished", note=f"Stopped after {wf['maxHandoffs']} hand-offs (the limit). Raise it and resume to go on.")
+        elif not queue and not active:
+            extra.update(status="finished", note="Every branch ended without the goal being approved.")
+    else:
+        sent, counted = [], 0
 
-        def sent(w):
-            w.setdefault("bots", [None] * len(steps))[to] = sid
-            w.update(at=to, expect={"sid": sid, "turns": turns, "since": int(time.time() * 1000)}, pending=None)
-            if w["status"] == "needs-you":
-                w["status"] = "running"
-        return sent
-    exp = wf.get("expect") or {}
-    bot = bots.get(exp.get("sid"))
-    state = bot["state"] if bot else "sleeping"
-    if state == "working":
-        return (lambda w: w.update(status="running", note="")) if wf["status"] != "running" else None
-    if state == "needs-you":
-        if wf["status"] == "needs-you":
-            return None
-        return lambda w: w.update(status="needs-you", note=f"The {steps[at]['role']} is asking you something. Answer in its chat.")
-    reply = flow_reply(exp.get("sid"), exp.get("turns", 0))
-    if reply is None:
+    if not (log or sent or extra or queue != (wf.get("queue") or [])):
         return None
-    if at == len(steps) - 1 and re.search(rf"^\W*{FLOW_DONE}\W*$", reply, re.M):
-        def done(w):
-            flow_log(w, steps[at]["role"], None, reply)
-            w.update(status="finished", note=f"{steps[at]['role']} approved the work in round {w['round']}.", expect=None)
-        return done
-    nxt = (at + 1) % len(steps)
 
-    def hand(w):
-        flow_log(w, steps[at]["role"], steps[nxt]["role"], reply)
-        if nxt == 0:
-            w["round"] += 1
-        w["expect"] = None
-        if w["round"] > w["maxRounds"]:
-            w["round"] = w["maxRounds"]
-            w.update(status="finished", note=f"Stopped after {w['maxRounds']} rounds (the limit). Raise it and resume to go on.",
-                     pending={"to": nxt, "text": flow_handoff(w, at, nxt, reply)})
-            return
-        w["pending"] = {"to": nxt, "text": flow_handoff(w, at, nxt, reply)}
-        if w.get("approve"):
-            w.update(status="waiting", note=f"Ready to hand over to the {steps[nxt]['role']}. Check it and send it on.")
-        else:
-            w["status"] = "running"
-    return hand
+    def apply(w):
+        mine, note = w["status"], w.get("note", "")
+        for frm, to, text in log:
+            flow_log(w, frm, to, text)
+        w["active"], w["queue"] = active, queue
+        w["handoffs"] = w.get("handoffs", 0) + counted
+        w["introduced"] = sorted(set(w.get("introduced") or []) | {s["to"] for s in sent})
+        w.update(extra)
+        if mine not in FLOW_LIVE:  # you paused or stopped it meanwhile: keep that
+            w["status"], w["note"] = mine, note
+    return apply
 
 
 def flow_tick():
@@ -908,21 +917,13 @@ def flow_tick():
         bots = {b["sessionId"]: b for b in all_bots(cfg)[0]}
         for wf in live:
             try:
-                change = flow_step(wf, cfg, bots)
+                change = flow_tick_one(wf, cfg, bots)
             except Exception as e:  # show the problem on the workflow instead of retrying forever
                 err = str(e)
                 flow_update(wf["id"], lambda w: w.update(status="failed", note=err))
                 continue
             if change:
-                status = wf["status"]
-
-                def apply(w, change=change, status=status):
-                    # You may have paused or stopped it meanwhile: record what happened, but keep your status.
-                    mine, note = w["status"], w.get("note", "")
-                    change(w)
-                    if mine != status:
-                        w["status"], w["note"] = mine, note
-                flow_update(wf["id"], apply)
+                flow_update(wf["id"], change)
 
 
 def flow_engine():
@@ -935,61 +936,123 @@ def flow_engine():
             pass
 
 
+def flow_clean(data, old):
+    """The canvas from the page, checked: nodes, arrows and settings."""
+    nodes, seen = [], set()
+    for n in data.get("nodes") or []:
+        nid, kind = str(n.get("id") or ""), n.get("kind")
+        if not re.fullmatch(r"[\w-]{1,24}", nid) or nid in seen or kind not in ("start", "goal", "bot"):
+            continue
+        if kind != "bot" and nid != kind:
+            continue
+        node = {"id": nid, "kind": kind, "x": max(0, min(4000, int(n.get("x") or 0))), "y": max(0, min(3000, int(n.get("y") or 0)))}
+        if kind == "bot":
+            if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", n.get("sid") or ""):
+                continue
+            node.update(sid=n["sid"], role=(str(n.get("role") or "").strip() or "Bot")[:24], brief=str(n.get("brief") or "").strip()[:1500])
+        nodes.append(node)
+        seen.add(nid)
+    for kind, x in (("start", 30), ("goal", 540)):
+        if kind not in seen:
+            nodes.append({"id": kind, "kind": kind, "x": x, "y": 220})
+    if sum(n["kind"] == "bot" for n in nodes) > 12:
+        raise ValueError("A workflow can have up to 12 bots")
+    sids = [n["sid"] for n in nodes if n["kind"] == "bot"]
+    if len(sids) != len(set(sids)):
+        raise ValueError("Each bot can be on the canvas once")
+    ids = {n["id"] for n in nodes}
+    edges, pairs = [], set()
+    for e in data.get("edges") or []:
+        f, t = e.get("from"), e.get("to")
+        if f not in ids or t not in ids or f == t or t == "start" or f == "goal" or (f, t) in pairs or (f == "start" and t == "goal"):
+            continue
+        pairs.add((f, t))
+        edges.append({"id": str(e.get("id") or f"{f}-{t}")[:40], "from": f, "to": t,
+                      "context": str(e.get("context") or "").strip()[:3000], "passReply": e.get("passReply", True) is not False})
+    if len(edges) > 40:
+        raise ValueError("Too many arrows")
+    return {"name": (str(data.get("name") or "").strip() or old.get("name") or "Workflow")[:40],
+            "goal": str(data.get("goal") if data.get("goal") is not None else old.get("goal", "")).strip()[:4000],
+            "maxHandoffs": max(1, min(50, int(data.get("maxHandoffs") or old.get("maxHandoffs") or 8))),
+            "approve": bool(data["approve"]) if "approve" in data else old.get("approve", False),
+            "nodes": nodes, "edges": edges}
+
+
 def flow_act(action, data):
     fid = data.get("id")
     if action == "flow-new":
-        name = (data.get("name") or "").strip()[:40] or "Workflow"
-        goal = (data.get("goal") or "").strip()[:4000]
-        if not goal:
-            raise ValueError("Write what the workflow should achieve")
-        steps = [{"role": str(s.get("role") or "").strip()[:24], "instructions": str(s.get("instructions") or "").strip()[:1500]}
-                 for s in data.get("steps") or []]
-        steps = [s for s in steps if s["role"] and s["instructions"]]
-        if not 2 <= len(steps) <= 4:
-            raise ValueError("A workflow needs 2 to 4 steps, each with a role and what it does")
-        perm = data.get("permission") or ""
-        if perm not in FLOW_PERMISSIONS:
-            raise ValueError("Unknown permission mode")
-        rounds = max(1, min(10, int(data.get("maxRounds") or 3)))
         with _config_lock:
             cfg = load_config()
             if not any(p["id"] == data.get("project") for p in cfg["projects"]):
                 raise ValueError("Pick a project for the workflow")
             fid = uuid.uuid4().hex[:10]
-            wf = {"id": fid, "name": name, "project": data["project"], "goal": goal, "steps": steps, "maxRounds": rounds,
-                  "approve": bool(data.get("approve")), "permission": perm, "status": "running", "note": "",
-                  "round": 1, "at": 0, "bots": [None] * len(steps), "expect": None,
-                  "pending": {"to": 0, "text": ""}, "created": int(time.time() * 1000), "log": []}
-            flow_log(wf, None, steps[0]["role"], goal)
+            wf = {"id": fid, "project": data["project"], "status": "draft", "note": "", "handoffs": 0, "active": {},
+                  "queue": [], "introduced": [], "created": int(time.time() * 1000), "log": [],
+                  **flow_clean({"name": data.get("name") or "New workflow", "goal": data.get("goal") or ""}, {})}
             cfg.setdefault("workflows", []).append(wf)
             save_config(cfg)
-        _flow_wake.set()
         return fid
+    if action == "flow-save":
+        def save(w):
+            clean = flow_clean(data, w)
+            if w["status"] in FLOW_LIVE:  # while it runs, only names, places and settings change
+                pos = {n["id"]: (n["x"], n["y"]) for n in clean["nodes"]}
+                for n in w["nodes"]:
+                    n["x"], n["y"] = pos.get(n["id"], (n["x"], n["y"]))
+                w.update(name=clean["name"], maxHandoffs=clean["maxHandoffs"])
+                return
+            w.update(clean)
+        with _config_lock:
+            if not flow_update(fid, save):
+                raise ValueError("Unknown workflow")
+        return "Saved"
+    if action == "flow-run":
+        cfg = load_config()
+        wf = flow_find(cfg, fid)
+        if wf["status"] in FLOW_LIVE:
+            raise ValueError("It is already running")
+        if not wf.get("goal"):
+            raise ValueError("Write the goal first")
+        starts = [e for e in wf["edges"] if e["from"] == "start"]
+        if not starts:
+            raise ValueError("Connect Start to the bot that should begin")
+        bots = {b["sessionId"]: b for b in all_bots(cfg)[0]}
+        for n in wf["nodes"]:
+            b = bots.get(n.get("sid")) if n["kind"] == "bot" else True
+            if not b:
+                raise ValueError(f"The {n['role']} bot's session is gone. Pick another bot.")
+            if n["kind"] == "bot" and (b.get("live") or {}).get("kind") == "interactive":
+                raise ValueError(f"The {n['role']} bot is open in a terminal. Close it there first, so the workflow can send it messages.")
+
+        def run_it(w):
+            w.update(status="running", note="", handoffs=0, active={}, introduced=[], ask=None,
+                     queue=[{"edge": e["id"], "to": e["to"], "from": "start", "text": flow_message(w, e, ""), "ok": True}
+                            for e in w["edges"] if e["from"] == "start"])
+            flow_log(w, None, ", ".join(flow_role(w, e["to"]) for e in starts), w["goal"])
+        flow_update(fid, run_it)
+        _flow_wake.set()
+        return "Workflow started"
     if action == "flow-pause":
-        w = flow_update(fid, lambda w: w.update(status="paused", note="Paused. The bot that is working finishes its turn first.")
-                        if w["status"] in FLOW_LIVE | {"waiting"} else None)
-        if not w:
+        if not flow_update(fid, lambda w: w.update(status="paused", note="Paused. A bot that is working finishes its turn first.")
+                           if w["status"] in FLOW_LIVE else None):
             raise ValueError("Unknown workflow")
         return "Paused"
     if action == "flow-resume":
-        rounds = data.get("maxRounds")
+        texts = data.get("texts") or {}
 
         def resume(w):
             if w["status"] not in ("paused", "waiting", "finished", "failed", "stopped"):
                 return
-            if rounds:
-                w["maxRounds"] = max(1, min(10, int(rounds)))
-            if w["status"] == "finished" and not w.get("pending"):
-                raise ValueError("This workflow is done. Start a new one to go on.")
-            if w["status"] == "finished" and w["round"] >= w["maxRounds"]:
-                w["maxRounds"] = min(10, w["round"] + 1)
-            if w["status"] == "finished":
-                w["round"] += 1
-            if w["status"] in ("stopped", "failed") and not w.get("pending"):
-                w["pending"] = {"to": w["at"], "text": "" if not (w.get("bots") or [None])[w["at"]]
-                                else "Please carry on with your part of the workflow from where you stopped."}
-            if w.get("pending") and data.get("text"):
-                w["pending"]["text"] = str(data["text"])[:12000]
+            if data.get("maxHandoffs"):
+                w["maxHandoffs"] = max(1, min(50, int(data["maxHandoffs"])))
+            if not w.get("queue") and not w.get("active"):
+                raise ValueError("Nothing is left to do. Press Run to start it again.")
+            if w["status"] == "finished" and w["handoffs"] >= w["maxHandoffs"]:
+                w["maxHandoffs"] = min(50, w["handoffs"] + 4)
+            for i, q in enumerate(w.get("queue") or []):
+                if str(i) in texts:
+                    q["text"] = str(texts[str(i)])[:12000]
+                q["ok"] = True
             w.update(status="running", note="")
         with _config_lock:
             if not flow_update(fid, resume):
@@ -1001,7 +1064,8 @@ def flow_act(action, data):
         wf = flow_find(cfg, fid)
         bots = {b["sessionId"]: b for b in all_bots(cfg)[0]}
         stopped = 0
-        for sid in wf.get("bots") or []:
+        for nid in wf.get("active") or {}:
+            sid = (flow_node(wf, nid) or {}).get("sid")
             live = (bots.get(sid) or {}).get("live") or {}
             if live.get("kind") == "background" and bots[sid]["state"] in ("working", "needs-you"):
                 try:
@@ -1009,7 +1073,7 @@ def flow_act(action, data):
                     stopped += 1
                 except ValueError:
                     pass
-        flow_update(fid, lambda w: w.update(status="stopped", note="Stopped by you.", pending=None, expect=None))
+        flow_update(fid, lambda w: w.update(status="stopped", note="Stopped by you.", queue=[], active={}, ask=None))
         return "Workflow stopped" + (f" ({stopped} bot{'s' if stopped != 1 else ''} stopped)" if stopped else "")
     if action == "flow-delete":
         with _config_lock:

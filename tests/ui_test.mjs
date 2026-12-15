@@ -296,29 +296,51 @@ try {
     await page.screenshot({ path: path.join(SHOTS, "map.png"), fullPage: true });
   });
 
-  await check("a Coder + Tester workflow is made in the dialog and runs until the Tester approves", async () => {
-    setState({ simulate_bg: true, bg_replies: ["Wrote add() in calc.py.", "FAIL: add(2, 2) gave 5.", "Fixed it.", "All tests pass.\nAPPROVED"] });
+  await check("workflow canvas: drag two bots in, connect them, add context, run until the Tester approves", async () => {
+    const S_TWO = "abababab-1111-4111-8111-abababababab", phys = path.join(home, "work/physics");
+    const dir = path.join(home, ".claude/projects", phys.replace(/\//g, "-"));
+    fs.writeFileSync(path.join(dir, S_TWO + ".jsonl"), [["user", "Test helper"], ["assistant", "Ready."]].map(([role, text]) =>
+      JSON.stringify({ type: role, cwd: phys, timestamp: "2026-12-14T10:00:00Z", message: { role, content: role === "user" ? text : [{ type: "text", text }] } })).join("\n") + "\n");
+    setState({ simulate_bg: true, bg_replies: ["Wrote add().", "FAIL: add(2, 2) gave 5.", "Fixed it.", "All tests pass.\nAPPROVED"] });
     await go("#/p/physics");
     await page.locator("[data-newflow]").click();
-    assert(await page.locator("#flowSteps .fstep").count() === 2, "Code + test template should have 2 steps");
-    await page.selectOption("#flowTemplate", "Code + test + review");
-    assert(await page.locator("#flowSteps .fstep").count() === 3, "template did not change the steps");
-    await page.locator("#flowSteps .fstep .x").last().click();
-    assert(await page.locator("#flowSteps [name=role]").last().inputValue() === "Tester", "wrong step removed");
-    await page.fill("#flowForm [name=name]", "Calc");
-    await page.fill("#flowForm [name=goal]", "Make add() in calc.py");
-    await page.screenshot({ path: path.join(SHOTS, "flow-dialog.png") });
-    await page.click("#flowForm button[value=save]");
-    await until(async () => (await page.locator("#flows .flow .pill").innerText()) === "Finished", "workflow did not finish", 15000);
-    const w = config().workflows[0];
-    assert(w.steps.map(s => s.role).join() === "Coder,Tester" && w.round === 2, "workflow " + JSON.stringify(w.steps) + " round " + w.round);
-    assert(await page.locator("#flows .pipe .step.member").count() === 2, "pipeline should show both bots");
-    await page.locator("#flows details summary").click();
-    assert((await page.locator("#flows .log").innerText()).includes("FAIL: add(2, 2) gave 5."), "hand-off history missing");
-    assert(await page.locator(`.card .flowtag`).count() === 2, "bot cards should show their workflow role");
-    await page.screenshot({ path: path.join(SHOTS, "flow.png"), fullPage: true });
-    await page.locator("#flows [data-flowact=delete]").click();
-    await until(() => config().workflows.length === 0, "workflow not removed");
+    await until(async () => (await page.evaluate(() => location.hash)).startsWith("#/flow/"), "canvas page did not open");
+    await page.locator("#fxCanvas").waitFor();
+    await page.fill("#fxName", "Calc");
+    await page.fill("#fxGoal", "Make add() in calc.py");
+    await page.locator(`[data-fxbot="${S_PHYS}"]`).dragTo(page.locator("#fxCanvas"), { targetPosition: { x: 330, y: 110 } });
+    await page.locator(`[data-fxbot="${S_TWO}"]`).dragTo(page.locator("#fxCanvas"), { targetPosition: { x: 560, y: 300 } });
+    const ids = await page.$$eval("#fxNodes .fbot", els => els.map(e => e.dataset.node));
+    assert(ids.length === 2, "expected 2 bots on the canvas, got " + ids.length);
+    const link = async (from, to) => {
+      const h = await page.locator(`[data-handle="${from}"]`).boundingBox(), t = await page.locator(`[data-node="${to}"]`).boundingBox();
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
+      await page.mouse.move(t.x + 30, t.y + t.height / 2, { steps: 6 }); await page.mouse.up();
+    };
+    await link("start", ids[0]); await link(ids[0], ids[1]); await link(ids[1], ids[0]); await link(ids[1], "goal");
+    await link(ids[0], ids[0]);   // refused: a bot can't send to itself
+    assert(await page.locator("#fxPaths [data-edge]").count() === 4, "expected 4 arrows");
+    await page.locator(`[data-edge="${ids[0]}-${ids[1]}"] .hit`).dispatchEvent("pointerdown");
+    await page.fill("#fxPanel [data-fx=context]", "Run the tests with pytest.");
+    await until(() => (config().workflows[0].edges || []).find(e => e.context === "Run the tests with pytest."), "arrow context not saved");
+    const wf = config().workflows[0];
+    assert(wf.name === "Calc" && wf.goal === "Make add() in calc.py", "name/goal not saved");
+    assert(wf.nodes.filter(n => n.kind === "bot").map(n => n.role).join() === "Coder,Tester", "roles " + wf.nodes.map(n => n.role));
+    await page.screenshot({ path: path.join(SHOTS, "workflow-build.png") });
+    await page.locator("[data-fxact=run]").click();
+    await until(async () => (await page.locator("#fxStatus .pill").innerText()) === "Finished", "workflow did not finish", 15000);
+    const sends = calls().filter(c => c.argv[0] === "--bg");
+    assert(sends.length === 4, "expected 4 messages, got " + sends.length);
+    assert(sends[1].argv[2] === S_TWO && sends[1].argv.at(-1).includes("Run the tests with pytest."), "tester didn't get the arrow's context");
+    await page.locator("#fxCanvas").click({ position: { x: 20, y: 600 } });   // empty canvas: the panel shows the history
+    await until(async () => (await page.locator(".fx-log").innerText()).includes("FAIL: add(2, 2) gave 5."), "hand-off history missing");
+    await page.screenshot({ path: path.join(SHOTS, "workflow-done.png") });
+    await go("#/p/physics");
+    assert((await page.locator("#flows .flowrow").innerText()).includes("Coder ⇄ Tester"), "project page doesn't list the workflow");
+    await page.locator("#flows .flowrow").click();
+    await page.locator("[data-fxact=delete]").click();
+    await until(() => config().workflows.length === 0, "workflow not deleted");
+    fs.unlinkSync(path.join(dir, S_TWO + ".jsonl"));
     setState({ simulate_bg: false });
   });
 
