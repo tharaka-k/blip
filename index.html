@@ -247,7 +247,15 @@
             animation: pop .3s ease both; }
   .cxhelp b { color: var(--pc); margin-right: 4px; } .cxhelp u { text-decoration: none; color: #fff; font-weight: 600; }
   .cxhelp .btn { justify-self: end; padding: 5px 14px; }
-  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 10px; font-size: .74rem; color: var(--muted); }
+  .reachmap { display: grid; gap: 10px; max-width: 760px; margin: 6px auto 0; }
+  .rway { display: grid; grid-template-columns: 130px 60px 1fr; align-items: center; }
+  .rl { text-align: right; font-weight: 600; font-size: .86rem; color: #dfe3f7; }
+  .rarrow { position: relative; height: 2px; margin: 0 10px; background: linear-gradient(90deg, transparent, var(--c)); }
+  .rarrow::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--c); border-right: 0; }
+  .rway.home { --c: var(--pc); } .rway.dirs { --c: #34d399; } .rway.deny { --c: #f43f5e; } .rway.allow { --c: #9aa3c7; }
+  .rchips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .rway.deny .rl { color: #fecdd3; }
+  @media (max-width: 720px) { .rway { grid-template-columns: 1fr; gap: 4px; } .rl { text-align: left; } .rarrow { display: none; } }
   @media (max-width: 720px) { .cxhelp { left: 12px; right: 12px; width: auto; } }
   .headzone { position: relative; width: 420px; max-width: 100%; height: 400px; margin: 0 auto; border-radius: 50%; transition: background .2s; }
   .headzone.over { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent), transparent 65%); }
@@ -1821,22 +1829,24 @@ function reachSec(p, d) {
   const fixed = k => r[k].filter(x => x.source !== "local");
   const nice = v => short(v.replace(/^(Read|Edit)\((.*)\)$/, "$2").replace(/\/\*\*$/, "").replace(/^\.\//, "").replace(/^\/\//, "/"));
   const tipOf = { dirs: "may also read this folder", deny: "blocked: bots can't read this", allow: "approved before (don't ask again)" };
-  const icon = { dirs: "📂", deny: "⛔", allow: "✓" }, cls = { dirs: "ok", deny: "no", allow: "" };
-  const chip = (k, v) => `<span class="rchip ${cls[k]}" title="${esc(v)} · ${tipOf[k]}">${icon[k]} ${esc(nice(v))}<button type="button" data-rdel="${k}" data-v="${esc(v)}" title="Remove">✕</button></span>`;
-  const fixedChip = (k, x) => `<span class="rchip ${cls[k]} fixed" title="${esc(x.value)} · ${tipOf[k]} · set in ${x.source === "you" ? "your Claude settings" : "the project's shared settings"}">${icon[k]} ${esc(nice(x.value))}</span>`;
+  const cls = { dirs: "ok", deny: "no", allow: "" };
+  const chip = (k, v) => `<span class="rchip ${cls[k]}" title="${esc(v)} · ${tipOf[k]}">${esc(nice(v))}<button type="button" data-rdel="${k}" data-v="${esc(v)}" title="Remove">✕</button></span>`;
+  const fixedChip = (k, x) => `<span class="rchip ${cls[k]} fixed" title="${esc(x.value)} · ${tipOf[k]} · set in ${x.source === "you" ? "your Claude settings" : "the project's shared settings"}">${esc(nice(x.value))}</span>`;
   const changes = mine ? ["dirs", "deny", "allow"].flatMap(k => [
     ...cur[k].filter(v => !local(k).includes(v)).map(v => `<li class="add">+ ${esc(v)}</li>`),
     ...local(k).filter(v => !cur[k].includes(v)).map(v => `<li class="del">− ${esc(v)}</li>`)]) : [];
   const adder = k => ctxAdd === k
     ? `<form class="radd" data-radd="${k}"><input class="field" name="v" autofocus placeholder="${k === "dirs" ? "~/datasets" : "secrets/ or ~/.ssh"}"></form>`
-    : `<button type="button" class="rplus ${cls[k]}" data-raddopen="${k}" title="${k === "dirs" ? "Let bots read another folder" : "Block a file or folder"}">＋${icon[k]}</button>`;
+    : `<button type="button" class="rplus ${cls[k]}" data-raddopen="${k}" title="${k === "dirs" ? "Let bots read another folder" : "Block a file or folder"}">＋ ${k === "dirs" ? "folder" : "block"}</button>`;
+  const row = (label, k, inner) => `<div class="rway ${k}"><span class="rl">${label}</span><span class="rarrow"></span><div class="rchips">${inner}</div></div>`;
+  const list = k => fixed(k).map(x => fixedChip(k, x)).join("") + cur[k].map(v => chip(k, v)).join("");
   return `<div class="step"><b>3</b> Bots can go</div>
-  <div class="reachbar" title="">
-    <span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">📁 ${esc(short(d.path))}</span>
-    ${["dirs", "deny", "allow"].map(k => fixed(k).map(x => fixedChip(k, x)).join("") + cur[k].map(v => chip(k, v)).join("")).join("")}
-    ${adder("dirs")}${adder("deny")}
+  <div class="reachmap">
+    ${row("Works here", "home", `<span class="rchip home" title="Bots work here and read it freely. Anywhere else, they ask you first.">${esc(short(d.path))}</span>`)}
+    ${row("Can also read", "dirs", list("dirs") + adder("dirs"))}
+    ${row("Blocked", "deny", list("deny") + adder("deny"))}
+    ${r.allow.length ? row("Approved before", "allow", list("allow")) : ""}
   </div>
-  <div class="legend"><span>📁 works here</span><span>📂 can also read</span><span>⛔ blocked</span><span>✓ approved before</span></div>
   ${changes.length ? `<div class="rreview"><ul title="Will be written to ${esc(short(r.file))}">${changes.join("")}</ul>
     <button class="btn primary" type="button" data-rsave="${esc(p.id)}" title="Write to ${esc(short(r.file))}">Save</button><button class="btn ghost" type="button" data-rundo="${esc(p.id)}">Undo</button></div>` : ""}`;
 }
