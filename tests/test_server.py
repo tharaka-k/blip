@@ -905,6 +905,20 @@ class Context(Base):
         self.fails("memory-forget", {"project": "physics", "name": "MEMORY.md"}, "unknown")
         self.fails("memory-forget", {"project": "physics", "name": "../../settings.json"}, "unknown")
 
+    def test_memory_pop_up_reads_and_forgets_by_folder(self):
+        d = self.memdir()
+        self.put(d / "MEMORY.md", "- [Units](units.md) — SI only\n")
+        self.put(d / "units.md", "---\nname: units\ndescription: Always SI units\ntype: feedback\n---\nUse metres.\n")
+        code, m = W.get("/api/memory?dir=" + str(d))
+        self.assertEqual(code, 200, m)
+        self.assertEqual(m["files"], [{"name": "units.md", "title": "units", "description": "Always SI units", "type": "feedback", "text": "Use metres."}])
+        self.ok("memory-forget", {"dir": str(d), "name": "units.md"})
+        self.assertFalse((d / "units.md").exists())
+        self.assertEqual((d / "MEMORY.md").read_text(), "")
+        for bad in (str(W.physics), "/etc", str(W.home / ".claude"), str(d) + "/../../.."):
+            self.assertEqual(W.get("/api/memory?dir=" + bad)[0], 404, bad)
+            self.fails("memory-forget", {"dir": bad, "name": "units.md"}, "not a memory folder")
+
     def test_only_context_files_can_be_read(self):
         secret = self.put(W.physics / "secret.txt", "no")
         for path in (str(secret), "/etc/passwd", str(W.home / ".claude" / "settings.json")):

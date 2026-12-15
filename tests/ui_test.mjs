@@ -275,6 +275,10 @@ try {
       await until(() => fs.existsSync(notes) && fs.readFileSync(notes, "utf8").includes("- Use SI units"), "note not added to CLAUDE.md");
       await page.locator('[data-ctxread$="CLAUDE.md"]').first().click();
       await until(async () => (await page.locator(".cx-text").innerText()).includes("Use SI units"), "notes not shown in the reader");
+      await page.click("[data-ctxmem]");
+      await page.locator("#memPop .mp-card").waitFor();
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#memPop").isHidden(), "Escape should close the memory pop-up");
       await page.click("[data-raddopen=deny]");
       await page.fill("[data-radd=deny] input", "secrets/");
       await page.keyboard.press("Enter");

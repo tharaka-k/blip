@@ -347,6 +347,26 @@
   .rreview ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: .82rem; } .rreview li.add { color: #a7f3d0; } .rreview li.del { color: #fecdd3; }
   .sharechip { padding: 5px 11px; border-radius: 99px; font-size: .8rem; cursor: pointer; color: var(--muted); background: transparent; border: 1px dashed var(--line); }
   .sharechip.on { color: #a5f3fc; border: 1px solid rgba(34, 211, 238, .45); background: rgba(34, 211, 238, .08); }
+  #memPop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
+  #memPop[hidden] { display: none; }
+  .mp-card { width: min(520px, 100%); max-height: 80vh; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
+             background: color-mix(in srgb, var(--solid) 97%, transparent); border: 1px solid rgba(236, 72, 153, .4); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px #ec4899;
+             animation: pop .25s ease both; }
+  .mp-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .mp-head > div { flex: 1; display: grid; } .mp-head small { color: var(--muted); font-size: .78rem; }
+  .mp-ico { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; font-size: 1.2rem; background: rgba(236, 72, 153, .14); }
+  .mp-list { overflow: auto; padding: 8px; display: grid; gap: 6px; }
+  .mp-note { border-radius: 14px; border: 1px solid transparent; }
+  .mp-note.open { border-color: rgba(236, 72, 153, .35); background: rgba(0, 0, 0, .2); }
+  .mp-row { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; text-align: left; padding: 10px 12px; border-radius: 14px; cursor: pointer;
+            background: none; border: 0; color: inherit; }
+  .mp-row:hover { background: rgba(255, 255, 255, .04); }
+  .mp-row em { font: normal .68rem var(--mono); color: #f9a8d4; align-self: center; }
+  .mp-row small { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; }
+  .mp-text { padding: 0 14px 8px; font-size: .86rem; color: #d6daf0; }
+  .mp-acts { display: flex; gap: 8px; align-items: center; justify-content: flex-end; padding: 0 12px 12px; font-size: .8rem; color: #fda4af; }
+  .mp-acts .btn { padding: 4px 12px; font-size: .8rem; }
+  .morb.memb { cursor: pointer; } .morb.memb:hover { border-color: #ec4899; color: #fff; }
   .mind { display: grid; gap: 10px; }
   .mtop { display: flex; gap: 14px; align-items: flex-start; }
   .mtask { flex: 1; min-width: 0; display: grid; gap: 1px; }
@@ -909,6 +929,7 @@
 </main>
 
 <div id="scrim"></div>
+<div id="memPop" hidden></div>
 <aside id="drawer">
   <div class="head">
     <div id="dDot"></div>
@@ -1955,6 +1976,46 @@ document.addEventListener("drop", async e => {
   if (!l || !!l.share === share) return;
   try { toast(await post("context-share", { project: r.id, target, share })); l.share = share; render(); load(); } catch (err) { toast(err.message, true); }
 });
+// Memory pop-up: only the memory notes bots wrote down, shown when you ask. Click a note to read it; Forget deletes it.
+let memState = null;  // { dir, files, open: name, confirm: name }
+async function openMemory(dir) {
+  memState = { dir, files: null };
+  paintMemory();
+  try { const r = await fetch("/api/memory?dir=" + encodeURIComponent(dir)), m = await r.json(); if (!r.ok) throw new Error(m.error); if (memState?.dir === dir) { memState.files = m.files; paintMemory(); } }
+  catch (e) { if (memState) { memState.error = e.message; paintMemory(); } }
+}
+function closeMemory() { memState = null; $("#memPop").hidden = true; }
+const MEMTYPE = { user: "about you", feedback: "how you like it", project: "about the work", reference: "where to look" };
+function paintMemory() {
+  const m = memState, el = $("#memPop"); if (!m) return closeMemory();
+  el.hidden = false;
+  const notes = m.files || [];
+  el.innerHTML = `<div class="mp-card" role="dialog" aria-label="Memory">
+    <div class="mp-head"><span class="mp-ico">🧠</span><div><b>Memory</b><small>${m.files ? plural(notes.length, "thing") + " bots remember here" : "…"}</small></div>
+      <button class="btn ghost" type="button" data-memclose>✕</button></div>
+    ${m.error ? `<div class="ctx-empty">${esc(m.error)}</div>` : !m.files ? "" : !notes.length ? `<div class="ctx-empty">Nothing remembered yet.</div>`
+      : `<div class="mp-list">${notes.map(f => `<div class="mp-note ${m.open === f.name ? "open" : ""}">
+        <button type="button" class="mp-row" data-memopen="${esc(f.name)}"><b>${esc(f.title)}</b>${f.type && MEMTYPE[f.type] ? `<em>${MEMTYPE[f.type]}</em>` : ""}
+          <small>${esc(f.description)}</small></button>
+        ${m.open === f.name ? `<div class="mp-text">${fmt(f.text || "")}</div>
+          <div class="mp-acts">${m.confirm === f.name ? `<span>Forget this for every bot?</span><button class="btn danger" type="button" data-memforget="${esc(f.name)}">Forget</button><button class="btn ghost" type="button" data-memkeep>Keep</button>`
+            : `<button class="btn ghost" type="button" data-memask="${esc(f.name)}">Forget…</button>`}</div>` : ""}
+      </div>`).join("")}</div>`}
+  </div>`;
+}
+$("#memPop").addEventListener("click", async e => {
+  const t = e.target.closest.bind(e.target);
+  if (e.target === $("#memPop") || t("[data-memclose]")) return closeMemory();
+  if (t("[data-memopen]")) { const n = t("[data-memopen]").dataset.memopen; memState.open = memState.open === n ? null : n; memState.confirm = null; return paintMemory(); }
+  if (t("[data-memask]")) { memState.confirm = t("[data-memask]").dataset.memask; return paintMemory(); }
+  if (t("[data-memkeep]")) { memState.confirm = null; return paintMemory(); }
+  if (t("[data-memforget]")) {
+    const name = t("[data-memforget]").dataset.memforget;
+    try { toast(await post("memory-forget", { dir: memState.dir, name })); memState.files = memState.files.filter(f => f.name !== name); memState.open = memState.confirm = null; paintMemory();
+      const r = route(); if (r.page === "project" && ctxData[r.id]) loadContext(r.id); } catch (err) { toast(err.message, true); }
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && memState) closeMemory(); });
 // Keep a bot's hover card inside the window: near an edge it opens toward the middle.
 document.addEventListener("pointerover", e => {
   const c = e.target.closest?.(".rows .card"); if (!c) return;
@@ -2305,7 +2366,8 @@ document.addEventListener("click", async e => {
   if (t("[data-ctxhelp]")) { ctxHelp = t("[data-ctxhelp]").dataset.ctxhelp === "1" ? !ctxHelp : false; if (!ctxHelp) localStorage.setItem("blip:ctxhelp", "1"); return render(); }
   if (t("[data-ctxteachopen]")) { ctxTeach = !ctxTeach; render(); setTimeout(() => $("[data-ctxteach] input")?.focus(), 0); return; }
   if (t("[data-raddopen]")) { ctxAdd = t("[data-raddopen]").dataset.raddopen; render(); setTimeout(() => $("[data-radd] input")?.focus(), 0); return; }
-  if (t("[data-ctxmem]")) { ctxOpen = ctxOpen?.memory ? null : { project: route().id, memory: true }; return render(); }
+  if (t("[data-ctxmem]")) { const d = ctxData[route().id]; if (d) openMemory(d.memory.dir); return; }
+  if (t("[data-mem]")) return openMemory(t("[data-mem]").dataset.mem);
   if (t("[data-ctxclose]")) { ctxOpen = null; return render(); }
   if (t("[data-ctxforget]")) { const r = route(), name = t("[data-ctxforget]").dataset.ctxforget;
     try { toast(await post("memory-forget", { project: r.id, name })); loadContext(r.id); } catch (err) { toast(err.message, true); } return; }
@@ -2397,10 +2459,11 @@ function mindView(b, k) {
       title="${kind === "changed" ? "Changed" : kind === "scratch" ? "Scratch (its temporary workspace)" : "Read"}${f.times > 1 ? ` ${f.times}×` : ""}: ${esc(name)}">${label}</i>`;
   };
   const stars = [...scratchFiles.slice(0, 90).map(f => star(f, "scratch")), ...read.slice(0, 140).map(f => star(f, "read")), ...changed.slice(0, 40).map(f => star(f, "changed"))].join("");
-  const loaded = k.loaded.map(f => ({ label: LOADED[f.type] || "Notes", tip: f.path, cls: "note" }));
+  const loaded = k.loaded.map(f => ({ label: LOADED[f.type] || "Notes", tip: f.path, cls: "note", mem: f.type === "AutoMem" ? f.path.replace(/\/[^/]*$/, "") : "" }));
   const halo = [...loaded, ...shared.map(l => ({ label: "🔗 " + short1(l.label), tip: l.target, cls: "link" }))];
   const orbs = halo.map((o, i) => { const a = -90 + 360 * i / Math.max(halo.length, 1);
-    return `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
+    return o.mem ? `<button type="button" class="morb ${o.cls} memb" style="--a:${a}deg" data-mem="${esc(o.mem)}" title="See what's in its memory">🧠 ${esc(o.label)}</button>`
+      : `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
   const WINDOW = 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
   const list = (l) => l.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
   return `<div class="mind" style="--pc:${esc(p.color)}">

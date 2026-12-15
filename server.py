@@ -407,6 +407,31 @@ def context_view(pid):
             "links": p.get("links") or [], "path": str(path)}
 
 
+def memory_folder(dir_):
+    """A Claude Code auto-memory folder: ~/.claude/projects/<name>/memory, or the custom autoMemoryDirectory."""
+    d = Path(os.path.expanduser(str(dir_ or ""))).resolve()
+    custom = user_settings().get("autoMemoryDirectory")
+    ok = (d.name == "memory" and d.parent.parent == SESSIONS_DIR.resolve()) or \
+         (isinstance(custom, str) and custom.strip() and d == Path(os.path.expanduser(custom.strip())).resolve())
+    if not ok:
+        raise ValueError("Not a memory folder")
+    return d
+
+
+def memory_notes(dir_):
+    d = memory_folder(dir_)
+    files = []
+    for f in sorted(d.glob("*.md")) if d.is_dir() else []:
+        if f.name == "MEMORY.md":
+            continue
+        text = f.read_text(errors="replace")
+        meta = frontmatter(text)
+        body = re.sub(r"^---\n.*?\n---\n", "", text, flags=re.S).strip()
+        files.append({"name": f.name, "title": meta.get("name") or f.stem, "description": meta.get("description", ""),
+                      "type": (meta.get("type") or ""), "text": body[:20000]})
+    return {"dir": str(d), "files": files}
+
+
 def context_file(pid, target):
     """The text of one note or memory file of a project: only files context_view lists."""
     view = context_view(pid)
@@ -501,7 +526,22 @@ def write_json(f, data):
 NOTE_HEADING = "## Notes from Blip"
 
 
+def forget_memory(d, name):
+    """Delete one memory note and its line in MEMORY.md (the index bots read at start)."""
+    f = d / name
+    if not re.fullmatch(r"[\w.-]+\.md", name) or name == "MEMORY.md" or not f.is_file():
+        raise ValueError("Unknown memory note")
+    f.unlink()
+    index = d / "MEMORY.md"
+    if index.exists():
+        kept = [l for l in index.read_text().splitlines(keepends=True) if f"({name})" not in l]
+        index.write_text("".join(kept))
+    return f"Forgot {name}"
+
+
 def context_act(action, data):
+    if action == "memory-forget" and data.get("dir"):
+        return forget_memory(memory_folder(data["dir"]), str(data.get("name") or ""))
     cfg = load_config()
     p = next((q for q in projects_view(cfg) if q["id"] == data.get("project")), None)
     if not p:
@@ -521,17 +561,7 @@ def context_act(action, data):
         return f"Added to {shorten(str(f))}. Every new bot here will read it."
 
     if action == "memory-forget":
-        name = str(data.get("name") or "")
-        d = memory_dir(path)
-        f = d / name
-        if not re.fullmatch(r"[\w.-]+\.md", name) or name == "MEMORY.md" or not f.is_file():
-            raise ValueError("Unknown memory note")
-        f.unlink()
-        index = d / "MEMORY.md"
-        if index.exists():
-            kept = [l for l in index.read_text().splitlines(keepends=True) if f"({name})" not in l]
-            index.write_text("".join(kept))
-        return f"Forgot {name}"
+        return forget_memory(memory_dir(path), str(data.get("name") or ""))
 
     if action == "reach-save":
         # Written to the project's local Claude settings: extra folders, Read rules that block paths, and
@@ -1642,11 +1672,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, lead_view(key, cfg))
         if url.path == "/api/suggest":
             return self._send(200, {"suggestions": suggestions(load_config())})
-        if url.path in ("/api/context", "/api/context-file", "/api/knows"):
+        if url.path in ("/api/context", "/api/context-file", "/api/knows", "/api/memory"):
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
                 if url.path == "/api/context":
                     return self._send(200, context_view(q.get("project", "")))
+                if url.path == "/api/memory":
+                    return self._send(200, memory_notes(q.get("dir", "")))
                 if url.path == "/api/context-file":
                     return self._send(200, {"text": context_file(q.get("project", ""), q.get("path", ""))})
                 return self._send(200, knows(q.get("id", "")))
