@@ -1701,7 +1701,8 @@ def save_upload(project_id, filename, length, stream):
 # event stream), show what a bot is doing right now, and turn permission prompts into asks on the page:
 # a background bot's ask is held until you answer it in Blip; a terminal bot's ask is only shown.
 HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification",
-               "Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionEnd", "PermissionDenied", "PermissionRequest"]
+               "Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionEnd", "PermissionDenied", "PreCompact",
+               "PermissionRequest"]
 HOOK_SCRIPT = HERE / "hook.py"
 ASK_HOLD = float(os.environ.get("BLIP_ASK_HOLD", "590"))  # under the hook's 600 s limit, then Claude Code asks as usual
 LIVE_COND = threading.Condition()
@@ -1837,6 +1838,10 @@ def hook_event(data):
                 cur["error"] = str(data.get("error") or "unknown")
         elif ev == "SessionStart":
             cur.update(busy=False, doing="", helpers=0)
+        elif ev == "PreCompact":  # its memory window is full: Claude Code sums up the older part of the chat
+            cur["doing"] = "summing up its memory"
+            cur.setdefault("steps", []).append({"t": now, "doing": "summed up its memory to make room", "ok": True, "id": "",
+                                                "memory": True})
         elif ev == "SessionEnd":
             LIVE.pop(sid, None)
             for k in [k for k, a in ASKS.items() if a["sid"] == sid]:

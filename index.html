@@ -883,6 +883,9 @@
   #dAsk .dah { font-weight: 700; } #dAsk .dah small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
   #dAsk pre { margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .35); font: .8rem/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
   #dAsk pre.old { color: #fda4af; border-left: 3px solid #f43f5e; } #dAsk pre.new { color: #bbf7d0; border-left: 3px solid var(--done); }
+  .bnow { display: block; max-width: 180px; margin: 2px auto 0; font: .7rem var(--mono); color: var(--working); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bnow.ask { color: var(--needs); }
+  .mnow { color: var(--working); font-family: var(--mono); }
   .cnow.bad { color: #fb7185; } .cnow.mem { color: #f9a8d4; }
   .chipsel { width: auto; padding: 6px 10px; font-size: .82rem; border-radius: 999px; }
   .chipsel.warn { border-color: rgba(251, 191, 36, .6); }
@@ -900,6 +903,7 @@
   #dSteps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #dSteps li em { margin-left: auto; font-style: normal; color: var(--muted); }
   #dSteps li.now { color: #fff; } #dSteps li.now i { background: var(--working); box-shadow: 0 0 8px var(--working); }
+  #dSteps li.mem { color: #f9a8d4; } #dSteps li.mem i { background: #ec4899; }
   #dSteps li.bad { color: #fda4af; } #dSteps li.bad i { background: #f43f5e; } #dSteps li.bad em { color: #fb7185; }
   #dQuick { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 8px; }
   .qchip { padding: 4px 11px; border-radius: 999px; font-size: .8rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: #dfe3f7; cursor: pointer; }
@@ -1788,7 +1792,7 @@ function renderMap() {
           <b>${esc(leadName(p.id))}</b><small>${esc(p.icon)} ${esc(p.name)}</small>
           ${ctx ? `<span class="ctxpill" title="Notes and links">📎 ${ctx}</span>` : ""}</a>`;
     const leaves = shown.map(b => `<li><button type="button" class="leaf member" data-id="${b.sessionId}" title="${esc(b.title)}">
-        ${avatar(b)}<span class="txt"><b>${esc(botName(b))}${b.flow ? ` <span class="flowtag">⇄ ${esc(b.flow.role)}</span>` : ""}</b><small>${esc(b.title)}</small></span>
+        ${avatar(b)}<span class="txt"><b>${esc(botName(b))}${b.flow ? ` <span class="flowtag">⇄ ${esc(b.flow.role)}</span>` : ""}</b><small>${b.state === "working" && b.now?.doing ? `<span class="mnow">${esc(b.now.doing)}</span>` : esc(b.title)}</small></span>
         <i class="dot" style="--c:${STATES[b.state].c}" title="${STATES[b.state].label}"></i></button></li>`).join("");
     return `<div class="branch" style="--pc:${esc(p.color)}">${head}
       ${team.length ? `<ul class="leaves">${leaves}${more ? `<li><a class="leaf more" href="#/p/${encodeURIComponent(p.id)}">+${more} earlier</a></li>` : ""}</ul>`
@@ -1810,7 +1814,15 @@ function renderMap() {
 function block(p) {
   const mood = leadMood(p.id), say = { working: "working", "needs-you": "needs you" }[mood];
   return `<a class="block leadblock" style="--tc:${esc(p.color)}" href="#/p/${encodeURIComponent(p.id)}" title="${esc(leadName(p.id))}, lead of ${esc(p.name)}">
-    ${say ? `<span class="say" style="--c:${STATES[mood].c}">${say}</span>` : ""}${leadAvatar(p.id)}<b>${esc(p.name)}</b></a>`;
+    ${say ? `<span class="say" style="--c:${STATES[mood].c}">${say}</span>` : ""}${leadAvatar(p.id)}<b>${esc(p.name)}</b>${blockNow(p.id)}</a>`;
+}
+// Live: the latest thing a bot of this project is doing, under the project's name.
+function blockNow(pid) {
+  const team = bots.filter(b => b.project === pid);
+  const asking = team.find(b => b.ask);
+  if (asking) return `<small class="bnow ask">${esc(botName(asking))} needs your OK</small>`;
+  const w = team.filter(b => b.state === "working" && b.now?.doing).sort((a, b) => b.now.at - a.now.at)[0];
+  return `<small class="bnow">${w ? `${esc(botName(w))} · ${esc(w.now.doing)}` : "&nbsp;"}</small>`;  // the line is always there, so names stay level
 }
 
 async function renderWelcome(pulse) {
@@ -2840,7 +2852,7 @@ function paintSteps(b) {
   setHTML(el, `<button type="button" class="st-head" data-steps>${working ? `<i class="st-live"></i>Working` : "Done"} · ${plural(st.length - 1, "step")}${took ? " · " + dur(took) : ""}
       <span>${stepsOpen ? "show fewer" : hiddenN ? `+${hiddenN} earlier` : ""}</span></button>
     <ol>${show.map((x, i) => { const last = working && i === show.length - 1;
-      return `<li class="${x.ok === false ? "bad" : last ? "now" : ""}"><i></i><span>${esc(x.doing)}</span>${x.ok === false ? "<em>failed</em>" : x.ms > 4000 ? `<em>${dur(Math.round(x.ms / 1000))}</em>` : ""}</li>`; }).join("")}</ol>`);
+      return `<li class="${x.ok === false ? "bad" : last ? "now" : x.memory ? "mem" : ""}"><i></i><span>${esc(x.doing)}</span>${x.ok === false ? "<em>failed</em>" : x.ms > 4000 ? `<em>${dur(Math.round(x.ms / 1000))}</em>` : ""}</li>`; }).join("")}</ol>`);
 }
 $("#dSteps").addEventListener("click", e => { if (e.target.closest("[data-steps]")) { stepsOpen = !stepsOpen; const b = bot(openId); if (b) paintSteps(b); } });
 // Quick replies: one tap fills the box with an answer you give often; you can still change it before sending.

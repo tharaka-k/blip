@@ -1244,3 +1244,6 @@ class MoreLive(Base):  # options for new bots, forks, memory window, blocks and 
         self.assertEqual([s["doing"] for s in steps], ["got a new message", "running make", "reading y.py"])
         self.assertEqual((steps[1]["ok"], steps[1]["ms"]), (False, 5000))
         self.assertNotIn("ok", steps[2])  # still running
+        post("PreCompact", trigger="auto")
+        now = W.bots()[S_BUSY]["now"]
+        self.assertEqual((now["doing"], now["steps"][-1]["memory"]), ("summing up its memory", True))
