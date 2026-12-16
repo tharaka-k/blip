@@ -18,6 +18,7 @@ import sys
 import time
 import uuid
 import webbrowser
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -113,6 +114,7 @@ class SessionFile:
         self.titles, self.cwd, self.first_user, self.last_user, self.last_reply = {}, None, None, None, None
         self.turns, self.msgs, self.mtime = 0, [], 0
         self.ctx, self.model = 0, ""
+        self.days = {}  # local date -> [replies, output tokens], for the activity strip
 
     def refresh(self):
         with self.lock:
@@ -162,6 +164,11 @@ class SessionFile:
                 u = m["usage"]  # what the model saw on this turn: how full its memory window is
                 self.ctx = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
                 self.model = str(m.get("model") or self.model)
+                day = local_day(d.get("timestamp"))
+                if day:
+                    cell = self.days.setdefault(day, [0, 0])
+                    cell[0] += 1
+                    cell[1] += int(u.get("output_tokens") or 0)
             text = _text_of(m.get("content"))
             if _is_noise(text):
                 return
@@ -186,7 +193,35 @@ class SessionFile:
         return {"sessionId": self.path.stem, "title": title.strip()[:80], "cwd": self.cwd or "",
                 "updated": int(self.mtime * 1000), "turns": self.turns,
                 "lastPrompt": (self.last_user or "")[:300], "lastReply": (self.last_reply or "")[:400],
-                "model": self.model, "ctx": self.ctx, "window": context_window(self.model, self.ctx)}
+                "model": self.model, "ctx": self.ctx, "window": context_window(self.model, self.ctx),
+                "days": {k: v[:] for k, v in self.days.items() if k >= ACTIVITY_FROM()}}
+
+
+ACTIVITY_DAYS = 14
+ACTIVITY_FROM = lambda: (date.today() - timedelta(days=ACTIVITY_DAYS - 1)).isoformat()
+
+
+def local_day(stamp):
+    try:
+        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().date().isoformat()
+    except ValueError:
+        return None
+
+
+def activity(bots):
+    """Per project, the last two weeks day by day: replies, output tokens and how many bots worked."""
+    days = [(date.today() - timedelta(days=i)).isoformat() for i in range(ACTIVITY_DAYS - 1, -1, -1)]
+    out = {}
+    for b in bots:
+        mine = b.pop("days", None) or {}
+        row = out.setdefault(b["project"], [{"day": d, "replies": 0, "tokens": 0, "bots": 0} for d in days])
+        for cell in row:
+            if cell["day"] in mine:
+                r, t = mine[cell["day"]]
+                cell["replies"] += r
+                cell["tokens"] += t
+                cell["bots"] += 1
+    return out
 
 
 def context_window(model, used=0):
@@ -2069,7 +2104,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/bots":
             cfg = load_config()
             bots, projects = all_bots(cfg)
-            return self._send(200, {"bots": bots, "projects": projects, "leads": leads_summary(cfg, projects),
+            return self._send(200, {"bots": bots, "projects": projects, "leads": leads_summary(cfg, projects), "activity": activity(bots),
                                     "flows": [flow_view(w) for w in cfg.get("workflows") or []],
                                     "home": str(HOME), "platform": sys.platform, "now": int(time.time() * 1000)})
         if url.path == "/api/master":

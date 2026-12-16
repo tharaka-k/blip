@@ -883,6 +883,14 @@
   #dAsk .dah { font-weight: 700; } #dAsk .dah small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
   #dAsk pre { margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .35); font: .8rem/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
   #dAsk pre.old { color: #fda4af; border-left: 3px solid #f43f5e; } #dAsk pre.new { color: #bbf7d0; border-left: 3px solid var(--done); }
+  .spark { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 24px; padding: 0 4px; flex: none; }
+  .spark i { position: relative; width: 5px; height: max(2px, calc(var(--v) * 22px)); border-radius: 2px; background: color-mix(in srgb, var(--pc, var(--primary)) 70%, #fff 0%); opacity: .55; cursor: default; }
+  .spark i.today { opacity: .95; }
+  .spark i:hover { opacity: 1; background: #fff; }
+  .spark i:hover::after { content: attr(data-tip); position: absolute; top: calc(100% + 8px); right: -10px; white-space: nowrap; padding: 5px 9px; border-radius: 9px;
+                          background: var(--solid); border: 1px solid var(--line); font: .74rem var(--font); color: var(--text); z-index: 9; pointer-events: none; }
+  .spark small { align-self: center; margin-left: 5px; font: .64rem var(--mono); color: var(--muted); }
+  @media (max-width: 600px) { .spark { display: none; } }
   .bnow { display: block; max-width: 180px; margin: 2px auto 0; font: .7rem var(--mono); color: var(--working); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bnow.ask { color: var(--needs); }
   .mnow { color: var(--working); font-family: var(--mono); }
@@ -1121,7 +1129,7 @@ const PALETTE = ["#5b8def", "#a77bf3", "#f2a33a", "#3fbf7f", "#ef5a6f", "#e8875b
 let bots = [], projects = [], home = "", openId = null, filter = "all", suggestionsCache = null;
 let master = { messages: [], busy: false, version: 0 }, pendingAsk = null;
 let leads = {}, leadConv = null, pendingLead = null;
-let flows = [];  // workflows: bots that hand work to each other  // project leads: status of all, conversation of the open project
+let flows = [], activityByP = {};  // workflows: bots that hand work to each other  // project leads: status of all, conversation of the open project
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const short = p => home && (p === home || p.startsWith(home + "/")) ? "~" + p.slice(home.length) : p;
@@ -1248,7 +1256,7 @@ async function load() {
     const r = route(), pid = r.page === "project" && r.id !== "other" ? r.id : null;
     const [j, m, l] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json()),
       pid ? fetch("/api/master?project=" + encodeURIComponent(pid)).then(r => r.ok ? r.json() : null) : null]);
-    bots = j.bots; projects = j.projects; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
+    bots = j.bots; projects = j.projects; activityByP = j.activity || {}; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
     leadConv = l ? { ...l, project: pid } : null;
     render();
     if (openId) refreshDrawer(false);
@@ -1895,6 +1903,17 @@ const ICON = {
   gear: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`,
   back: `<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>`,
 };
+// Two weeks of work, one bar per day; point at a bar for that day's numbers.
+const kfmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1000 ? Math.round(n / 1000) + "k" : String(n);
+function spark(pid) {
+  const row = activityByP[pid]; if (!row || !row.some(c => c.replies)) return "";
+  const max = Math.max(...row.map(c => c.replies));
+  const day = d => new Date(d + "T12:00").toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  const total = row.reduce((a, c) => a + c.replies, 0);
+  return `<div class="spark" aria-label="${total} replies in the last two weeks">${row.map((c, i) => `<i class="${i === row.length - 1 ? "today" : ""}" style="--v:${c.replies ? Math.max(.12, c.replies / max) : 0}"
+      data-tip="${esc(i === row.length - 1 ? "Today" : day(c.day))}: ${c.replies ? `${c.replies} ${c.replies === 1 ? "reply" : "replies"} by ${plural(c.bots, "bot")} · ${kfmt(c.tokens)} tokens written` : "quiet"}"></i>`).join("")}
+    <small>2 wks</small></div>`;
+}
 function hero(p, list) {
   const n = s => list.filter(b => b.state === s).length;
   const other = p.id === "other";
@@ -1920,6 +1939,7 @@ function hero(p, list) {
     <div class="prow">
       <a class="ib back" href="#/" title="All projects">${ICON.back}</a>
       <div class="pabout" title="${esc(short(p.path || p.folder))}">${esc(p.about || short(p.path || p.folder))}</div>
+      ${spark(p.id)}
       ${tools}
     </div>
     ${stage}

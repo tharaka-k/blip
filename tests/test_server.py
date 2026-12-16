@@ -1247,3 +1247,17 @@ class MoreLive(Base):  # options for new bots, forks, memory window, blocks and 
         post("PreCompact", trigger="auto")
         now = W.bots()[S_BUSY]["now"]
         self.assertEqual((now["doing"], now["steps"][-1]["memory"]), ("summing up its memory", True))
+
+    def test_activity_counts_replies_per_project_and_day(self):
+        from datetime import datetime, timezone
+        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(W.session_path(S_PHYS, W.physics), "a") as f:
+            for _ in range(3):
+                f.write(json.dumps({"type": "assistant", "timestamp": stamp, "cwd": str(W.physics), "message": {
+                    "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "text", "text": "x"}],
+                    "usage": {"input_tokens": 1, "output_tokens": 100}}}) + "\n")
+        res = W.get("/api/bots")[1]
+        today = res["activity"]["physics"][-1]
+        self.assertEqual((today["replies"], today["tokens"], today["bots"]), (3, 300, 1))
+        self.assertEqual(len(res["activity"]["physics"]), 14)
+        self.assertNotIn("days", res["bots"][0])
