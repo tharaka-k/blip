@@ -21,7 +21,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
   - a step blocked by auto mode, a memory window filling up, and memory being summed up show on the bot
   - the home page and the map show what each project's bots are doing right now
   - 🔔 desktop alerts when a bot needs you or finishes; the tab title counts the questions waiting
-- **Map:** one picture of how everything connects: Blip at the top, each project's lead bot under it, and each lead's bots under that. Click any of them.
+- **Map:** one picture of how everything connects: Blip in the middle, each project's lead bot around it, and each lead's bots around their lead. Point at a bot to see its name and what it is doing; click to open it.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
 ![Blip home: one lead bot per project](docs/home.png)

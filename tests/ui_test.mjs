@@ -350,11 +350,11 @@ try {
   await check("map shows Blip, a lead per project, and their bots; a bot opens its chat", async () => {
     await go("#/map");
     assert(await page.locator(".tnav a.on").innerText() === "Map", "Map tab not highlighted");
-    assert(await page.locator(".map .node.master").count() === 1, "no Blip at the top");
-    const leadsShown = await page.locator(".map .branch .node.lead").count();
+    assert(await page.locator(".map .ocore").count() === 1, "no Blip in the middle");
+    const leadsShown = await page.locator(".map .olead").count();
     assert(leadsShown >= config().projects.length, `expected a lead for each project, got ${leadsShown}`);
     assert(await page.locator("#composer").isHidden() && await page.locator("#void").isHidden(), "other page parts showing on the map");
-    await page.locator(`.map .leaf[data-id="${S_PHYS}"]`).click();
+    await page.locator(`.map .mbot[data-id="${S_PHYS}"]`).click();
     await until(async () => (await page.locator("#msgs").innerText()).includes("Here are ten questions."), "chat did not open from the map");
     await page.keyboard.press("Escape");
     await page.screenshot({ path: path.join(SHOTS, "map.png"), fullPage: true });
