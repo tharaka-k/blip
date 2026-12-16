@@ -889,6 +889,21 @@
   #dAsk.blocked { background: rgba(244, 63, 94, .08); border-color: rgba(244, 63, 94, .45); }
   #send.forking textarea { border-color: rgba(34, 211, 238, .6); box-shadow: 0 0 0 3px rgba(34, 211, 238, .12); }
   #dFork.on { background: rgba(34, 211, 238, .18); border-color: rgba(34, 211, 238, .6); }
+  #dSteps { margin: 0 16px 10px; padding: 8px 12px 10px; border-radius: 16px; background: rgba(251, 191, 36, .05); border: 1px solid rgba(251, 191, 36, .25); }
+  #dSteps .st-head { width: 100%; display: flex; align-items: center; gap: 7px; background: none; border: 0; padding: 2px 0 6px; cursor: pointer; font-size: .82rem; font-weight: 600; color: #fde68a; }
+  #dSteps .st-head span { margin-left: auto; font-weight: 400; color: var(--muted); }
+  .st-live { width: 8px; height: 8px; border-radius: 50%; background: var(--working); animation: livepulse 1.6s ease-out infinite; }
+  #dSteps ol { list-style: none; margin: 0; padding: 0 0 0 4px; display: grid; gap: 1px; max-height: 220px; overflow: auto; }
+  #dSteps li { position: relative; display: flex; gap: 10px; align-items: center; padding: 3px 0 3px 16px; font: .78rem/1.35 var(--mono); color: #b9bfdc; }
+  #dSteps li::before { content: ""; position: absolute; left: 3px; top: 0; bottom: 0; width: 1px; background: rgba(251, 191, 36, .25); }
+  #dSteps li i { position: absolute; left: 0; width: 7px; height: 7px; border-radius: 50%; background: #8b93b8; }
+  #dSteps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dSteps li em { margin-left: auto; font-style: normal; color: var(--muted); }
+  #dSteps li.now { color: #fff; } #dSteps li.now i { background: var(--working); box-shadow: 0 0 8px var(--working); }
+  #dSteps li.bad { color: #fda4af; } #dSteps li.bad i { background: #f43f5e; } #dSteps li.bad em { color: #fb7185; }
+  #dQuick { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 8px; }
+  .qchip { padding: 4px 11px; border-radius: 999px; font-size: .8rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: #dfe3f7; cursor: pointer; }
+  .qchip:hover { border-color: rgba(165, 180, 255, .5); background: rgba(255, 255, 255, .09); }
   #livePop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
   .lp-card { width: min(440px, 100%); border-radius: 22px; padding: 18px 20px 20px; background: color-mix(in srgb, var(--solid) 97%, transparent);
              border: 1px solid rgba(52, 211, 153, .35); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px var(--done); animation: pop .25s ease both; display: grid; gap: 14px; }
@@ -1047,7 +1062,9 @@
     <button class="btn ghost" type="button" id="dDelNo">Cancel</button>
   </div>
   <div id="msgs"></div>
+  <div id="dSteps" hidden></div>
   <div id="dAsk" hidden></div>
+  <div id="dQuick" hidden></div>
   <form id="send">
     <div class="files" id="sendFiles"></div>
     <button class="btn attach" type="button" id="sendAttach" title="Attach files (or drag them here)">📎</button>
@@ -2286,7 +2303,7 @@ async function openDrawer(id) {
   await refreshDrawer(true);
   if (!$("#sendText").disabled) $("#sendText").focus();
 }
-function closeDrawer() { if (forking) setFork(false); openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); }
+function closeDrawer() { if (forking) setFork(false); stepsOpen = false; openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); }
 async function refreshDrawer(scroll) {
   const b = bot(openId); if (!b) return;
   const st = STATES[b.state], p = proj(b.project);
@@ -2302,7 +2319,7 @@ async function refreshDrawer(scroll) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
     $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
   }
-  paintDrawerAsk(b); tickTimes();
+  paintDrawerAsk(b); paintSteps(b); paintQuick(b); tickTimes();
   if (forking) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = false;
     $("#send button[type=submit]").textContent = "Start copy";
@@ -2810,6 +2827,34 @@ document.addEventListener("click", e => {  // capture: asks live inside cards an
   else if (term) doAction("terminal", term.dataset.askterm);
   else openDrawer(open.dataset.askopen);
 }, true);
+
+// Live steps: while a bot works, its chat shows each step as it happens (from the hooks).
+let stepsOpen = false;
+function paintSteps(b) {
+  const el = $("#dSteps"), st = b.now?.steps || [], working = b.state === "working";
+  if (!st.length || (!working && !stepsOpen && !(b.now?.finished && Date.now() - b.now.finished < 120000))) { el.hidden = true; el._html = null; el.innerHTML = ""; return; }
+  el.hidden = false;
+  const show = stepsOpen ? st : st.slice(-5), hiddenN = st.length - show.length;
+  const took = st.length > 1 ? Math.round(((working ? Date.now() : (b.now.finished || st.at(-1).t)) - st[0].t) / 1000) : 0;
+  const dur = s => s < 60 ? s + "s" : Math.round(s / 60) + " min";
+  setHTML(el, `<button type="button" class="st-head" data-steps>${working ? `<i class="st-live"></i>Working` : "Done"} · ${plural(st.length - 1, "step")}${took ? " · " + dur(took) : ""}
+      <span>${stepsOpen ? "show fewer" : hiddenN ? `+${hiddenN} earlier` : ""}</span></button>
+    <ol>${show.map((x, i) => { const last = working && i === show.length - 1;
+      return `<li class="${x.ok === false ? "bad" : last ? "now" : ""}"><i></i><span>${esc(x.doing)}</span>${x.ok === false ? "<em>failed</em>" : x.ms > 4000 ? `<em>${dur(Math.round(x.ms / 1000))}</em>` : ""}</li>`; }).join("")}</ol>`);
+}
+$("#dSteps").addEventListener("click", e => { if (e.target.closest("[data-steps]")) { stepsOpen = !stepsOpen; const b = bot(openId); if (b) paintSteps(b); } });
+// Quick replies: one tap fills the box with an answer you give often; you can still change it before sending.
+const QUICK = [["👍 Go ahead", "Yes, go ahead."], ["🔁 Try again", "That didn't work. Try again, another way."],
+  ["📋 Sum up", "Briefly: what did you do, and what is left?"], ["✅ Run the tests", "Run the tests and fix anything that fails."]];
+function paintQuick(b) {
+  const el = $("#dQuick"), can = !$("#sendText").disabled && !forking && b.ask?.where !== "blip" && b.turns > 0;
+  el.hidden = !can;
+  if (can) setHTML(el, QUICK.map(([l, t]) => `<button type="button" class="qchip" data-quick="${esc(t)}">${l}</button>`).join(""));
+}
+$("#dQuick").addEventListener("click", e => {
+  const q = e.target.closest("[data-quick]"); if (!q) return;
+  $("#sendText").value = q.dataset.quick; $("#sendText").focus(); $("#sendText").setSelectionRange(9999, 9999);
+});
 // Alerts: a desktop notification when a bot needs you or finishes, while Blip's tab is in the background.
 function ping(title, body, sid) {
   if (alertsOn && window.Notification && Notification.permission === "granted" && document.hidden) {

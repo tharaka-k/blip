@@ -4,6 +4,7 @@ Run:  python3 -m unittest discover -s tests -v
 """
 import http.client
 import json
+import re
 import socket
 import threading
 import time
@@ -876,7 +877,7 @@ class Context(Base):
         return res
 
     def memdir(self):
-        return W.home / ".claude" / "projects" / str(W.physics).replace("/", "-").replace(".", "-") / "memory"
+        return W.home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(W.physics)) / "memory"
 
     def test_lists_the_notes_every_bot_loads_and_those_that_load_later(self):
         self.put(W.physics / "CLAUDE.md", "# Physics\nUse SI units.\n")
@@ -1207,3 +1208,14 @@ class RoundTwo(Base):
             W.session_path(sid, W.misc).unlink()
         self.ok("delete", {"sessionId": S_XSS})
         self.assertFalse(folder.exists())
+
+    def test_steps_record_each_tool_and_failures(self):
+        post = lambda ev, **kw: W.request("POST", "/api/hook", {"hook_event_name": ev, "session_id": S_BUSY, "cwd": str(W.misc), **kw})
+        post("UserPromptSubmit")
+        post("PreToolUse", tool_name="Bash", tool_input={"command": "make"}, tool_use_id="a")
+        post("PostToolUseFailure", tool_use_id="a", duration_ms=5000)
+        post("PreToolUse", tool_name="Read", tool_input={"file_path": "/x/y.py"}, tool_use_id="b")
+        steps = W.bots()[S_BUSY]["now"]["steps"]
+        self.assertEqual([s["doing"] for s in steps], ["got a new message", "running make", "reading y.py"])
+        self.assertEqual((steps[1]["ok"], steps[1]["ms"]), (False, 5000))
+        self.assertNotIn("ok", steps[2])  # still running

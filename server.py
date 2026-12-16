@@ -1709,6 +1709,7 @@ LIVE = {}       # session id -> what the hooks last said about it
 ASKS = {}       # ask id -> a permission request waiting for an answer
 LIVE_VER = [0]  # bumped on every change; the event stream sends it
 LAST_LIVE = {}  # the last `claude agents` list, so a hook doesn't have to wait for a fresh one
+STEPS_KEPT = 40  # the latest steps a bot took, for its chat panel
 BUSY_EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "SubagentStart", "SubagentStop"}
 
 
@@ -1810,11 +1811,21 @@ def hook_event(data):
             cur.pop("finished", None), cur.pop("error", None)
         if ev == "UserPromptSubmit":
             cur["doing"] = "thinking"
+            cur["steps"] = [{"t": now, "doing": "got a new message", "ok": True, "id": ""}]
             cur.pop("blocked", None)
         elif ev == "PermissionDenied":  # auto mode said no by itself: show what, and why
             cur["blocked"] = {**ask_view(tool, inp, data.get("cwd")), "reason": _clip(data.get("reason"), 240), "at": now}
         elif ev == "PreToolUse":
             cur["doing"] = tool_phrase(tool, inp)
+            steps = cur.setdefault("steps", [])
+            steps.append({"t": now, "doing": cur["doing"], "id": str(data.get("tool_use_id") or "")})
+            del steps[:-STEPS_KEPT]
+        elif ev in ("PostToolUse", "PostToolUseFailure"):
+            step = next((x for x in reversed(cur.get("steps") or []) if x["id"] and x["id"] == data.get("tool_use_id")), None)
+            if step:
+                step["ok"] = ev == "PostToolUse"
+                if data.get("duration_ms"):
+                    step["ms"] = int(data["duration_ms"])
         elif ev == "SubagentStart":
             cur["helpers"] += 1
         elif ev == "SubagentStop":
@@ -1927,7 +1938,9 @@ def apply_live(bots_by_id, live):
             b = bots_by_id.get(sid)
             if not b:
                 continue
-            b["now"] = {k: cur[k] for k in ("doing", "helpers", "finished", "last", "error", "at", "mode", "blocked") if cur.get(k) is not None}
+            b["now"] = {k: [dict(x) for x in cur[k]] if k == "steps" else cur[k]  # a copy: hooks keep changing it
+                        for k in ("doing", "helpers", "finished", "last", "error", "at", "mode", "blocked", "steps")
+                        if cur.get(k) is not None}
             if b["state"] == "working" and cur.get("busy") is False and now - cur["at"] < 120000:
                 b["state"] = "done" if (b.get("live") or {}).get("kind") == "background" else "awake"
             elif cur.get("busy") and now - cur["at"] < 120000 and (b.get("live") or b["state"] == "sleeping"):

@@ -561,6 +561,9 @@ try {
     await page.fill("#sendText", "Try the other printer");
     await page.click("#send button[type=submit]");
     await until(() => calls().some(c => c.argv.includes("--fork-session")), "fork not started");
+    await page.locator("#dQuick [data-quick]").first().click();
+    assert(await page.inputValue("#sendText") === "Yes, go ahead.", "quick reply didn't fill the box");
+    await page.fill("#sendText", "");
     assert(!(await page.locator("#send").getAttribute("class") || "").includes("forking"), "still in fork mode");
     await page.keyboard.press("Escape");
   });
