@@ -2969,6 +2969,7 @@ function paintLivePop() {
     <div class="lp-head"><span class="lp-ico">⚡</span><div><b>Live ${i.on ? "is on" : "updates"}</b><small>Bots tell Blip what they do, the moment they do it.</small></div>
       <button class="btn ghost" type="button" data-liveclose>✕</button></div>
     ${i.broken ? `<div class="lp-err">${esc(i.file)} isn't valid JSON, so Blip won't change it. Fix it, then try again.</div>` : ""}
+    ${i.partial ? `<div class="lp-err">${i.stale ? "Blip moved or runs on another port since Live was turned on, so bots can't reach it." : "Only some of Blip's hooks are in your settings."} Press Turn on to fix it.</div>` : ""}
     ${i.disabled ? `<div class="lp-err">Hooks are switched off in ${esc(i.file)} (disableAllHooks), so bots can't report in.</div>` : ""}
     ${i.on ? `<div class="lp-status ${ago === null ? "wait" : ""}"><i></i>${ago === null ? "Waiting for the first signal. Start or resume a bot." : `Last signal ${ago < 60 ? ago + "s" : Math.round(ago / 60) + " min"} ago`}</div>
       <div class="lp-row"><span>🔔 Alerts on this computer<small>When a bot needs you or finishes, while Blip is in the background</small></span>

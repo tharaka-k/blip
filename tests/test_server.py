@@ -1182,6 +1182,29 @@ class LiveSwitch(Base):
         self.ok("live-set", {"on": False})
         self.assertEqual(json.loads(self.settings().read_text()), {"model": "opus", "hooks": {"Stop": [{"hooks": [mine]}]}})
 
+    def test_a_missing_hook_script_never_blocks_a_bot(self):
+        self.ok("live-set", {"on": True})
+        cmd = json.loads(self.settings().read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        import subprocess
+        gone = cmd.replace("hook.py", "no-such-hook.py")
+        r = subprocess.run(["sh", "-c", gone], input="{}", capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        self.ok("live-set", {"on": False})
+
+    def test_a_hook_for_another_port_needs_turning_on_again(self):
+        self.ok("live-set", {"on": True})
+        s = json.loads(self.settings().read_text())
+        for groups in s["hooks"].values():
+            for g in groups:
+                for h in g["hooks"]:
+                    h["command"] = h["command"].replace(f" {W.port} ", " 9999 ")
+        self.settings().write_text(json.dumps(s))
+        st = W.get("/api/hooks")[1]
+        self.assertEqual((st["on"], st["partial"], st["stale"]), (False, True, True))
+        self.ok("live-set", {"on": True})
+        self.assertTrue(W.get("/api/hooks")[1]["on"])
+        self.ok("live-set", {"on": False})
+
     def test_broken_settings_are_left_alone(self):
         self.settings().parent.mkdir(parents=True, exist_ok=True)
         self.settings().write_text("{ not json")

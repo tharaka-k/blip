@@ -2112,7 +2112,9 @@ def _settings_strict(f):
 
 
 def hook_command():
-    return f"{shlex.quote(sys.executable)} {shlex.quote(str(HOOK_SCRIPT))} {PORT}"
+    # "|| true": if Blip's folder is moved or deleted, a missing script must never block a bot
+    # (Claude Code reads exit code 2 from a hook as "block this").
+    return f"{shlex.quote(sys.executable)} {shlex.quote(str(HOOK_SCRIPT))} {PORT} 2>/dev/null || true"
 
 
 def _ours(h):
@@ -2125,12 +2127,15 @@ def hooks_status():
     s = _settings_strict(f)
     hooks = (s or {}).get("hooks") or {}
     hooks = hooks if isinstance(hooks, dict) else {}
-    have = {ev for ev, groups in hooks.items() if isinstance(groups, list)
-            for g in groups if isinstance(g, dict) for h in (g.get("hooks") or []) if _ours(h)}
+    mine = [(ev, h) for ev, groups in hooks.items() if isinstance(groups, list)
+            for g in groups if isinstance(g, dict) for h in (g.get("hooks") or []) if _ours(h)]
+    have = {ev for ev, _ in mine}
+    stale = any(h.get("command") != hook_command() for _, h in mine)  # Blip moved, or runs on another port
     with LIVE_COND:
         seen = max((c["at"] for c in LIVE.values()), default=0)
         watchers = WATCHERS[0]
-    return {"on": have >= set(HOOK_EVENTS), "partial": bool(have) and not have >= set(HOOK_EVENTS),
+    return {"on": have >= set(HOOK_EVENTS) and not stale, "partial": bool(have) and not (have >= set(HOOK_EVENTS) and not stale),
+            "stale": stale,
             "file": shorten(str(f)), "broken": s is None, "disabled": bool((s or {}).get("disableAllHooks")),
             "seen": seen, "events": HOOK_EVENTS, "watchers": watchers}
 
