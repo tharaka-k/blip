@@ -560,8 +560,103 @@ def knows(sid):
             return "extra"
         return "outside"
     rows = lambda dct: sorted(({"path": k, "times": v, "where": where(k)} for k, v in dct.items()), key=lambda r: r["path"])[:300]
+    saved = file_versions(sid)
+    changed_rows = rows(changed)
+    for r in changed_rows:  # can the page show what it changed? ("saved" = the version before it, "new" = it made the file)
+        v = saved.get(os.path.normpath(os.path.join(root, r["path"])) if root else r["path"])
+        if v:
+            r["before"] = "new" if v["backup"] is None else "saved"
     return {"cwd": cwd, "start": start, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
-            "read": rows(read), "changed": rows(changed), "commands": commands, "web": web, "tokens": tokens}
+            "read": rows(read), "changed": changed_rows, "commands": commands, "web": web, "tokens": tokens}
+
+
+def file_versions(sid):
+    """The copies Claude Code saved of each file before this bot first changed it (its file history).
+    Path -> {"backup": name in file-history/<sid> or None if the file didn't exist yet, "time": when}."""
+    files = list(SESSIONS_DIR.glob(f"*/{sid}.jsonl")) if UUID_RE.fullmatch(sid or "") else []
+    out, cwd = {}, ""
+    if not files:
+        return out
+    with open(files[0], errors="replace") as fh:
+        for line in fh:
+            if '"cwd"' in line and '"file-history-snapshot"' not in line:
+                m = re.search(r'"cwd":\s*"((?:[^"\\]|\\.)*)"', line)
+                if m:
+                    cwd = json.loads('"' + m.group(1) + '"')
+            if '"file-history-snapshot"' not in line:
+                continue
+            try:
+                snap = (json.loads(line).get("snapshot") or {}).get("trackedFileBackups") or {}
+            except ValueError:
+                continue
+            for p, v in snap.items():
+                if not isinstance(v, dict):
+                    continue
+                full = os.path.normpath(p if os.path.isabs(p) else os.path.join(cwd or "/", p))
+                ver = v.get("version") or 0
+                if full not in out or ver < out[full]["version"]:
+                    out[full] = {"backup": v.get("backupFileName"), "time": v.get("backupTime") or "", "version": ver}
+    return out
+
+
+MAX_DIFF_FILE = 600_000
+
+
+def _read_text(f):
+    if f.stat().st_size > MAX_DIFF_FILE:
+        raise ValueError("This file is too big to compare here.")
+    data = f.read_bytes()
+    if b"\0" in data[:8000]:
+        raise ValueError("This isn't a text file, so there's nothing to compare line by line.")
+    return data.decode("utf-8", errors="replace")
+
+
+def file_change(sid, path):
+    """What this bot changed in one file: the version from before it, the file now, and the lines between."""
+    import difflib
+    import hashlib
+    v = file_versions(sid).get(os.path.normpath(path or ""))
+    if not v:
+        raise ValueError("Claude Code didn't keep a copy of this file from before, so Blip can't show the change.")
+    target = Path(path)
+    before = None
+    if v["backup"]:
+        backup = CLAUDE_HOME / "file-history" / sid / v["backup"]
+        if not backup.is_file() or "/" in v["backup"]:
+            raise ValueError("The saved copy from before is gone.")
+        before = _read_text(backup)
+    now = _read_text(target) if target.is_file() else None
+    diff = list(difflib.unified_diff((before or "").splitlines(), (now or "").splitlines(), lineterm="", n=3))[2:]
+    plus = sum(1 for l in diff if l.startswith("+"))
+    minus = sum(1 for l in diff if l.startswith("-"))
+    return {"path": str(target), "since": v["time"], "made": before is None, "gone": now is None,
+            "diff": diff[:1500], "cut": len(diff) > 1500, "added": plus, "removed": minus,
+            "same": before == now, "now": hashlib.sha256((now or "").encode()).hexdigest()}
+
+
+def undo_file(sid, bot, path, expect):
+    """Put a file back the way it was before this bot changed it. The current file is kept in Blip's undo folder."""
+    if bot["state"] == "working":
+        raise ValueError("It is still working. Wait until it is done (or stop it), then put the file back.")
+    ch = file_change(sid, path)
+    if ch["made"]:
+        raise ValueError("This bot made this file; there was no earlier version. Delete it yourself if you don't want it.")
+    if ch["now"] != expect:
+        raise ValueError("The file changed since you looked. Look at the change again first.")
+    if ch["same"]:
+        return "It's already the same as before."
+    target = Path(path)
+    keep = CONFIG_DIR / "undo" / f"{time.strftime('%Y%m%d-%H%M%S')}-{sid[:8]}-{target.name}"
+    keep.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        shutil.copy2(target, keep)
+    backup = CLAUDE_HOME / "file-history" / sid / file_versions(sid)[os.path.normpath(path)]["backup"]
+    tmp = target.with_name(f".{target.name}.blip-undo")
+    shutil.copyfile(backup, tmp)
+    if target.exists():
+        shutil.copymode(target, tmp)
+    os.replace(tmp, target)
+    return f"Put {target.name} back as it was before. The version you had is kept in {shorten(str(keep))}."
 
 
 def write_json(f, data):
@@ -1103,7 +1198,7 @@ def slugify(name, taken):
 SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share"}
 CONTEXT_ACTIONS = {"context-note", "memory-forget", "reach-save"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
-BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete", "fork", "block-ok"}
+BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete", "fork", "block-ok", "undo-file"}
 RUN_MODES = {"auto", "manual", "acceptEdits", "plan"}  # never bypassPermissions from a web page
 RUN_MODELS = {"opus", "sonnet", "haiku", "fable"}
 
@@ -1266,6 +1361,9 @@ def _act(action, data):
 
     if action == "block-ok":
         return dismiss_block(sid)
+
+    if action == "undo-file":
+        return undo_file(sid, bot, data.get("path") or "", data.get("expect") or "")
 
     if action == "fork":  # "try another way": a copy of the conversation that goes on in the background
         text = (data.get("text") or "").strip()
@@ -2119,7 +2217,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._stream()
         if url.path == "/api/suggest":
             return self._send(200, {"suggestions": suggestions(load_config())})
-        if url.path in ("/api/context", "/api/context-file", "/api/knows", "/api/memory"):
+        if url.path in ("/api/context", "/api/context-file", "/api/knows", "/api/memory", "/api/change"):
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
             try:
                 if url.path == "/api/context":
@@ -2128,6 +2226,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, memory_notes(q.get("dir", "")))
                 if url.path == "/api/context-file":
                     return self._send(200, {"text": context_file(q.get("project", ""), q.get("path", ""))})
+                if url.path == "/api/change":
+                    return self._send(200, file_change(q.get("id", ""), q.get("path", "")))
                 return self._send(200, knows(q.get("id", "")))
             except ValueError as e:
                 return self._send(404, {"error": str(e)})

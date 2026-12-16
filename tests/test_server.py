@@ -1261,3 +1261,54 @@ class MoreLive(Base):  # options for new bots, forks, memory window, blocks and 
         self.assertEqual((today["replies"], today["tokens"], today["bots"]), (3, 300, 1))
         self.assertEqual(len(res["activity"]["physics"]), 14)
         self.assertNotIn("days", res["bots"][0])
+
+
+class FileChanges(Base):
+    def setUp(self):
+        super().setUp()
+        self.target = W.physics / "notes.md"
+        self.target.write_text("line one\nline TWO\nline three\n")
+        hist = W.home / ".claude" / "file-history" / S_PHYS
+        hist.mkdir(parents=True, exist_ok=True)
+        (hist / "aa11@v1").write_text("line one\nline two\n")
+        with open(W.session_path(S_PHYS, W.physics), "a") as f:
+            f.write(json.dumps({"type": "file-history-snapshot", "snapshot": {"trackedFileBackups": {
+                "notes.md": {"backupFileName": "aa11@v1", "version": 1, "backupTime": "2026-12-14T10:00:00Z"},
+                "made.md": {"backupFileName": None, "version": 1, "backupTime": "2026-12-14T10:00:00Z"}}}}) + "\n")
+            f.write(json.dumps({"type": "assistant", "cwd": str(W.physics), "message": {"role": "assistant", "content": [
+                {"type": "tool_use", "name": "Edit", "input": {"file_path": str(self.target)}},
+                {"type": "tool_use", "name": "Write", "input": {"file_path": str(W.physics / "made.md")}}]}}) + "\n")
+        (W.physics / "made.md").write_text("brand new\n")
+        self.addCleanup(lambda: [p.unlink(missing_ok=True) for p in (self.target, W.physics / "made.md")])
+
+    def change(self, path):
+        return W.get(f"/api/change?id={S_PHYS}&path={path}")
+
+    def test_knows_says_which_changes_can_be_shown(self):
+        rows = {r["path"]: r.get("before") for r in W.get("/api/knows?id=" + S_PHYS)[1]["changed"]}
+        self.assertEqual(rows[str(self.target)], "saved")
+        self.assertEqual(rows[str(W.physics / "made.md")], "new")
+
+    def test_shows_the_lines_it_changed(self):
+        code, d = self.change(self.target)
+        self.assertEqual(code, 200, d)
+        self.assertEqual((d["added"], d["removed"], d["made"]), (2, 1, False))
+        self.assertIn("+line TWO", d["diff"])
+        self.assertIn("-line two", d["diff"])
+        self.assertTrue(self.change(W.physics / "made.md")[1]["made"])
+        self.assertEqual(self.change("/etc/passwd")[0], 404)  # only files this bot changed
+
+    def test_put_back_keeps_the_current_version(self):
+        d = self.change(self.target)[1]
+        self.fails("undo-file", {"sessionId": S_PHYS, "path": str(self.target), "expect": "stale"}, "changed since")
+        out = self.ok("undo-file", {"sessionId": S_PHYS, "path": str(self.target), "expect": d["now"]})
+        self.assertIn("back as it was", out)
+        self.assertEqual(self.target.read_text(), "line one\nline two\n")
+        kept = list((W.blip_home / "undo").glob("*notes.md"))
+        self.assertEqual(kept[-1].read_text(), "line one\nline TWO\nline three\n")
+        self.fails("undo-file", {"sessionId": S_PHYS, "path": str(W.physics / "made.md"),
+                                 "expect": self.change(W.physics / "made.md")[1]["now"]}, "made this file")
+
+    def test_not_while_it_works(self):
+        d = self.change(self.target)[1]
+        self.fails("undo-file", {"sessionId": S_BUSY, "path": str(self.target), "expect": d["now"]}, "still working")

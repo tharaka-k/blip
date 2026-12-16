@@ -895,6 +895,20 @@
   .bnow.ask { color: var(--needs); }
   .mnow { color: var(--working); font-family: var(--mono); }
   .cnow.bad { color: #fb7185; } .cnow.mem { color: #f9a8d4; }
+  button.kf.candiff { cursor: pointer; font: inherit; color: inherit; background: rgba(255, 255, 255, .04); }
+  button.kf.candiff em { font-style: normal; font-size: .7rem; color: #67e8f9; margin-left: 4px; }
+  button.kf.candiff:hover { border-color: rgba(34, 211, 238, .6); }
+  .chead { display: flex; align-items: center; gap: 10px; } .chead b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: .86rem; }
+  .cstat { display: flex; gap: 8px; font: .8rem var(--mono); } .cstat .add { color: #86efac; font-style: normal; } .cstat .del { color: #fda4af; font-style: normal; }
+  .csub { margin: 6px 0 10px; color: var(--muted); font-size: .82rem; }
+  .diff { max-height: 46vh; overflow: auto; border-radius: 12px; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); padding: 6px 0; font: .76rem/1.5 var(--mono); }
+  .dl { padding: 0 12px; white-space: pre-wrap; word-break: break-word; color: #9aa3c7; }
+  .dl.add { background: rgba(52, 211, 153, .12); color: #bbf7d0; } .dl.add::before { content: "+ "; color: #34d399; }
+  .dl.del { background: rgba(244, 63, 94, .12); color: #fecdd3; } .dl.del::before { content: "− "; color: #fb7185; }
+  .dl.hunk { color: #5b6390; text-align: center; padding: 2px 0; }
+  .cacts { display: flex; justify-content: flex-end; margin-top: 10px; }
+  .cconfirm { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(244, 63, 94, .08); border: 1px solid rgba(244, 63, 94, .35); font-size: .82rem; }
+  .cconfirm span { flex: 1; }
   .chipsel { width: auto; padding: 6px 10px; font-size: .82rem; border-radius: 999px; }
   .chipsel.warn { border-color: rgba(251, 191, 36, .6); }
   #dAsk.blocked { background: rgba(244, 63, 94, .08); border-color: rgba(244, 63, 94, .45); }
@@ -2174,7 +2188,8 @@ $("#memPop").addEventListener("click", async e => {
 // Esc closes the top pop-up only (not the chat behind it)
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || (!memState && $("#mindPop").hidden)) return;
-  e.stopPropagation(); if (memState) closeMemory(); else closeMind();
+  e.stopPropagation(); if (memState) closeMemory();
+  else if (mindChange) { mindChange = null; $("#mindPop .mind-body").innerHTML = mindView(mindLast.b, mindLast.k); } else closeMind();
 }, true);
 // Keep a bot's hover card inside the window: near an edge it opens toward the middle.
 document.addEventListener("pointerover", e => {
@@ -2609,7 +2624,7 @@ $("#dKnow").onclick = async () => {
   const pop = $("#mindPop"), card = inner => `<div class="mp-card mind-card" role="dialog" aria-label="What ${esc(botName(b))} knows">
     <div class="mp-head"><span class="mp-ico">${avatar(b)}</span><div><b>${esc(botName(b))}'s mind</b><small>${esc(b.title)}</small></div>
       <button class="btn ghost" type="button" data-mindclose>✕</button></div><div class="mind-body">${inner}</div></div>`;
-  mindOpen = null;
+  mindOpen = null; mindChange = null;
   pop.hidden = false; pop.innerHTML = card(`<div class="meta">Reading ${esc(botName(b))}'s mind…</div>`);
   try {
     const r = await fetch("/api/knows?id=" + encodeURIComponent(id)), k = await r.json();
@@ -2622,7 +2637,32 @@ const closeMind = () => { $("#mindPop").hidden = true; $("#mindPop").innerHTML =
 $("#mindPop").addEventListener("click", e => { if (e.target === $("#mindPop") || e.target.closest("[data-mindclose]")) closeMind(); });
 // One glance: what it was asked, four tiles (knows · changed · looked at · memory full) and one status line.
 // A tile with files opens its list below when clicked.
-let mindOpen = null, mindLast = null;
+let mindOpen = null, mindLast = null, mindChange = null;
+// One changed file: the lines it added and removed since its first change, and a way to put the file back.
+function changeView(b, k) {
+  const c = mindChange, d = c.data, name = relTo(k.cwd, c.path);
+  const head = `<div class="chead"><button type="button" class="btn ghost" data-changeback>← back</button><b title="${esc(c.path)}">${esc(name)}</b>
+    ${d ? `<span class="cstat"><i class="add">+${d.added}</i><i class="del">−${d.removed}</i></span>` : ""}</div>`;
+  if (c.error) return head + `<div class="ctx-empty">${esc(c.error)}</div>`;
+  if (!d) return head + `<div class="meta">Comparing…</div>`;
+  const since = d.since ? new Date(d.since).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
+  const lines = d.diff.map((l, i) => l.startsWith("@@") ? (i ? `<div class="dl hunk">⋯</div>` : "") : `<div class="dl ${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}">${esc(l.slice(1)) || " "}</div>`).join("");
+  return head + `<div class="csub">${d.made ? `${esc(botName(b))} made this file` : `What ${esc(botName(b))} changed since ${esc(since)}`}${d.gone ? " · the file is gone now" : ""}</div>
+    ${d.same ? `<div class="ctx-empty">It's the same as before now.</div>` : `<div class="diff">${lines}${d.cut ? `<div class="dl hunk">… and more</div>` : ""}</div>`}
+    ${d.made || d.same ? "" : c.confirm ? `<div class="cconfirm"><span>Put <b>${esc(name)}</b> back the way it was before ${esc(botName(b))} changed it? Lines in green go, lines in red come back. Your current version is kept in Blip's undo folder.</span>
+        <button type="button" class="btn danger" data-undoyes>Put it back</button><button type="button" class="btn ghost" data-undono>Keep it</button></div>`
+      : `<div class="cacts"><button type="button" class="btn" data-undoask>↶ Put back the version from before</button></div>`}`;
+}
+async function openChange(path) {
+  mindChange = { path };
+  const paint = () => { $("#mindPop .mind-body").innerHTML = mindView(mindLast.b, mindLast.k); };
+  paint();
+  try {
+    const r = await fetch(`/api/change?id=${encodeURIComponent(mindLast.b.sessionId)}&path=${encodeURIComponent(path)}`), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    if (mindChange?.path === path) { mindChange.data = d; paint(); }
+  } catch (e) { if (mindChange?.path === path) { mindChange.error = e.message; paint(); } }
+}
 function mindView(b, k) {
   mindLast = { b, k };
   const p = proj(b.project), shared = (p.links || []).filter(l => l.share);
@@ -2648,7 +2688,9 @@ function mindView(b, k) {
     return o.mem ? `<button type="button" class="morb ${o.cls} memb" style="--a:${a}deg" data-mem="${esc(o.mem)}" title="See what's in its memory">🧠 ${esc(o.label)}</button>`
       : `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
   const WINDOW = b.window || 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
-  const list = (l) => l.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
+  const list = (l) => l.map(f => f.before ? `<button type="button" class="kf ${f.where} candiff" data-change="${esc(f.path)}" title="See what it changed">${esc(relTo(k.cwd, f.path))}${f.before === "new" ? " <em>new</em>" : " <em>see change</em>"}</button>`
+    : `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
+  if (mindChange) return changeView(b, k);
   return `<div class="mind" style="--pc:${esc(p.color)}">
     <div class="mtop">
       <div class="mtask"><small>Started with</small><b>${esc(k.task || b.title)}</b>
@@ -2670,7 +2712,18 @@ function mindView(b, k) {
     <div class="mstatus ${outside.length ? "warn" : "ok"}">${outside.length ? `⚠ Went outside its folder: ${plural(outside.length, "file")}` : "✓ Stayed in its folder"}</div>
   </div>`;
 }
-$("#mindPop").addEventListener("click", e => {
+$("#mindPop").addEventListener("click", async e => {
+  const g = s => e.target.closest(s), repaint = () => { $("#mindPop .mind-body").innerHTML = mindView(mindLast.b, mindLast.k); };
+  if (g("[data-change]")) return openChange(g("[data-change]").dataset.change);
+  if (g("[data-changeback]")) { mindChange = null; return repaint(); }
+  if (g("[data-undoask]")) { mindChange.confirm = true; return repaint(); }
+  if (g("[data-undono]")) { mindChange.confirm = false; return repaint(); }
+  if (g("[data-undoyes]")) {
+    g("[data-undoyes]").disabled = true;
+    try { toast(await post("undo-file", { sessionId: mindLast.b.sessionId, path: mindChange.path, expect: mindChange.data.now })); openChange(mindChange.path); }
+    catch (err) { toast(err.message, true); mindChange.confirm = false; repaint(); }
+    return;
+  }
   const t = e.target.closest("[data-mindtab]"); if (!t || !mindLast) return;
   mindOpen = mindOpen === t.dataset.mindtab ? null : t.dataset.mindtab;
   $("#mindPop .mind-body").innerHTML = mindView(mindLast.b, mindLast.k);

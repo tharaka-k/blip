@@ -568,6 +568,31 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await check("a bot's mind: see what it changed in a file and put the file back", async () => {
+    const phys = path.join(home, "work/physics"), target = path.join(phys, "notes.md");
+    fs.writeFileSync(target, "line one\nline TWO\n");
+    const hist = path.join(home, ".claude/file-history", S_PHYS); fs.mkdirSync(hist, { recursive: true });
+    fs.writeFileSync(path.join(hist, "bb22@v1"), "line one\nline two\n");
+    const tr = fs.readdirSync(path.join(home, ".claude/projects")).map(d => path.join(home, ".claude/projects", d, S_PHYS + ".jsonl")).find(f => fs.existsSync(f));
+    fs.appendFileSync(tr, JSON.stringify({ type: "file-history-snapshot", snapshot: { trackedFileBackups: { "notes.md": { backupFileName: "bb22@v1", version: 1, backupTime: "2026-12-14T10:00:00Z" } } } }) + "\n"
+      + JSON.stringify({ type: "assistant", cwd: phys, message: { role: "assistant", content: [{ type: "tool_use", name: "Edit", input: { file_path: target } }] } }) + "\n");
+    await go("#/p/physics");
+    await page.evaluate(id => openDrawer(id), S_PHYS); await page.waitForTimeout(500);
+    await page.click("#dKnow");
+    await page.locator("[data-mindtab=changed]").click();
+    await page.locator("[data-change]").first().click();
+    await until(() => page.locator(".diff .dl.add").count(), "no diff shown");
+    assert((await page.locator(".diff").innerText()).includes("line TWO"), "diff doesn't show the new line");
+    await page.screenshot({ path: path.join(SHOTS, "change.png") });
+    await page.click("[data-undoask]");
+    await page.click("[data-undoyes]");
+    await until(() => fs.readFileSync(target, "utf8") === "line one\nline two\n", "file not put back");
+    await page.keyboard.press("Escape");  // back to the mind
+    assert(await page.locator(".msky").count(), "Esc should go back to the mind first");
+    await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    fs.unlinkSync(target);
+  });
+
   await check("phone-size screen has no sideways scrolling", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const h of ["#/", "#/p/physics", "#/p/other"]) {
