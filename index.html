@@ -843,6 +843,62 @@
   #drawer form textarea { flex: 1; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; resize: none; height: 64px; }
   #scrim { position: fixed; inset: 0; background: rgba(2, 3, 10, .6); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
   #scrim.open { opacity: 1; pointer-events: auto; }
+
+  /* ---------- live: what bots do right now, their asks, and the Live switch ---------- */
+  .livechip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: .82rem; font-weight: 600;
+              background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .livechip i { width: 8px; height: 8px; border-radius: 50%; background: var(--sleeping); }
+  .livechip.on { color: #d1fae5; border-color: rgba(52, 211, 153, .45); }
+  .livechip.on i { background: var(--done); box-shadow: 0 0 0 0 rgba(52, 211, 153, .6); animation: livepulse 2.4s ease-out infinite; }
+  .livechip.warn i { background: var(--working); }
+  .livechip:hover { color: var(--text); border-color: rgba(165, 180, 255, .4); }
+  @keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, .55); } 100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); } }
+  .cnow { max-width: 100%; font: .68rem var(--mono); color: var(--working); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -1px; opacity: .9; }
+  .card .helpers { position: absolute; top: 3px; left: 50%; width: 84px; height: 84px; transform: translateX(-50%); pointer-events: none; animation: ringspin 7s linear infinite; }
+  .card .helpers i { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: #a5f3fc; box-shadow: 0 0 8px #22d3ee;
+                     top: calc(50% - 4.5px); left: calc(50% - 4.5px); transform: rotate(var(--a)) translateX(44px); }
+  @media (prefers-reduced-motion: reduce) { .card .helpers { animation: none; } }
+  .pask { margin: 8px 0 10px; padding: 8px 10px; border-radius: 12px; background: rgba(244, 114, 182, .1); border: 1px solid rgba(244, 114, 182, .35); font-size: .84rem; }
+  .pask code { display: block; margin-top: 3px; color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .perr { margin: 6px 0; font-size: .8rem; color: #fda4af; }
+  #asks { position: fixed; right: 18px; bottom: 18px; z-index: 25; display: grid; gap: 8px; width: min(360px, calc(100vw - 36px)); }
+  .askc { padding: 10px 12px 11px; border-radius: 16px; background: color-mix(in srgb, var(--solid) 96%, transparent); border: 1px solid rgba(244, 114, 182, .45);
+          box-shadow: 0 18px 40px -16px #000, 0 0 30px -16px var(--needs); animation: askin .3s cubic-bezier(.2, .9, .3, 1.2) both; }
+  @keyframes askin { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+  .askc .who { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--muted); cursor: pointer; }
+  .askc .who b { color: var(--text); }
+  .askc .who .bot { --sz: 26px; }
+  .askc .what { margin: 6px 0 9px; font-size: .9rem; }
+  .askc .what code { display: block; margin-top: 2px; padding: 5px 8px; border-radius: 8px; background: rgba(0, 0, 0, .3); color: #fde68a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .askacts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .askacts .btn { padding: 5px 13px; font-size: .84rem; }
+  .btn.ok { background: var(--done); color: #052e1c; border: 0; font-weight: 700; }
+  .askacts .note { font-size: .76rem; color: var(--muted); }
+  .askmore { justify-self: end; font-size: .8rem; color: var(--muted); padding: 2px 8px; }
+  body.drawer-open #asks { display: none; }
+  #dAsk { margin: 0 16px 10px; padding: 12px 14px; border-radius: 16px; background: rgba(244, 114, 182, .08); border: 1px solid rgba(244, 114, 182, .4); display: grid; gap: 8px; }
+  #dAsk .dah { font-weight: 700; } #dAsk .dah small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
+  #dAsk pre { margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .35); font: .8rem/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
+  #dAsk pre.old { color: #fda4af; border-left: 3px solid #f43f5e; } #dAsk pre.new { color: #bbf7d0; border-left: 3px solid var(--done); }
+  #livePop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
+  .lp-card { width: min(440px, 100%); border-radius: 22px; padding: 18px 20px 20px; background: color-mix(in srgb, var(--solid) 97%, transparent);
+             border: 1px solid rgba(52, 211, 153, .35); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px var(--done); animation: pop .25s ease both; display: grid; gap: 14px; }
+  .lp-head { display: flex; gap: 12px; align-items: center; } .lp-head > div { flex: 1; display: grid; } .lp-head small { color: var(--muted); font-size: .82rem; }
+  .lp-ico { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; font-size: 1.25rem; background: rgba(52, 211, 153, .14); }
+  .lp-gets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .lp-gets div { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 12px 6px; border-radius: 14px; background: rgba(255, 255, 255, .04); font-size: .78rem; color: #cfd4ee; }
+  .lp-gets span { font-size: 1.4rem; }
+  .lp-status { display: flex; align-items: center; gap: 8px; font-size: .86rem; } .lp-status i { width: 9px; height: 9px; border-radius: 50%; background: var(--done); }
+  .lp-status.wait i { background: var(--working); }
+  .lp-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .04); font-size: .88rem; }
+  .lp-row > span { flex: 1; } .lp-row small { display: block; color: var(--muted); font-size: .76rem; }
+  .switch { width: 42px; height: 24px; border-radius: 99px; border: 0; background: var(--sleeping); position: relative; cursor: pointer; flex: none; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .switch.on { background: var(--done); } .switch.on::after { transform: translateX(18px); }
+  .lp-acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .lp-small { font-size: .76rem; color: var(--muted); }
+  .lp-small details summary { cursor: pointer; } .lp-small code { font-size: .72rem; }
+  .lp-err { color: #fda4af; font-size: .84rem; }
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--solid); border: 1px solid var(--line); padding: 10px 18px; border-radius: 14px; opacity: 0; transition: opacity .2s; z-index: 30; max-width: 80vw; pointer-events: none; }
   #toast.show { opacity: 1; }
   #toast.err { border-color: var(--needs); }
@@ -888,6 +944,7 @@
     <a href="#/map" data-nav="map">Map</a>
     <a href="#/ask" data-nav="ask" class="ask">Ask Blip</a>
   </nav>
+  <button class="livechip" id="liveChip" type="button" title="Live updates"><i></i><span>Live</span></button>
 </header>
 
 <main>
@@ -953,6 +1010,8 @@
 <div id="scrim"></div>
 <div id="mindPop" hidden></div>
 <div id="memPop" hidden></div>
+<div id="livePop" hidden></div>
+<div id="asks"></div>
 <aside id="drawer">
   <div class="head">
     <div id="dDot"></div>
@@ -973,6 +1032,7 @@
     <button class="btn ghost" type="button" id="dDelNo">Cancel</button>
   </div>
   <div id="msgs"></div>
+  <div id="dAsk" hidden></div>
   <form id="send">
     <div class="files" id="sendFiles"></div>
     <button class="btn attach" type="button" id="sendAttach" title="Attach files (or drag them here)">📎</button>
@@ -1163,7 +1223,7 @@ async function load() {
 function render() {
   const r = route();
   document.body.className = "page-" + r.page + (r.page === "project" ? " ptab-" + ptabOf(proj(r.id)) : "")
-    + (document.body.classList.contains("lockon") ? " lockon" : "");
+    + (document.body.classList.contains("lockon") ? " lockon" : "") + (openId ? " drawer-open" : "");
   document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" || r.page === "map" ? r.page : "home")));
   setHTML($("#logo"), masterAvatar());
 
@@ -1177,6 +1237,7 @@ function render() {
   if (r.page === "project") renderProject(proj(r.id));
   renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
   renderFlows(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
+  renderAsks(); liveNotice();
   tickTimes();
 }
 
@@ -1959,17 +2020,21 @@ function card(b) {  // a bot as a character with its name; hover (or focus) show
   const snippet = b.lastReply ? esc(plain(b.lastReply)) : `<span class="you">You: ${esc(b.lastPrompt)}</span>`;
   return `<div class="card s-${b.state}" style="--c:${st.c}" data-id="${b.sessionId}" tabindex="0">
     ${avatar(b)}
+    ${b.now?.helpers > 0 ? `<span class="helpers" title="${plural(b.now.helpers, "helper")} working for it">${Array.from({ length: Math.min(b.now.helpers, 5) }, (_, i) => `<i style="--a:${i * 360 / Math.min(b.now.helpers, 5)}deg"></i>`).join("")}</span>` : ""}
     <div class="cname">${esc(botName(b))}</div>
+    ${b.state === "working" && b.now?.doing ? `<div class="cnow">${esc(b.now.doing)}</div>` : ""}
     ${b.flow ? `<div class="crole">⇄ ${esc(b.flow.role)}</div>` : ""}
     <div class="pop"><div class="pop-in">
       <div class="name">${esc(b.title)}</div>
       <div class="meta"><span class="pstate">${st.label}</span> · ${botTrait(b)} · <span data-t="${b.updated}"></span> · ${plural(b.turns, "message")}</div>
-      <div class="snippet">${snippet}</div>
+      ${b.ask ? `<div class="pask">Wants to <b>${esc(b.ask.what.verb || "ask you something")}</b><code>${esc(b.ask.what.target)}</code></div>` : `<div class="snippet">${snippet}</div>`}
+      ${b.now?.error && b.state !== "working" ? `<div class="perr">Stopped with an error: ${esc(b.now.error.replace(/_/g, " "))}</div>` : ""}
       <div class="actions">
-        <button class="btn ${needs ? "primary" : ""}" data-a="chat">${needs ? "Reply" : "Chat"}</button>
-        <button class="btn" data-a="terminal">Terminal</button>
+        ${b.ask?.where === "blip" ? `<button class="btn ok" data-askans="allow" data-ask="${b.ask.id}">Allow</button><button class="btn" data-askans="deny" data-ask="${b.ask.id}">No</button>` : ""}
+        <button class="btn ${needs && !b.ask ? "primary" : ""}" data-a="chat">${b.ask ? "Details" : needs ? "Reply" : "Chat"}</button>
+        ${b.ask?.where === "blip" ? "" : `<button class="btn" data-a="terminal">${b.ask?.where === "terminal" ? "Go to its terminal" : "Terminal"}</button>
         ${bg && b.state !== "done" ? `<button class="btn" data-a="stop">Stop</button>` : ""}
-        ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}
+        ${bg ? `<button class="btn" data-a="logs">Logs</button>` : ""}`}
       </div></div></div></div>`;
 }
 function reachDraft(pid) {
@@ -2195,13 +2260,13 @@ const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
   $("#dConfirm").hidden = true; closeMind();
-  openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
+  openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open"); document.body.classList.add("drawer-open");
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
   await refreshDrawer(true);
   if (!$("#sendText").disabled) $("#sendText").focus();
 }
-function closeDrawer() { openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); }
+function closeDrawer() { openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); }
 async function refreshDrawer(scroll) {
   const b = bot(openId); if (!b) return;
   const st = STATES[b.state], p = proj(b.project);
@@ -2216,7 +2281,8 @@ async function refreshDrawer(scroll) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
     $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
   }
-  $("#sendText").placeholder = waiting ? `${botName(b)} is waiting for your answer. Type it here (Ctrl+Enter), or attach files with 📎` :
+  paintDrawerAsk(b);
+  $("#sendText").placeholder = b.ask?.where === "blip" ? `Or tell ${botName(b)} what to do instead… (Ctrl+Enter)` : waiting ? `${botName(b)} is waiting for your answer. Type it here (Ctrl+Enter), or attach files with 📎` :
     b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
     busy ? "Working… you can send the next message when it's done." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -2610,7 +2676,131 @@ $("#send").addEventListener("submit", async e => {
   finally { delete btn.dataset.sending; btn.disabled = false; btn.textContent = label; load(); }
 });
 
+
+// ----- live: Claude Code hooks tell Blip what each bot does, the moment it does it -----
+// The Live chip turns them on (Blip adds its hook to ~/.claude/settings.json). Then the page reloads on every
+// event (GET /api/live), working bots show what they're doing, and permission prompts become asks:
+// a background bot waits for your Allow / No here; a terminal bot is asking in its terminal.
+let liveInfo = null, livePopOpen = false, liveSeeded = false;
+let alertsOn = localStorage.getItem("blip:alerts") === "1";
+const seenAsks = new Set(), seenDone = new Map();
+async function loadLive() { try { liveInfo = await (await fetch("/api/hooks")).json(); } catch { liveInfo = null; } paintLive(); }
+function paintLive() {
+  const c = $("#liveChip"), on = liveInfo?.on;
+  c.className = "livechip" + (on ? " on" : liveInfo?.partial || liveInfo?.broken ? " warn" : "");
+  c.querySelector("span").textContent = on ? "Live" : "Live off";
+  if (livePopOpen) paintLivePop();
+}
+let liveTimer = null;
+(function liveStream() {
+  if (!window.EventSource) return;
+  const es = new EventSource("/api/live");
+  es.onmessage = () => { clearTimeout(liveTimer); liveTimer = setTimeout(load, 120); };
+})();
+const askVerb = a => (a.what.verb || "").toLowerCase();
+function askText(a) { return a.what.verb ? `${a.what.verb} <code>${esc(a.what.target)}</code>` : `<code>${esc(a.what.target || "It needs your OK")}</code>`; }
+function renderAsks() {
+  const list = bots.filter(b => b.ask).sort((x, y) => x.ask.at - y.ask.at);
+  document.title = list.length ? `(${list.length}) Blip` : "Blip";
+  const shown = list.slice(0, 3);
+  setHTML($("#asks"), shown.map(b => { const a = b.ask, held = a.where === "blip";
+    return `<div class="askc" data-askcard="${a.id}">
+      <div class="who" data-askopen="${b.sessionId}">${avatar(b)}<span><b>${esc(botName(b))}</b> ${held ? "wants to" : a.where === "terminal" ? "is asking in its terminal" : "is waiting for your OK"}</span></div>
+      <div class="what">${askText(a)}</div>
+      <div class="askacts">${held ? `<button class="btn ok" data-askans="allow" data-ask="${a.id}">Allow</button>
+        ${a.always ? `<button class="btn" data-askans="always" data-ask="${a.id}" title="Allow, and don't ask again for this">Always</button>` : ""}
+        <button class="btn" data-askans="deny" data-ask="${a.id}">No</button><button class="btn ghost" data-askopen="${b.sessionId}">Details</button>`
+        : `<button class="btn" data-askterm="${b.sessionId}">${a.where === "terminal" ? "Go to its terminal" : "Open in a terminal"}</button>`}</div></div>`; }).join("")
+    + (list.length > 3 ? `<div class="askmore">+${list.length - 3} more waiting</div>` : ""));
+}
+function paintDrawerAsk(b) {
+  const el = $("#dAsk"), a = b.ask;
+  if (!a) { el.hidden = true; el._html = null; el.innerHTML = ""; return; }
+  el.hidden = false;
+  const w = a.what, held = a.where === "blip";
+  const body = w.kind === "edit" ? (w.diff || []).map(d => `<pre class="old">${esc(d.old) || " "}</pre><pre class="new">${esc(d.new) || " "}</pre>`).join("")
+    : w.detail ? `<pre>${esc(w.detail)}</pre>` : "";
+  setHTML(el, `<div class="dah">${esc(botName(b))} wants to ${esc(askVerb(a) || "do something")} <code>${esc(w.target)}</code>
+      <small>${w.why ? esc(w.why) + " · " : ""}${w.kind === "write" ? (w.new ? "a new file · " : "replaces the file · ") : ""}asked <span data-t="${a.at}"></span></small></div>
+    ${body}
+    <div class="askacts">${held ? `<button class="btn ok" data-askans="allow" data-ask="${a.id}">Allow</button>
+      ${a.always ? `<button class="btn" data-askans="always" data-ask="${a.id}" title="Allow, and don't ask again for this">Always allow</button>` : ""}
+      <button class="btn" data-askans="deny" data-ask="${a.id}">No</button><span class="note">or type below what it should do instead</span>`
+      : a.where === "terminal" ? `<button class="btn" data-askterm="${b.sessionId}">Go to its terminal</button><span class="note">It's asking there. Answer in that window.</span>`
+      : `<button class="btn" data-askterm="${b.sessionId}">Open in a terminal</button><span class="note">Blip can only answer bots running in the background.</span>`}</div>`);
+}
+async function answerAsk(id, choice) {
+  const b = bots.find(x => x.ask?.id === id);
+  try {
+    toast(await post("ask-answer", { id, choice }));
+    if (b) { delete b.ask; b.state = choice === "deny" ? b.state : "working"; }
+    render(); if (openId) refreshDrawer(false);
+  } catch (e) { toast(e.message, true); load(); }
+}
+document.addEventListener("click", e => {  // capture: asks live inside cards and the drawer, which have their own clicks
+  const ans = e.target.closest("[data-askans]"), term = e.target.closest("[data-askterm]"), open = e.target.closest("[data-askopen]");
+  if (!ans && !term && !open) return;
+  e.stopPropagation(); e.preventDefault();
+  if (ans) { ans.disabled = true; answerAsk(ans.dataset.ask, ans.dataset.askans); }
+  else if (term) doAction("terminal", term.dataset.askterm);
+  else openDrawer(open.dataset.askopen);
+}, true);
+// Alerts: a desktop notification when a bot needs you or finishes, while Blip's tab is in the background.
+function ping(title, body, sid) {
+  if (alertsOn && window.Notification && Notification.permission === "granted" && document.hidden) {
+    const n = new Notification(title, { body, tag: sid });
+    n.onclick = () => { window.focus(); openDrawer(sid); n.close(); };
+  }
+}
+function liveNotice() {
+  for (const b of bots) {
+    if (b.ask && !seenAsks.has(b.ask.id)) { seenAsks.add(b.ask.id); if (liveSeeded) ping(`${botName(b)} needs you`, `${b.ask.what.verb} ${b.ask.what.target}`.trim(), b.sessionId); }
+    const f = b.now?.finished;
+    if (f && seenDone.get(b.sessionId) !== f) {
+      if (liveSeeded && Date.now() - f < 60000) ping(`${botName(b)} is done`, b.now.last || "", b.sessionId);
+      seenDone.set(b.sessionId, f);
+    }
+  }
+  liveSeeded = true;
+}
+function paintLivePop() {
+  const el = $("#livePop"), i = liveInfo || {};
+  el.hidden = false;
+  const ago = i.seen ? Math.max(0, Math.round((Date.now() - i.seen) / 1000)) : null;
+  el.innerHTML = `<div class="lp-card" role="dialog" aria-label="Live updates">
+    <div class="lp-head"><span class="lp-ico">⚡</span><div><b>Live ${i.on ? "is on" : "updates"}</b><small>Bots tell Blip what they do, the moment they do it.</small></div>
+      <button class="btn ghost" type="button" data-liveclose>✕</button></div>
+    ${i.broken ? `<div class="lp-err">${esc(i.file)} isn't valid JSON, so Blip won't change it. Fix it, then try again.</div>` : ""}
+    ${i.disabled ? `<div class="lp-err">Hooks are switched off in ${esc(i.file)} (disableAllHooks), so bots can't report in.</div>` : ""}
+    ${i.on ? `<div class="lp-status ${ago === null ? "wait" : ""}"><i></i>${ago === null ? "Waiting for the first signal. Start or resume a bot." : `Last signal ${ago < 60 ? ago + "s" : Math.round(ago / 60) + " min"} ago`}</div>
+      <div class="lp-row"><span>🔔 Alerts on this computer<small>When a bot needs you or finishes, while Blip is in the background</small></span>
+        <button type="button" class="switch ${alertsOn ? "on" : ""}" data-alerts aria-label="Alerts"></button></div>
+      <div class="lp-acts"><button class="btn ghost" type="button" data-liveset="0">Turn off</button></div>`
+    : `<div class="lp-gets"><div><span>👀</span>See what each bot is doing</div><div><span>✋</span>Allow or say no right here</div><div><span>🔔</span>A ping when one needs you</div></div>
+      <div class="lp-acts"><button class="btn primary" type="button" data-liveset="1" ${i.broken ? "disabled" : ""}>Turn on</button></div>
+      <div class="lp-small"><details><summary>What changes</summary>Blip adds its hook to <code>${esc(i.file || "~/.claude/settings.json")}</code> (a copy of the file is kept first).
+        Bots you start or resume after this report in. If Blip isn't running they just carry on. Turn it off here any time.</details></div>`}
+  </div>`;
+}
+$("#liveChip").addEventListener("click", () => { livePopOpen = true; paintLivePop(); loadLive(); });
+$("#livePop").addEventListener("click", async e => {
+  const t = e.target.closest.bind(e.target);
+  if (e.target === $("#livePop") || t("[data-liveclose]")) { livePopOpen = false; $("#livePop").hidden = true; return; }
+  if (t("[data-liveset]")) {
+    const on = t("[data-liveset]").dataset.liveset === "1";
+    try { toast(await post("live-set", { on })); await loadLive(); } catch (err) { toast(err.message, true); }
+    return;
+  }
+  if (t("[data-alerts]")) {
+    if (!alertsOn && window.Notification && Notification.permission !== "granted") {
+      if (await Notification.requestPermission() !== "granted") { toast("The browser blocked notifications for this page.", true); return; }
+    }
+    alertsOn = !alertsOn; localStorage.setItem("blip:alerts", alertsOn ? "1" : "0"); paintLivePop();
+  }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && livePopOpen) { e.stopPropagation(); livePopOpen = false; $("#livePop").hidden = true; } }, true);
 load().then(() => { if (master.busy) pollMaster(); });
+loadLive();
 setInterval(load, 4000);
 </script>
 </body>

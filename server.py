@@ -244,6 +244,7 @@ def all_bots(cfg=None):
         b["state"] = state_of(b.get("live"))
         b["project"] = project_of(b, cfg, projects)
         b["botName"] = (cfg["bots"].get(b["sessionId"]) or {}).get("name")
+    apply_live(bots, live)
     for wf in cfg.get("workflows") or []:  # bots in a workflow carry its name and their role
         for n in wf.get("nodes") or []:
             if n.get("sid") in bots:
@@ -1053,12 +1054,16 @@ BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete"}
 
 
 def act(action, data):
-    if action not in SETTINGS_ACTIONS | BOT_ACTIONS | FLOW_ACTIONS | CONTEXT_ACTIONS | {"ask", "project-terminal", "open", "new"}:
+    if action not in SETTINGS_ACTIONS | BOT_ACTIONS | FLOW_ACTIONS | CONTEXT_ACTIONS | {"ask", "project-terminal", "open", "new", "ask-answer", "live-set"}:
         raise ValueError("Unknown action")
     if action in CONTEXT_ACTIONS:
         return context_act(action, data)
     if action in FLOW_ACTIONS:
         return flow_act(action, data)
+    if action == "ask-answer":
+        return answer_ask(data)
+    if action == "live-set":
+        return hooks_set(bool(data.get("on")))
     if action in SETTINGS_ACTIONS:
         with _config_lock:
             return _act(action, data)
@@ -1193,6 +1198,11 @@ def _act(action, data):
     if action == "delete":
         return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")))
 
+    if action == "message" and held_ask(sid):
+        # It is waiting on a permission question Blip holds: the reply is the answer ("no, do this instead").
+        answer_ask({"id": held_ask(sid)["id"], "choice": "deny", "message": data.get("text")})
+        return "Sent. It got your answer instead of the permission it asked for."
+
     if action == "message":
         # One reply at a time per bot: a double click must not start a second copy of the session.
         with _sending_lock:
@@ -1206,6 +1216,7 @@ def _act(action, data):
                 _sending.discard(sid)
 
     if action == "terminal":
+        release_asks(sid)  # its own permission prompt shows in the terminal
         if live.get("kind") == "interactive":
             if focus_terminal(live.get("pid")):
                 return "Switched to its terminal window"
@@ -1636,6 +1647,320 @@ def save_upload(project_id, filename, length, stream):
     return {"name": target.name, "path": str(target.relative_to(root)), "size": length}
 
 
+# ---------- live updates: Claude Code hooks tell Blip what each bot is doing ----------
+# With "Live" on, ~/.claude/settings.json runs hook.py on each event (Blip adds and removes those entries,
+# and nothing else). Events arrive at POST /api/hook. They make the page update at once (GET /api/live is an
+# event stream), show what a bot is doing right now, and turn permission prompts into asks on the page:
+# a background bot's ask is held until you answer it in Blip; a terminal bot's ask is only shown.
+HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification",
+               "Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionEnd", "PermissionRequest"]
+HOOK_SCRIPT = HERE / "hook.py"
+ASK_HOLD = float(os.environ.get("BLIP_ASK_HOLD", "590"))  # under the hook's 600 s limit, then Claude Code asks as usual
+LIVE_COND = threading.Condition()
+LIVE = {}       # session id -> what the hooks last said about it
+ASKS = {}       # ask id -> a permission request waiting for an answer
+LIVE_VER = [0]  # bumped on every change; the event stream sends it
+LAST_LIVE = {}  # the last `claude agents` list, so a hook doesn't have to wait for a fresh one
+BUSY_EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "SubagentStart", "SubagentStop"}
+
+
+def _bump():  # call with LIVE_COND held
+    LIVE_VER[0] += 1
+    LIVE_COND.notify_all()
+
+
+def _clip(s, n):
+    s = " ".join(str(s or "").split())
+    return s if len(s) <= n else s[:n - 1] + "…"
+
+
+def tool_phrase(tool, inp):
+    """A few words on what a tool call does, for the line under a working bot."""
+    inp = inp if isinstance(inp, dict) else {}
+    name = Path(str(inp.get("file_path") or inp.get("notebook_path") or inp.get("path") or "")).name
+    if tool == "Read":
+        return f"reading {name}" if name else "reading"
+    if tool in ("Edit", "MultiEdit", "NotebookEdit"):
+        return f"editing {name}" if name else "editing"
+    if tool == "Write":
+        return f"writing {name}" if name else "writing"
+    if tool == "Bash":
+        return "running " + _clip((str(inp.get("command") or "").strip().splitlines() or [""])[0], 48)
+    if tool == "Grep":
+        return "searching for “" + _clip(inp.get("pattern"), 30) + "”"
+    if tool == "Glob":
+        return "looking for files"
+    if tool == "WebFetch":
+        return "reading " + (urlparse(str(inp.get("url") or "")).hostname or "a web page")
+    if tool == "WebSearch":
+        return "searching the web for “" + _clip(inp.get("query"), 30) + "”"
+    if tool in ("Agent", "Task"):
+        return "asking a helper: " + _clip(inp.get("description"), 40)
+    if tool in ("TodoWrite", "TaskCreate", "TaskUpdate"):
+        return "planning its steps"
+    if tool.startswith("mcp__"):
+        return "using " + tool.split("__")[1]
+    return "using " + tool
+
+
+def ask_view(tool, inp, cwd):
+    """What a permission request wants, in plain words: a verb, the target, and the details to check."""
+    inp = inp if isinstance(inp, dict) else {}
+    path = str(inp.get("file_path") or inp.get("notebook_path") or "")
+    rel = path
+    try:
+        rel = str(Path(path).relative_to(cwd)) if path and cwd else path
+    except ValueError:
+        rel = shorten(path)
+    if tool == "Bash":
+        return {"verb": "Run", "target": _clip(inp.get("command"), 160), "detail": str(inp.get("command") or "")[:2000],
+                "why": _clip(inp.get("description"), 120), "kind": "command"}
+    if tool in ("Edit", "MultiEdit"):
+        edits = inp.get("edits") if tool == "MultiEdit" else [inp]
+        diff = [{"old": str(e.get("old_string") or "")[:1200], "new": str(e.get("new_string") or "")[:1200]}
+                for e in (edits or [])[:4] if isinstance(e, dict)]
+        return {"verb": "Edit", "target": rel, "diff": diff, "kind": "edit"}
+    if tool == "Write":
+        return {"verb": "Write", "target": rel, "detail": str(inp.get("content") or "")[:2000], "kind": "write",
+                "new": not (path and Path(path).exists())}
+    if tool == "WebFetch":
+        return {"verb": "Open", "target": _clip(inp.get("url"), 160), "why": _clip(inp.get("prompt"), 120), "kind": "web"}
+    if tool == "WebSearch":
+        return {"verb": "Search the web for", "target": _clip(inp.get("query"), 160), "kind": "web"}
+    detail = json.dumps(inp, indent=1)[:2000] if inp else ""
+    return {"verb": "Use", "target": tool.replace("mcp__", "").replace("__", " → "), "detail": detail, "kind": "tool"}
+
+
+def _public_ask(a):
+    return {k: a[k] for k in ("id", "sid", "tool", "what", "at", "where", "always")}
+
+
+def live_kind(sid):
+    """background / interactive / None, from the last bot list (or a fresh one if the session is new)."""
+    if sid not in LAST_LIVE:
+        LAST_LIVE.update(live_sessions())
+    return (LAST_LIVE.get(sid) or {}).get("kind")
+
+
+def hook_event(data):
+    sid = str(data.get("session_id") or "")
+    ev = str(data.get("hook_event_name") or "")
+    if not UUID_RE.fullmatch(sid) or ev not in HOOK_EVENTS or is_master(data.get("cwd")):
+        return {}
+    now = int(time.time() * 1000)
+    tool, inp = str(data.get("tool_name") or ""), data.get("tool_input")
+    with LIVE_COND:
+        cur = LIVE.setdefault(sid, {"helpers": 0})
+        cur.update(at=now, event=ev, cwd=str(data.get("cwd") or ""))
+        if ev != "PermissionRequest":  # anything else from the bot means a prompt shown in its terminal was answered
+            for k in [k for k, a in ASKS.items() if a["sid"] == sid and a["where"] != "blip"]:
+                ASKS.pop(k)
+        if ev in BUSY_EVENTS:
+            cur["busy"] = True
+            cur.pop("finished", None), cur.pop("error", None)
+        if ev == "UserPromptSubmit":
+            cur["doing"] = "thinking"
+        elif ev == "PreToolUse":
+            cur["doing"] = tool_phrase(tool, inp)
+        elif ev == "SubagentStart":
+            cur["helpers"] += 1
+        elif ev == "SubagentStop":
+            cur["helpers"] = max(0, cur["helpers"] - 1)
+        elif ev in ("Stop", "StopFailure"):
+            cur.update(busy=False, doing="", helpers=0, finished=now, last=_clip(data.get("last_assistant_message"), 240))
+            if ev == "StopFailure":
+                cur["error"] = str(data.get("error") or "unknown")
+        elif ev == "SessionStart":
+            cur.update(busy=False, doing="", helpers=0)
+        elif ev == "SessionEnd":
+            LIVE.pop(sid, None)
+            for k in [k for k, a in ASKS.items() if a["sid"] == sid]:
+                ASKS.pop(k)["_done"].set()
+        elif ev == "Notification" and data.get("notification_type") == "permission_prompt" \
+                and not any(a["sid"] == sid for a in ASKS.values()):
+            ASKS[uuid.uuid4().hex[:12]] = {"id": "", "sid": sid, "tool": "", "at": now, "always": False,
+                                           "where": "terminal" if LAST_LIVE.get(sid, {}).get("kind") == "interactive" else "elsewhere",
+                                           "what": {"verb": "", "target": _clip(data.get("message"), 160), "kind": "tool"},
+                                           "_done": threading.Event()}
+            for k, a in ASKS.items():
+                a["id"] = k
+        _bump()
+    if ev == "PermissionRequest":
+        return hold_ask(sid, tool, inp, data)
+    return {}
+
+
+def hold_ask(sid, tool, inp, data):
+    """Show the request on the page. For a background bot, wait for the answer there (nobody sees its prompt)."""
+    kind = live_kind(sid)
+    hold = kind == "background"
+    suggest = [s for s in (data.get("permission_suggestions") or []) if isinstance(s, dict)]
+    aid = uuid.uuid4().hex[:12]
+    ask = {"id": aid, "sid": sid, "tool": tool, "what": ask_view(tool, inp, data.get("cwd")),
+           "at": int(time.time() * 1000), "where": "blip" if hold else "terminal" if kind == "interactive" else "elsewhere",
+           "always": bool(suggest),
+           "_suggest": suggest, "_done": threading.Event(), "_decision": None}
+    with LIVE_COND:
+        if not hold:  # one terminal ask per bot: the newest
+            for k in [k for k, a in ASKS.items() if a["sid"] == sid and a["where"] != "blip"]:
+                ASKS.pop(k)
+        ASKS[aid] = ask
+        _bump()
+    if not hold:
+        return {}
+    ask["_done"].wait(ASK_HOLD)
+    with LIVE_COND:
+        ASKS.pop(aid, None)
+        _bump()
+    d = ask["_decision"]
+    return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": d}} if d else {}
+
+
+def answer_ask(data):
+    aid = str(data.get("id") or "")
+    choice = data.get("choice")
+    with LIVE_COND:
+        ask = ASKS.get(aid)
+        if not ask:
+            raise ValueError("That question was already answered, or the bot stopped waiting.")
+        if ask["where"] != "blip":
+            raise ValueError("This bot is open in a terminal: answer it there." if ask["where"] == "terminal"
+                             else "Blip can't answer this one: it isn't running in the background. Open it in a terminal.")
+        if choice == "allow":
+            ask["_decision"] = {"behavior": "allow"}
+        elif choice == "always":
+            ask["_decision"] = {"behavior": "allow", **({"updatedPermissions": ask["_suggest"]} if ask["_suggest"] else {})}
+        elif choice == "deny":
+            msg = str(data.get("message") or "").strip()
+            ask["_decision"] = {"behavior": "deny", "message": msg[:4000] or "The user said no (from the Blip dashboard)."}
+        else:
+            raise ValueError("Answer allow, always or deny")
+        ASKS.pop(aid)
+        ask["_done"].set()
+        _bump()
+    return {"allow": "Allowed", "always": "Allowed, and it won't ask again for this", "deny": "Told it no"}[choice]
+
+
+def release_asks(sid):
+    """Stop holding a bot's asks without answering, so its own prompt shows (e.g. when you open its terminal)."""
+    with LIVE_COND:
+        for k in [k for k, a in ASKS.items() if a["sid"] == sid]:
+            ASKS.pop(k)["_done"].set()
+        _bump()
+
+
+def held_ask(sid):
+    with LIVE_COND:
+        return next((a for a in ASKS.values() if a["sid"] == sid and a["where"] == "blip"), None)
+
+
+def apply_live(bots_by_id, live):
+    """Fold what the hooks said into the bot list: activity, asks, and a fresher state than `claude agents`."""
+    now = int(time.time() * 1000)
+    with LIVE_COND:
+        LAST_LIVE.clear()
+        LAST_LIVE.update(live)
+        for sid, cur in list(LIVE.items()):
+            if now - cur["at"] > 6 * 3600 * 1000:
+                LIVE.pop(sid)
+                continue
+            b = bots_by_id.get(sid)
+            if not b:
+                continue
+            b["now"] = {k: cur.get(k) for k in ("doing", "helpers", "finished", "last", "error", "at")}
+            if b["state"] == "working" and cur.get("busy") is False and now - cur["at"] < 120000:
+                b["state"] = "done" if (b.get("live") or {}).get("kind") == "background" else "awake"
+            elif cur.get("busy") and now - cur["at"] < 120000 and (b.get("live") or b["state"] == "sleeping"):
+                b["state"] = "working"
+        for a in ASKS.values():
+            if now - a["at"] > 3600 * 1000 and a["where"] != "blip":
+                continue
+            b = bots_by_id.get(a["sid"])
+            if b:
+                b["state"] = "needs-you"
+                b["ask"] = _public_ask(a)
+
+
+def hooks_file():
+    return CLAUDE_HOME / "settings.json"
+
+
+def _settings_strict(f):
+    """The user's settings, or None if the file can't be read as a JSON object (then Blip leaves it alone)."""
+    if not f.exists():
+        return {}
+    try:
+        s = json.loads(f.read_text())
+    except (OSError, ValueError):
+        return None
+    return s if isinstance(s, dict) else None
+
+
+def hook_command():
+    return f"{shlex.quote(sys.executable)} {shlex.quote(str(HOOK_SCRIPT))} {PORT}"
+
+
+def _ours(h):
+    c = str((h or {}).get("command") or "") if isinstance(h, dict) else ""
+    return "hook.py" in c and "blip" in c.lower()
+
+
+def hooks_status():
+    f = hooks_file()
+    s = _settings_strict(f)
+    hooks = (s or {}).get("hooks") or {}
+    hooks = hooks if isinstance(hooks, dict) else {}
+    have = {ev for ev, groups in hooks.items() if isinstance(groups, list)
+            for g in groups if isinstance(g, dict) for h in (g.get("hooks") or []) if _ours(h)}
+    with LIVE_COND:
+        seen = max((c["at"] for c in LIVE.values()), default=0)
+    return {"on": have >= set(HOOK_EVENTS), "partial": bool(have) and not have >= set(HOOK_EVENTS),
+            "file": shorten(str(f)), "broken": s is None, "disabled": bool((s or {}).get("disableAllHooks")),
+            "seen": seen, "events": HOOK_EVENTS}
+
+
+def _strip_ours(s):
+    hooks = s.get("hooks") if isinstance(s.get("hooks"), dict) else {}
+    for ev in list(hooks):
+        groups = hooks[ev] if isinstance(hooks[ev], list) else []
+        keep = []
+        for g in groups:
+            if isinstance(g, dict) and isinstance(g.get("hooks"), list):
+                g = {**g, "hooks": [h for h in g["hooks"] if not _ours(h)]}
+                if not g["hooks"]:
+                    continue
+            keep.append(g)
+        if keep:
+            hooks[ev] = keep
+        else:
+            hooks.pop(ev)
+    if hooks:
+        s["hooks"] = hooks
+    else:
+        s.pop("hooks", None)
+    return s
+
+
+def hooks_set(on):
+    f = hooks_file()
+    s = _settings_strict(f)
+    if s is None:
+        raise ValueError(f"{shorten(str(f))} isn't valid JSON, so Blip won't touch it. Fix it first.")
+    backup = f.with_name("settings.json.blip-backup")
+    if f.exists() and not backup.exists():
+        shutil.copy2(f, backup)
+    s = _strip_ours(s)
+    if on:
+        hooks = s.setdefault("hooks", {})
+        cmd = hook_command()
+        for ev in HOOK_EVENTS:
+            h = {"type": "command", "command": cmd, "timeout": 600} if ev == "PermissionRequest" else \
+                {"type": "command", "command": cmd, "async": True, "timeout": 10}
+            hooks.setdefault(ev, []).append({"hooks": [h]})
+    write_json(f, s)
+    return "Live updates on. New and resumed bots report to Blip." if on else "Live updates off."
+
+
 # ---------- HTTP ----------
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -1670,6 +1995,10 @@ class Handler(BaseHTTPRequestHandler):
             if key != "master" and not any(p["id"] == key for p in cfg["projects"]):
                 return self._send(404, {"error": "unknown project"})
             return self._send(200, lead_view(key, cfg))
+        if url.path == "/api/hooks":
+            return self._send(200, hooks_status())
+        if url.path == "/api/live":
+            return self._stream()
         if url.path == "/api/suggest":
             return self._send(200, {"suggestions": suggestions(load_config())})
         if url.path in ("/api/context", "/api/context-file", "/api/knows", "/api/memory"):
@@ -1690,6 +2019,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"messages": msgs, "version": version})
         self._send(404, {"error": "not found"})
 
+    def _stream(self):
+        """Server-sent events: one line each time the hooks change something, so the page reloads at once."""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        ver = None
+        try:
+            while True:
+                with LIVE_COND:
+                    LIVE_COND.wait_for(lambda: LIVE_VER[0] != ver, timeout=20)
+                    changed, ver = LIVE_VER[0] != ver, LIVE_VER[0]
+                self.wfile.write(f"data: {ver}\n\n".encode() if changed else b": still here\n\n")
+                self.wfile.flush()
+        except OSError:
+            return
+
     def do_POST(self):
         # The custom header plus the localhost check stop other websites from triggering actions.
         if not self._local_host() or self.headers.get("X-Blip") != "1":
@@ -1700,6 +2046,8 @@ class Handler(BaseHTTPRequestHandler):
                 name = unquote(self.headers.get("X-Filename") or "file")
                 return self._send(200, {"ok": True, "output": save_upload(self.headers.get("X-Project"), name, length, self.rfile)})
             data = json.loads(self.rfile.read(length) or "{}")
+            if self.path == "/api/hook":  # from hook.py; a permission request waits here for its answer
+                return self._send(200, {"ok": True, "output": hook_event(data) if isinstance(data, dict) else {}})
             self._send(200, {"ok": True, "output": act(self.path.removeprefix("/api/"), data)})
         except Exception as e:  # report every failure to the page
             self._send(400, {"ok": False, "error": str(e)})
@@ -1711,6 +2059,7 @@ def main():
         print("Warning: the `claude` command was not found. Install Claude Code first: https://claude.com/claude-code")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server.daemon_threads = True  # event streams and held asks must not keep Blip from quitting
     except OSError:
         print(f"Blip is already running at {url}")
         if "--open" in sys.argv:

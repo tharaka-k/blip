@@ -494,6 +494,53 @@ try {
     await post("flow-delete", { id: fid });
   });
 
+  await check("live: switch on, see what bots do, answer asks from the tray and the chat", async () => {
+    const S_BUSY = "55555555-5555-4555-8555-555555555555", S_SUB = "22222222-2222-4222-8222-222222222222";
+    const hook = (ev, sid, extra = {}) => fetch(URL + "api/hook", { method: "POST", headers: { "X-Blip": "1" },
+      body: JSON.stringify({ hook_event_name: ev, session_id: sid, cwd: home, ...extra }) }).then(r => r.json());
+    setState({ agents: [{ sessionId: S_SUB, kind: "interactive", status: "busy", pid: 4242, cwd: home },
+                        { sessionId: S_BUSY, id: "bg-busy", kind: "background", status: "busy", cwd: home }] });
+    await go("#/p/other");
+    await page.click("#liveChip");
+    await page.click("[data-liveset='1']");
+    await until(async () => (await page.locator("#liveChip").getAttribute("class")).includes("on"), "Live not on");
+    const settings = JSON.parse(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8"));
+    assert(settings.hooks.PermissionRequest, "no hook in settings.json");
+    await page.keyboard.press("Escape");
+    // a working bot says what it's doing, and the page updates without waiting for the next poll
+    await hook("PreToolUse", S_BUSY, { tool_name: "Edit", tool_input: { file_path: home + "/main.py" } });
+    await until(async () => (await page.locator(`.card[data-id="${S_BUSY}"] .cnow`).textContent().catch(() => "")) === "editing main.py", "activity line not shown", 2500);
+    // a background bot's ask waits for the answer from the tray
+    const held = hook("PermissionRequest", S_BUSY, { tool_name: "Bash", tool_input: { command: "make deploy" } });
+    await until(() => page.locator("#asks .askc").count(), "ask not in the tray");
+    assert((await page.locator("#asks").innerText()).includes("make deploy"), "the tray doesn't show the command");
+    assert((await page.title()).startsWith("(1)"), "tab title has no count");
+    await page.locator("#asks [data-askans=allow]").click();
+    const res = await held;
+    assert(res.output.hookSpecificOutput.decision.behavior === "allow", "hook got " + JSON.stringify(res));
+    await until(async () => (await page.locator("#asks .askc").count()) === 0, "ask still in the tray");
+    // a reply in the chat answers an ask with "no, do this instead"
+    const held2 = hook("PermissionRequest", S_BUSY, { tool_name: "Write", tool_input: { file_path: home + "/a.txt", content: "hello" } });
+    await until(() => page.locator("#asks .askc").count(), "second ask not shown");
+    await page.locator("#asks [data-askopen]").first().click();
+    await until(() => page.locator("#dAsk:not([hidden])").count(), "drawer has no ask");
+    assert((await page.locator("#dAsk").innerText()).includes("hello"), "the drawer doesn't show what it will write");
+    await page.fill("#sendText", "Write b.txt instead");
+    await page.click("#send button[type=submit]");
+    const res2 = await held2;
+    assert(res2.output.hookSpecificOutput.decision.message === "Write b.txt instead", "hook got " + JSON.stringify(res2));
+    await page.keyboard.press("Escape");
+    // a terminal bot's ask points to its terminal
+    await hook("PermissionRequest", S_SUB, { tool_name: "Bash", tool_input: { command: "ls" } });
+    await until(() => page.locator("#asks [data-askterm]").count(), "terminal ask not shown");
+    for (const sid of [S_BUSY, S_SUB]) await hook("SessionEnd", sid);
+    await page.click("#liveChip");
+    await page.click("[data-liveset='0']");
+    await until(async () => !(await page.locator("#liveChip").getAttribute("class")).includes(" on"), "Live still on");
+    assert(!JSON.parse(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8")).hooks, "hooks left in settings.json");
+    await page.keyboard.press("Escape");
+  });
+
   await check("phone-size screen has no sideways scrolling", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const h of ["#/", "#/p/physics", "#/p/other"]) {

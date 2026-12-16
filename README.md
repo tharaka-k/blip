@@ -14,6 +14,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 - **Chat:** click a bot to read the conversation and send the next message, or open it in a terminal. The 🗑 button deletes a bot for good: its chat history and everything Claude Code keeps for it on your computer (files it made in your project stay). Blip asks first, and won't delete a bot that is working, open in a terminal or in a running workflow; from a workflow that isn't running it is taken out, with its arrows.
 - **Ask Blip:** a white master bot on its own page. It can read every bot and every project folder, so you can ask "which bot made that PDF?" or "what needs me?". It also suggests jobs: tell a bot something, stop a bot, or start a new one. Each suggestion is a button, and nothing happens until you click it.
 - **Workflows:** connect your bots on a canvas so they pass work to each other. Drag a project's bots in, draw arrows from **Start** to the first bot, between bots (loops are fine, like Coder ⇄ Tester) and from the bot that decides "done" to **🏁 Goal**. Start from a template (Coder ⇄ Tester, Coder ⇄ Reviewer, Planner → Coder ⇄ Tester, Writer ⇄ Editor) or build it yourself. Click an arrow to add context or instructions that travel with each hand-off (or links from the project's Context), a condition ("only if the reply contains FAIL"), or ✋ to check that hand-off yourself; it also shows everything that went through it. Press **Run**: each reply goes along its arrows until the deciding bot writes APPROVED, or a hand-off limit is reached. You can check each hand-off before it is sent.
+- **Live:** press the **Live** chip at the top and bots report to Blip the moment something happens, through Claude Code hooks. A working bot shows what it's doing under its name ("editing server.py"), with a dot circling it for each helper it started. When a bot asks for permission, the ask pops up in a tray at the bottom right with **Allow**, **Always** and **No**; open it to see the full command or the change it wants to make, or type what it should do instead. Blip can answer background bots; a bot open in a terminal is asking there, so the tray takes you to that window. Turn on 🔔 alerts to get a desktop notification when a bot needs you or finishes while Blip is in the background. The tab title shows how many asks are waiting.
 - **Map:** one picture of how everything connects: Blip at the top, each project's lead bot under it, and each lead's bots under that. Click any of them.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
@@ -78,6 +79,8 @@ Your projects, bot names and session moves are stored in `~/.config/blip/config.
 | Send (chat) | `claude --bg --resume <session> -- <message>` |
 | Terminal | `claude attach <id>` or `claude --resume <session>` in a new terminal window |
 | Stop / Logs | `claude stop <id>` / `claude logs <id>` |
+| Live | Adds a hook (`hook.py`) to `~/.claude/settings.json` for each event Blip uses, and removes only its own entries when you turn it off. A copy of the file is kept first as `settings.json.blip-backup`. |
+| Allow / No | The answer to the bot's `PermissionRequest` hook, which waits for it (up to about 10 minutes, then Claude Code asks as usual) |
 | Ask Blip | `claude -p` in `~/.config/blip/master`, with only the Read, Grep and Glob tools, no MCP servers, and read access to the session files and project folders. Before each question Blip writes a fresh `bots.md` list there. |
 
 ## Security
@@ -86,11 +89,13 @@ Your projects, bot names and session moves are stored in `~/.config/blip/config.
 - Actions need a special request header and a `localhost` address, so other websites you visit can't trigger them.
 - Quick links can only open web addresses or files inside your project folders.
 - The master bot can only read. It can't run commands, edit files or use MCP servers (so it never sees trading or other connected tools). Its suggestions run only when you click them.
+- With Live on, every Claude Code session on your computer sends its events (tool names, commands, file paths) to Blip on `127.0.0.1`. Nothing leaves your computer, and Blip keeps them only in memory. If Blip isn't running, the hook exits at once and the session carries on.
 - Don't change it to listen on `0.0.0.0`. Anyone who can reach the page could start Claude sessions on your computer.
 
 ## Limits
 
 - A session that is open in a terminal window can't take messages from the dashboard. Type in its terminal.
+- Live updates reach bots started or resumed after you turn Live on. Blip can answer permission asks of background bots only; opening a bot's terminal hands its ask back to that terminal.
 - A bot that is still working can't take a new message until it's done. Open it in a terminal instead.
 - Opening sessions in a terminal is supported for GNOME Terminal, Konsole, Xfce Terminal, kitty, Alacritty, xterm, macOS Terminal and Windows `cmd`.
 

@@ -986,3 +986,179 @@ class Context(Base):
         self.assertEqual(k["changed"], [{"path": p + "/paper.md", "times": 1, "where": "inside"}])
         self.assertEqual((k["commands"], k["web"], k["tokens"]), (1, 1, 1025))
         self.assertEqual(W.get("/api/knows?id=../../x")[0], 404)
+
+
+# ---------------------------------------------------------------- live updates (Claude Code hooks)
+class Live(Base):
+    SIDS = (S_PHYS, S_SUB, S_WAIT, S_BUSY, S_NIGHT)
+
+    def tearDown(self):
+        for sid in self.SIDS:  # forget what the hooks said, so other tests see plain states
+            self.hook("SessionEnd", sid)
+
+    def hook(self, event, sid, **kw):
+        code, res = W.request("POST", "/api/hook", {"hook_event_name": event, "session_id": sid, "cwd": str(W.misc), **kw})
+        self.assertEqual(code, 200, res)
+        return res["output"]
+
+    def ask_in_thread(self, sid, **kw):
+        box = {}
+        t = threading.Thread(target=lambda: box.update(out=self.hook("PermissionRequest", sid, **kw)))
+        t.start()
+        for _ in range(100):
+            ask = W.bots()[sid].get("ask")
+            if ask:
+                return t, box, ask
+            time.sleep(0.05)
+        self.fail("the ask never showed up")
+
+    def test_tool_use_shows_what_it_is_doing(self):
+        self.hook("PreToolUse", S_BUSY, tool_name="Edit", tool_input={"file_path": str(W.misc / "printer.py")})
+        b = W.bots()[S_BUSY]
+        self.assertEqual(b["state"], "working")
+        self.assertEqual(b["now"]["doing"], "editing printer.py")
+        self.hook("PreToolUse", S_BUSY, tool_name="Bash", tool_input={"command": "npm test\nsecond line"})
+        self.assertEqual(W.bots()[S_BUSY]["now"]["doing"], "running npm test")
+        self.hook("Stop", S_BUSY, last_assistant_message="All fixed.")
+        b = W.bots()[S_BUSY]
+        self.assertEqual(b["state"], "done")  # background and finished
+        self.assertEqual(b["now"]["last"], "All fixed.")
+        self.assertTrue(b["now"]["finished"])
+
+    def test_helpers_are_counted(self):
+        self.hook("SubagentStart", S_WAIT)
+        self.hook("SubagentStart", S_WAIT)
+        self.hook("SubagentStop", S_WAIT)
+        self.assertEqual(W.bots()[S_WAIT]["now"]["helpers"], 1)
+
+    def test_ignores_bad_ids_unknown_events_and_lead_bots(self):
+        self.assertEqual(self.hook("PreToolUse", "not-a-session"), {})
+        self.assertEqual(self.hook("Whatever", S_WAIT), {})
+        self.hook("PreToolUse", S_WAIT, tool_name="Read", cwd=str(W.blip_home / "master"))
+        self.assertNotIn("now", W.bots()[S_WAIT])
+
+    def test_hook_needs_the_header(self):
+        code, _ = W.request("POST", "/api/hook", {"hook_event_name": "Stop", "session_id": S_WAIT}, headers={"X-Blip": "0"})
+        self.assertEqual(code, 403)
+
+    def test_background_ask_waits_for_allow(self):
+        t, box, ask = self.ask_in_thread(S_BUSY, tool_name="Bash", tool_input={"command": "rm -rf build", "description": "Clean"})
+        self.assertEqual(ask["where"], "blip")
+        self.assertEqual(ask["what"]["verb"], "Run")
+        self.assertEqual(ask["what"]["target"], "rm -rf build")
+        self.assertEqual(W.bots()[S_BUSY]["state"], "needs-you")
+        self.assertTrue(t.is_alive())  # still waiting for the answer
+        self.ok("ask-answer", {"id": ask["id"], "choice": "allow"})
+        t.join(5)
+        self.assertEqual(box["out"]["hookSpecificOutput"]["decision"], {"behavior": "allow"})
+        self.assertNotIn("ask", W.bots()[S_BUSY])
+        self.fails("ask-answer", {"id": ask["id"], "choice": "allow"}, "already answered")
+
+    def test_always_passes_the_suggested_rules(self):
+        rule = {"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "npm test"}], "behavior": "allow",
+                "destination": "localSettings"}
+        t, box, ask = self.ask_in_thread(S_BUSY, tool_name="Bash", tool_input={"command": "npm test"}, permission_suggestions=[rule])
+        self.assertTrue(ask["always"])
+        self.ok("ask-answer", {"id": ask["id"], "choice": "always"})
+        t.join(5)
+        self.assertEqual(box["out"]["hookSpecificOutput"]["decision"], {"behavior": "allow", "updatedPermissions": [rule]})
+
+    def test_a_reply_answers_the_ask_with_no(self):
+        t, box, ask = self.ask_in_thread(S_BUSY, tool_name="Write", tool_input={"file_path": str(W.misc / "x.txt"), "content": "hi"})
+        self.assertEqual(ask["what"]["target"], "x.txt")
+        self.assertTrue(ask["what"]["new"])
+        W.clear_calls()
+        self.assertIn("answer", self.ok("message", {"sessionId": S_BUSY, "text": "Use y.txt instead"}))
+        t.join(5)
+        self.assertEqual(box["out"]["hookSpecificOutput"]["decision"], {"behavior": "deny", "message": "Use y.txt instead"})
+        self.assertEqual(W.actions(), [])  # no stop or resume: the waiting bot just got its answer
+
+    def test_edit_ask_shows_the_change(self):
+        t, box, ask = self.ask_in_thread(S_BUSY, tool_name="Edit", tool_input={
+            "file_path": str(W.misc / "a.py"), "old_string": "x = 1", "new_string": "x = 2"})
+        self.assertEqual(ask["what"]["diff"], [{"old": "x = 1", "new": "x = 2"}])
+        self.ok("ask-answer", {"id": ask["id"], "choice": "deny"})
+        t.join(5)
+        self.assertEqual(box["out"]["hookSpecificOutput"]["decision"]["behavior"], "deny")
+
+    def test_terminal_bot_ask_is_only_shown(self):
+        out = self.hook("PermissionRequest", S_SUB, tool_name="Bash", tool_input={"command": "make"})
+        self.assertEqual(out, {})  # its own prompt shows in its terminal at once
+        ask = W.bots()[S_SUB]["ask"]
+        self.assertEqual(ask["where"], "terminal")
+        self.fails("ask-answer", {"id": ask["id"], "choice": "allow"}, "terminal")
+        self.hook("PostToolUse", S_SUB, tool_name="Bash")  # answered there
+        self.assertNotIn("ask", W.bots()[S_SUB])
+
+    def test_opening_the_terminal_lets_go_of_the_ask(self):
+        t, box, ask = self.ask_in_thread(S_BUSY, tool_name="Bash", tool_input={"command": "make"})
+        self.ok("terminal", {"sessionId": S_BUSY})
+        t.join(5)
+        self.assertEqual(box["out"], {})  # no answer: Claude Code asks in the terminal as usual
+
+    def test_live_stream_says_when_something_changed(self):
+        conn = http.client.HTTPConnection("127.0.0.1", W.port, timeout=5)
+        conn.request("GET", "/api/live", headers={"Host": "localhost"})
+        r = conn.getresponse()
+        self.assertEqual(r.getheader("Content-Type"), "text/event-stream")
+        first = r.fp.readline()
+        self.assertTrue(first.startswith(b"data: "))
+        r.fp.readline()
+        self.hook("PreToolUse", S_WAIT, tool_name="Read")
+        self.assertTrue(r.fp.readline().startswith(b"data: "))
+        r.close()
+        conn.close()
+
+    def test_hook_script_end_to_end(self):
+        import subprocess, sys
+        script = Path(__file__).resolve().parent.parent / "hook.py"
+        ev = {"hook_event_name": "PermissionRequest", "session_id": S_BUSY, "cwd": str(W.misc),
+              "tool_name": "Bash", "tool_input": {"command": "ls"}}
+        p = subprocess.Popen([sys.executable, str(script), str(W.port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        p.stdin.write(json.dumps(ev)); p.stdin.close()
+        for _ in range(100):
+            ask = W.bots()[S_BUSY].get("ask")
+            if ask:
+                break
+            time.sleep(0.05)
+        self.ok("ask-answer", {"id": ask["id"], "choice": "allow"})
+        self.assertEqual(json.loads(p.stdout.read())["hookSpecificOutput"]["decision"], {"behavior": "allow"})
+        p.stdout.close()
+        p.wait(5)
+        # Blip not running: quiet, no output, success.
+        q = subprocess.run([sys.executable, str(script), "1"], input=json.dumps({**ev, "hook_event_name": "Stop"}),
+                           capture_output=True, text=True, timeout=10)
+        self.assertEqual((q.returncode, q.stdout), (0, ""))
+
+
+class LiveSwitch(Base):
+    def settings(self):
+        return W.home / ".claude" / "settings.json"
+
+    def test_on_and_off_keep_everything_else(self):
+        mine = {"type": "command", "command": "~/bin/notify.sh"}
+        self.settings().parent.mkdir(parents=True, exist_ok=True)
+        self.settings().write_text(json.dumps({"model": "opus", "hooks": {"Stop": [{"hooks": [mine]}]}}))
+        self.assertFalse(W.get("/api/hooks")[1]["on"])
+        self.ok("live-set", {"on": True})
+        s = json.loads(self.settings().read_text())
+        self.assertEqual(s["model"], "opus")
+        self.assertTrue(W.get("/api/hooks")[1]["on"])
+        self.assertIn(mine, [h for g in s["hooks"]["Stop"] for h in g["hooks"]])
+        ours = [h for g in s["hooks"]["PreToolUse"] for h in g["hooks"]]
+        self.assertTrue(ours[0]["async"])
+        self.assertIn("hook.py", ours[0]["command"])
+        perm = s["hooks"]["PermissionRequest"][0]["hooks"][0]
+        self.assertNotIn("async", perm)
+        self.ok("live-set", {"on": True})  # twice: still one entry each
+        self.assertEqual(len(json.loads(self.settings().read_text())["hooks"]["PreToolUse"]), 1)
+        self.assertTrue((self.settings().parent / "settings.json.blip-backup").exists())
+        self.ok("live-set", {"on": False})
+        self.assertEqual(json.loads(self.settings().read_text()), {"model": "opus", "hooks": {"Stop": [{"hooks": [mine]}]}})
+
+    def test_broken_settings_are_left_alone(self):
+        self.settings().parent.mkdir(parents=True, exist_ok=True)
+        self.settings().write_text("{ not json")
+        self.fails("live-set", {"on": True}, "isn't valid JSON")
+        self.assertEqual(self.settings().read_text(), "{ not json")
+        self.assertTrue(W.get("/api/hooks")[1]["broken"])
