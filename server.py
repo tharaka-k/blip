@@ -112,6 +112,7 @@ class SessionFile:
         self.offset, self.ino, self.partial, self.head = 0, None, b"", b""
         self.titles, self.cwd, self.first_user, self.last_user, self.last_reply = {}, None, None, None, None
         self.turns, self.msgs, self.mtime = 0, [], 0
+        self.ctx, self.model = 0, ""
 
     def refresh(self):
         with self.lock:
@@ -156,7 +157,12 @@ class SessionFile:
             self.titles.setdefault("summary", d.get("summary"))
         elif t in ("user", "assistant") and not d.get("isSidechain"):
             self.cwd = self.cwd or d.get("cwd")
-            text = _text_of((d.get("message") or {}).get("content"))
+            m = d.get("message") or {}
+            if t == "assistant" and isinstance(m.get("usage"), dict) and m.get("model") != "<synthetic>":
+                u = m["usage"]  # what the model saw on this turn: how full its memory window is
+                self.ctx = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+                self.model = str(m.get("model") or self.model)
+            text = _text_of(m.get("content"))
             if _is_noise(text):
                 return
             if t == "user":
@@ -179,7 +185,13 @@ class SessionFile:
                  or self.titles.get("summary") or self.first_user.splitlines()[0])
         return {"sessionId": self.path.stem, "title": title.strip()[:80], "cwd": self.cwd or "",
                 "updated": int(self.mtime * 1000), "turns": self.turns,
-                "lastPrompt": (self.last_user or "")[:300], "lastReply": (self.last_reply or "")[:400]}
+                "lastPrompt": (self.last_user or "")[:300], "lastReply": (self.last_reply or "")[:400],
+                "model": self.model, "ctx": self.ctx, "window": context_window(self.model, self.ctx)}
+
+
+def context_window(model, used=0):
+    """Tokens a model can hold at once: 1M for the long-context variants ("[1m]"), else 200k."""
+    return 1_000_000 if "[1m]" in (model or "") or used > 200_000 else 200_000
 
 
 _files = {}  # transcript path -> SessionFile
@@ -1028,6 +1040,12 @@ def delete_bot(sid, bot, live, cwd, remove_from_flows=False):
             f.unlink(missing_ok=True)
         else:
             shutil.rmtree(f, ignore_errors=True)
+    for folder in {f.parent for f in files if f.parent.parent == SESSIONS_DIR}:
+        for empty in (folder / "memory", folder):  # it was this folder's only bot: nothing left to keep
+            try:
+                empty.rmdir()
+            except OSError:
+                pass
     lines = drop_from_history(sid)
     with _config_lock:
         cfg = load_config()
@@ -1050,7 +1068,23 @@ def slugify(name, taken):
 SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share"}
 CONTEXT_ACTIONS = {"context-note", "memory-forget", "reach-save"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
-BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete"}
+BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete", "fork", "block-ok"}
+RUN_MODES = {"auto", "manual", "acceptEdits", "plan"}  # never bypassPermissions from a web page
+RUN_MODELS = {"opus", "sonnet", "haiku", "fable"}
+
+
+def run_options(data):
+    """--permission-mode / --model for a new bot, from short lists only."""
+    out, mode, model = [], data.get("mode") or "", data.get("model") or ""
+    if mode:
+        if mode not in RUN_MODES:
+            raise ValueError("Unknown permission mode")
+        out += ["--permission-mode", mode]
+    if model:
+        if model not in RUN_MODELS:
+            raise ValueError("Unknown model")
+        out += ["--model", model]
+    return out
 
 
 def act(action, data):
@@ -1179,7 +1213,7 @@ def _act(action, data):
         task = (data.get("task") or "").strip()
         if not task:
             raise ValueError("Write a task for the new bot")
-        cmd = [CLAUDE, "--bg"]
+        cmd = [CLAUDE, "--bg", *run_options(data)]
         if (data.get("name") or "").strip():
             cmd += ["-n", data["name"].strip()]
         extra = shared_context(cwd) if data.get("shareContext", True) else ""
@@ -1194,6 +1228,20 @@ def _act(action, data):
         raise ValueError("Session not found")
     live = bot.get("live") or {}
     cwd = safe_dir(bot.get("cwd") or "~")
+
+    if action == "block-ok":
+        return dismiss_block(sid)
+
+    if action == "fork":  # "try another way": a copy of the conversation that goes on in the background
+        text = (data.get("text") or "").strip()
+        if not text:
+            raise ValueError("Tell the copy what to do differently")
+        if not any(SESSIONS_DIR.glob(f"*/{sid}.jsonl")):
+            raise ValueError("This bot has no conversation to copy yet")
+        name = (bot.get("botName") or bot_name(sid)) + " (another way)"
+        extra = shared_context(cwd)
+        return run([CLAUDE, "--bg", "--resume", sid, "--fork-session", "-n", name, *run_options(data),
+                    *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
 
     if action == "delete":
         return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")))
@@ -1653,7 +1701,7 @@ def save_upload(project_id, filename, length, stream):
 # event stream), show what a bot is doing right now, and turn permission prompts into asks on the page:
 # a background bot's ask is held until you answer it in Blip; a terminal bot's ask is only shown.
 HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "Notification",
-               "Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionEnd", "PermissionRequest"]
+               "Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionEnd", "PermissionDenied", "PermissionRequest"]
 HOOK_SCRIPT = HERE / "hook.py"
 ASK_HOLD = float(os.environ.get("BLIP_ASK_HOLD", "590"))  # under the hook's 600 s limit, then Claude Code asks as usual
 LIVE_COND = threading.Condition()
@@ -1752,6 +1800,8 @@ def hook_event(data):
     with LIVE_COND:
         cur = LIVE.setdefault(sid, {"helpers": 0})
         cur.update(at=now, event=ev, cwd=str(data.get("cwd") or ""))
+        if data.get("permission_mode"):
+            cur["mode"] = str(data["permission_mode"])
         if ev != "PermissionRequest":  # anything else from the bot means a prompt shown in its terminal was answered
             for k in [k for k, a in ASKS.items() if a["sid"] == sid and a["where"] != "blip"]:
                 ASKS.pop(k)
@@ -1760,6 +1810,9 @@ def hook_event(data):
             cur.pop("finished", None), cur.pop("error", None)
         if ev == "UserPromptSubmit":
             cur["doing"] = "thinking"
+            cur.pop("blocked", None)
+        elif ev == "PermissionDenied":  # auto mode said no by itself: show what, and why
+            cur["blocked"] = {**ask_view(tool, inp, data.get("cwd")), "reason": _clip(data.get("reason"), 240), "at": now}
         elif ev == "PreToolUse":
             cur["doing"] = tool_phrase(tool, inp)
         elif ev == "SubagentStart":
@@ -1816,6 +1869,13 @@ def hold_ask(sid, tool, inp, data):
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": d}} if d else {}
 
 
+def dismiss_block(sid):
+    with LIVE_COND:
+        (LIVE.get(sid) or {}).pop("blocked", None)
+        _bump()
+    return "OK"
+
+
 def answer_ask(data):
     aid = str(data.get("id") or "")
     choice = data.get("choice")
@@ -1867,7 +1927,7 @@ def apply_live(bots_by_id, live):
             b = bots_by_id.get(sid)
             if not b:
                 continue
-            b["now"] = {k: cur.get(k) for k in ("doing", "helpers", "finished", "last", "error", "at")}
+            b["now"] = {k: cur[k] for k in ("doing", "helpers", "finished", "last", "error", "at", "mode", "blocked") if cur.get(k) is not None}
             if b["state"] == "working" and cur.get("busy") is False and now - cur["at"] < 120000:
                 b["state"] = "done" if (b.get("live") or {}).get("kind") == "background" else "awake"
             elif cur.get("busy") and now - cur["at"] < 120000 and (b.get("live") or b["state"] == "sleeping"):

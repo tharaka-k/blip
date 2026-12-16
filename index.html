@@ -824,7 +824,10 @@
   #dConfirm[hidden] { display: none; }
   #dConfirm .grow { flex: 1; min-width: 0; display: grid; gap: 2px; } #dConfirm small { color: #f3c2cc; font-size: .78rem; }
   .btn.danger { background: #f43f5e; color: #fff; border-color: transparent; }
-  #drawer .head { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  #drawer .head > div:nth-child(2) { min-width: 120px !important; }
+  #drawer .head .btn { padding: 8px 11px; }
+  #drawer .head select { max-width: 150px; }
+  #drawer .head { display: flex; gap: 8px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #dName { cursor: text; }
   #dName:hover::after { content: " ✎"; color: var(--muted); font-weight: 400; }
   #dProject { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 9px; }
@@ -880,6 +883,12 @@
   #dAsk .dah { font-weight: 700; } #dAsk .dah small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
   #dAsk pre { margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .35); font: .8rem/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
   #dAsk pre.old { color: #fda4af; border-left: 3px solid #f43f5e; } #dAsk pre.new { color: #bbf7d0; border-left: 3px solid var(--done); }
+  .cnow.bad { color: #fb7185; } .cnow.mem { color: #f9a8d4; }
+  .chipsel { width: auto; padding: 6px 10px; font-size: .82rem; border-radius: 999px; }
+  .chipsel.warn { border-color: rgba(251, 191, 36, .6); }
+  #dAsk.blocked { background: rgba(244, 63, 94, .08); border-color: rgba(244, 63, 94, .45); }
+  #send.forking textarea { border-color: rgba(34, 211, 238, .6); box-shadow: 0 0 0 3px rgba(34, 211, 238, .12); }
+  #dFork.on { background: rgba(34, 211, 238, .18); border-color: rgba(34, 211, 238, .6); }
   #livePop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
   .lp-card { width: min(440px, 100%); border-radius: 22px; padding: 18px 20px 20px; background: color-mix(in srgb, var(--solid) 97%, transparent);
              border: 1px solid rgba(52, 211, 153, .35); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px var(--done); animation: pop .25s ease both; display: grid; gap: 14px; }
@@ -975,6 +984,11 @@
         <input type="file" id="taskFileInput" multiple hidden>
         <input class="field" id="name" placeholder="Bot name (optional)" style="width:190px">
         <select class="field" id="newProject" hidden></select>
+        <select class="field chipsel" id="newMode" title="How careful it is: what it may do without asking you">
+          <option value="">Your usual mode</option><option value="manual">✋ Ask me first</option><option value="auto">⚡ Auto: it decides what's safe</option>
+          <option value="acceptEdits">✏️ Edits OK, ask for the rest</option><option value="plan">🗺 Plan only, change nothing</option></select>
+        <select class="field chipsel" id="newModel" title="Which model it uses">
+          <option value="">Usual model</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (quick)</option><option value="fable">Fable</option></select>
         <span id="shareChip"></span>
         <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
       </div>
@@ -1020,7 +1034,8 @@
       <div class="meta" id="dMeta"></div>
     </div>
     <select id="dProject" title="Move to project"></select>
-    <button class="btn" id="dTerm">Open in terminal</button>
+    <button class="btn" id="dTerm" title="Open this bot in a terminal window">⌨ Terminal</button>
+    <button class="btn" id="dFork" title="Try another way: a copy of this chat that goes a different way. This one stays as it is.">⑂</button>
     <button class="btn" id="dKnow" title="What this bot knows: notes it read, files it looked at and changed">🧠</button>
     <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
     <button class="btn" id="dClose">✕</button>
@@ -2015,6 +2030,9 @@ function blockRule(t) {
 }
 
 const plain = t => t.replace(/```[\s\S]*?```/g, " ").replace(/\|?\s*:?-{2,}:?\s*/g, " ").replace(/[*`#>|]+/g, " ").replace(/\s+/g, " ").trim();
+const memPct = b => b.ctx ? Math.min(100, Math.round(b.ctx / (b.window || 200000) * 100)) : 0;
+const MODES = { auto: "auto mode", default: "asks first", manual: "asks first", acceptEdits: "edits OK", plan: "plan only", dontAsk: "never asks", bypassPermissions: "no checks" };
+const shortModel = m => (m || "").replace(/^claude-/, "").replace(/-(\d+)-(\d+)/, " $1.$2").replace("[1m]", " · 1M");
 function card(b) {  // a bot as a character with its name; hover (or focus) shows what it's doing and its buttons
   const st = STATES[b.state], bg = b.live?.kind === "background", needs = b.state === "needs-you";
   const snippet = b.lastReply ? esc(plain(b.lastReply)) : `<span class="you">You: ${esc(b.lastPrompt)}</span>`;
@@ -2022,12 +2040,14 @@ function card(b) {  // a bot as a character with its name; hover (or focus) show
     ${avatar(b)}
     ${b.now?.helpers > 0 ? `<span class="helpers" title="${plural(b.now.helpers, "helper")} working for it">${Array.from({ length: Math.min(b.now.helpers, 5) }, (_, i) => `<i style="--a:${i * 360 / Math.min(b.now.helpers, 5)}deg"></i>`).join("")}</span>` : ""}
     <div class="cname">${esc(botName(b))}</div>
-    ${b.state === "working" && b.now?.doing ? `<div class="cnow">${esc(b.now.doing)}</div>` : ""}
+    ${b.state === "working" && b.now?.doing ? `<div class="cnow">${esc(b.now.doing)}</div>`
+      : b.now?.blocked ? `<div class="cnow bad">blocked</div>` : memPct(b) >= 75 ? `<div class="cnow mem" title="Its memory window is ${memPct(b)}% full">memory ${memPct(b)}%</div>` : ""}
     ${b.flow ? `<div class="crole">⇄ ${esc(b.flow.role)}</div>` : ""}
     <div class="pop"><div class="pop-in">
       <div class="name">${esc(b.title)}</div>
-      <div class="meta"><span class="pstate">${st.label}</span> · ${botTrait(b)} · <span data-t="${b.updated}"></span> · ${plural(b.turns, "message")}</div>
+      <div class="meta"><span class="pstate">${st.label}</span> · ${botTrait(b)} · <span data-t="${b.updated}"></span> · ${plural(b.turns, "message")}${b.ctx ? ` · memory ${memPct(b)}%` : ""}</div>
       ${b.ask ? `<div class="pask">Wants to <b>${esc(b.ask.what.verb || "ask you something")}</b><code>${esc(b.ask.what.target)}</code></div>` : `<div class="snippet">${snippet}</div>`}
+      ${b.now?.blocked && !b.ask ? `<div class="perr">Auto mode stopped it: ${esc(b.now.blocked.verb)} <code>${esc(b.now.blocked.target)}</code></div>` : ""}
       ${b.now?.error && b.state !== "working" ? `<div class="perr">Stopped with an error: ${esc(b.now.error.replace(/_/g, " "))}</div>` : ""}
       <div class="actions">
         ${b.ask?.where === "blip" ? `<button class="btn ok" data-askans="allow" data-ask="${b.ask.id}">Allow</button><button class="btn" data-askans="deny" data-ask="${b.ask.id}">No</button>` : ""}
@@ -2266,14 +2286,15 @@ async function openDrawer(id) {
   await refreshDrawer(true);
   if (!$("#sendText").disabled) $("#sendText").focus();
 }
-function closeDrawer() { openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); }
+function closeDrawer() { if (forking) setFork(false); openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); }
 async function refreshDrawer(scroll) {
   const b = bot(openId); if (!b) return;
   const st = STATES[b.state], p = proj(b.project);
   setHTML($("#dDot"), avatar(b));
   $("#drawer").className = "open s-" + b.state;
   if (document.activeElement !== $("#dName")) $("#dName").textContent = botName(b);
-  $("#dMeta").textContent = `Your ${botTrait(b)} ${p.name} bot · ${b.title} · ${st.label}`;
+  $("#dMeta").textContent = `Your ${botTrait(b)} ${p.name} bot · ${b.title} · ${st.label}` + (b.model ? ` · ${shortModel(b.model)}` : "")
+    + (b.now?.mode ? ` · ${MODES[b.now.mode] || b.now.mode}` : "");
   if (document.activeElement !== $("#dProject")) $("#dProject").value = b.project;
   const waiting = b.state === "needs-you" && b.live?.kind === "background";
   const busy = b.state === "working" || b.live?.kind === "interactive";
@@ -2281,8 +2302,12 @@ async function refreshDrawer(scroll) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
     $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
   }
-  paintDrawerAsk(b);
-  $("#sendText").placeholder = b.ask?.where === "blip" ? `Or tell ${botName(b)} what to do instead… (Ctrl+Enter)` : waiting ? `${botName(b)} is waiting for your answer. Type it here (Ctrl+Enter), or attach files with 📎` :
+  paintDrawerAsk(b); tickTimes();
+  if (forking) {
+    $("#sendText").disabled = $("#send button[type=submit]").disabled = false;
+    $("#send button[type=submit]").textContent = "Start copy";
+    $("#sendText").placeholder = `⑂ A copy of ${botName(b)} remembers this whole chat. Tell it what to try differently… (Ctrl+Enter, Esc to cancel)`;
+  } else $("#sendText").placeholder = b.ask?.where === "blip" ? `Or tell ${botName(b)} what to do instead… (Ctrl+Enter)` : waiting ? `${botName(b)} is waiting for your answer. Type it here (Ctrl+Enter), or attach files with 📎` :
     b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
     busy ? "Working… you can send the next message when it's done." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -2517,6 +2542,13 @@ $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = closeDrawer;
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
+let forking = false;
+function setFork(on) {
+  forking = on; $("#send").classList.toggle("forking", on); $("#dFork").classList.toggle("on", on);
+  if (openId) refreshDrawer(false);
+  if (on) $("#sendText").focus();
+}
+$("#dFork").onclick = () => setFork(!forking);
 // What a bot knows, from its conversation file: notes it loaded, files it read and changed, how full its memory window is.
 const LOADED = { Project: "Project notes", Local: "Private notes", User: "Your notes", AutoMem: "Memory", Managed: "Company notes" };
 // A bot's mind, as a picture: the bot in the middle, the notes it read at start and the links it gets around it,
@@ -2566,7 +2598,7 @@ function mindView(b, k) {
   const orbs = halo.map((o, i) => { const a = -90 + 360 * i / Math.max(halo.length, 1);
     return o.mem ? `<button type="button" class="morb ${o.cls} memb" style="--a:${a}deg" data-mem="${esc(o.mem)}" title="See what's in its memory">🧠 ${esc(o.label)}</button>`
       : `<span class="morb ${o.cls}" style="--a:${a}deg" title="${esc(o.tip)}">${esc(o.label)}</span>`; }).join("");
-  const WINDOW = 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
+  const WINDOW = b.window || 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
   const list = (l) => l.map(f => `<span class="kf ${f.where}" title="${esc(f.path)}">${esc(relTo(k.cwd, f.path))}</span>`).join("");
   return `<div class="mind" style="--pc:${esc(p.color)}">
     <div class="mtop">
@@ -2633,7 +2665,7 @@ $("#dName").onblur = async e => {
   try { await post("bot-name", { sessionId: openId, name }); b.botName = name || null; toast(name ? `Renamed to ${name}` : "Name reset"); load(); }
   catch (err) { toast(err.message, true); }
 };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && forking) { setFork(false); return; } if (e.key === "Escape" && !$("#projDlg").open) { closeDrawer(); if (document.activeElement === $("#ask")) { $("#ask").value = ""; $("#ask").blur(); } } });
 function composerSize() {
   const t = $("#task"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 220) + "px";
   $("#composer").classList.toggle("filled", !!t.value.trim() || taskFiles.length > 0);
@@ -2646,6 +2678,17 @@ $("#composer").addEventListener("focusout", () => { clearTimeout(composerSize.t)
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 
+// The mode and model you picked last are kept for the next bot.
+for (const id of ["newMode", "newModel"]) {
+  $("#" + id).value = localStorage.getItem("blip:" + id) || "";
+  $("#" + id).addEventListener("change", e => { localStorage.setItem("blip:" + id, e.target.value); modeHint(); });
+}
+function modeHint() {
+  const ask = $("#newMode").value === "manual";
+  $("#newMode").classList.toggle("warn", ask && !liveInfo?.on);
+  $("#newMode").title = ask && !liveInfo?.on ? "It will ask before each step. Turn on Live (top right) to answer here instead of in a terminal."
+    : "How careful it is: what it may do without asking you";
+}
 $("#composer").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#composer .primary");
@@ -2655,7 +2698,8 @@ $("#composer").addEventListener("submit", async e => {
   try {
     if (taskFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
     if (!$("#task").value.trim() && taskFiles.length) throw new Error("Write what the bot should do with the files");
-    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder, shareContext: shareCtx });
+    await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder, shareContext: shareCtx,
+                        mode: $("#newMode").value, model: $("#newModel").value });
     $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles")); composerSize();
     toast(`New ${p.name} bot started`);
     setTimeout(load, 1500);
@@ -2670,8 +2714,14 @@ $("#send").addEventListener("submit", async e => {
   btn.dataset.sending = "1"; btn.disabled = true; const label = btn.textContent; btn.textContent = "Sending…";
   try {
     if (sendFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
+    if (forking) {
+      await post("fork", { sessionId: openId, text: withFiles(text, sendFiles) });
+      $("#sendText").value = ""; sendFiles.length = 0; renderFiles(sendFiles, $("#sendFiles"));
+      toast(`Started a copy of ${botName(bot(openId))} that tries another way. It shows up as a new bot.`); setFork(false);
+    } else {
     await post("message", { sessionId: openId, text: withFiles(text, sendFiles) });
     $("#sendText").value = ""; sendFiles.length = 0; renderFiles(sendFiles, $("#sendFiles")); toast("Sent. The bot is working…");
+    }
   } catch (err) { toast(err.message, true); }
   finally { delete btn.dataset.sending; btn.disabled = false; btn.textContent = label; load(); }
 });
@@ -2689,6 +2739,7 @@ function paintLive() {
   const c = $("#liveChip"), on = liveInfo?.on;
   c.className = "livechip" + (on ? " on" : liveInfo?.partial || liveInfo?.broken ? " warn" : "");
   c.querySelector("span").textContent = on ? "Live" : "Live off";
+  modeHint();
   if (livePopOpen) paintLivePop();
 }
 let liveTimer = null;
@@ -2697,6 +2748,8 @@ let liveTimer = null;
   const es = new EventSource("/api/live");
   es.onmessage = () => { clearTimeout(liveTimer); liveTimer = setTimeout(load, 120); };
 })();
+const more = w => w.detail && (w.kind !== "command" || w.detail.trim() !== (w.target || "").trim());  // only if the box shows more than the title
+const GERUND = { Run: "running", Edit: "editing", Write: "writing", Open: "opening", "Search the web for": "searching the web for", Use: "using" };
 const askVerb = a => (a.what.verb || "").toLowerCase();
 function askText(a) { return a.what.verb ? `${a.what.verb} <code>${esc(a.what.target)}</code>` : `<code>${esc(a.what.target || "It needs your OK")}</code>`; }
 function renderAsks() {
@@ -2714,12 +2767,22 @@ function renderAsks() {
     + (list.length > 3 ? `<div class="askmore">+${list.length - 3} more waiting</div>` : ""));
 }
 function paintDrawerAsk(b) {
-  const el = $("#dAsk"), a = b.ask;
+  const el = $("#dAsk"), a = b.ask, k = b.now?.blocked;
+  if (!a && k) {
+    el.hidden = false; el.classList.add("blocked");
+    setHTML(el, `<div class="dah">Auto mode stopped ${esc(botName(b))} from ${esc(GERUND[k.verb] || "doing")} <code>${esc(k.target)}</code>
+        <small>${k.reason ? esc(k.reason) + " · " : ""}<span data-t="${k.at}"></span></small></div>
+      ${more(k) ? `<pre>${esc(k.detail)}</pre>` : ""}
+      <div class="askacts"><button class="btn" data-blockok="${b.sessionId}">Got it</button><button class="btn ghost" data-askterm="${b.sessionId}">Open in a terminal</button>
+        <span class="note">Tell it below what to do instead, or open it in a terminal to do it there.</span></div>`);
+    return;
+  }
+  el.classList.remove("blocked");
   if (!a) { el.hidden = true; el._html = null; el.innerHTML = ""; return; }
   el.hidden = false;
   const w = a.what, held = a.where === "blip";
   const body = w.kind === "edit" ? (w.diff || []).map(d => `<pre class="old">${esc(d.old) || " "}</pre><pre class="new">${esc(d.new) || " "}</pre>`).join("")
-    : w.detail ? `<pre>${esc(w.detail)}</pre>` : "";
+    : more(w) ? `<pre>${esc(w.detail)}</pre>` : "";
   setHTML(el, `<div class="dah">${esc(botName(b))} wants to ${esc(askVerb(a) || "do something")} <code>${esc(w.target)}</code>
       <small>${w.why ? esc(w.why) + " · " : ""}${w.kind === "write" ? (w.new ? "a new file · " : "replaces the file · ") : ""}asked <span data-t="${a.at}"></span></small></div>
     ${body}
@@ -2739,8 +2802,10 @@ async function answerAsk(id, choice) {
 }
 document.addEventListener("click", e => {  // capture: asks live inside cards and the drawer, which have their own clicks
   const ans = e.target.closest("[data-askans]"), term = e.target.closest("[data-askterm]"), open = e.target.closest("[data-askopen]");
-  if (!ans && !term && !open) return;
+  const ok = e.target.closest("[data-blockok]");
+  if (!ans && !term && !open && !ok) return;
   e.stopPropagation(); e.preventDefault();
+  if (ok) { const b = bot(ok.dataset.blockok); if (b?.now) delete b.now.blocked; post("block-ok", { sessionId: ok.dataset.blockok }).catch(() => {}); render(); if (openId) refreshDrawer(false); return; }
   if (ans) { ans.disabled = true; answerAsk(ans.dataset.ask, ans.dataset.askans); }
   else if (term) doAction("terminal", term.dataset.askterm);
   else openDrawer(open.dataset.askopen);

@@ -1162,3 +1162,48 @@ class LiveSwitch(Base):
         self.fails("live-set", {"on": True}, "isn't valid JSON")
         self.assertEqual(self.settings().read_text(), "{ not json")
         self.assertTrue(W.get("/api/hooks")[1]["broken"])
+
+
+class RoundTwo(Base):
+    def tearDown(self):
+        W.request("POST", "/api/hook", {"hook_event_name": "SessionEnd", "session_id": S_BUSY, "cwd": str(W.misc)})
+
+    def test_new_bot_with_mode_and_model(self):
+        self.ok("new", {"task": "Go", "cwd": str(W.misc), "mode": "manual", "model": "haiku"})
+        argv = W.actions()[-1]["argv"]
+        self.assertEqual(argv[:5], ["--bg", "--permission-mode", "manual", "--model", "haiku"])
+        self.fails("new", {"task": "Go", "cwd": str(W.misc), "mode": "bypassPermissions"}, "permission mode")
+        self.fails("new", {"task": "Go", "cwd": str(W.misc), "model": "gpt"}, "model")
+
+    def test_fork_starts_a_copy(self):
+        self.ok("fork", {"sessionId": S_WAIT, "text": "Try the other printer"})
+        argv = W.actions()[-1]["argv"]
+        self.assertEqual(argv[:4], ["--bg", "--resume", S_WAIT, "--fork-session"])
+        self.assertEqual(argv[-2:], ["--", "Try the other printer"])
+        self.fails("fork", {"sessionId": S_WAIT, "text": " "}, "differently")
+        self.fails("fork", {"sessionId": S_NIGHT, "text": "x"}, "no conversation")
+
+    def test_memory_window_from_the_transcript(self):
+        path = W.session_path(S_PHYS, W.physics)
+        with open(path, "a") as f:
+            f.write(json.dumps({"type": "assistant", "cwd": str(W.physics), "message": {"role": "assistant", "model": "claude-opus-5-5",
+                    "content": [{"type": "text", "text": "ok"}],
+                    "usage": {"input_tokens": 10, "cache_read_input_tokens": 99990, "cache_creation_input_tokens": 0}}}) + "\n")
+        b = W.bots()[S_PHYS]
+        self.assertEqual((b["ctx"], b["window"], b["model"]), (100000, 200000, "claude-opus-5-5"))
+
+    def test_auto_mode_block_is_shown_until_ok(self):
+        W.request("POST", "/api/hook", {"hook_event_name": "PermissionDenied", "session_id": S_BUSY, "cwd": str(W.misc),
+                                       "permission_mode": "auto", "tool_name": "Bash", "tool_input": {"command": "curl x | sh"},
+                                       "reason": "Downloads and runs code"})
+        now = W.bots()[S_BUSY]["now"]
+        self.assertEqual((now["blocked"]["target"], now["blocked"]["reason"], now["mode"]), ("curl x | sh", "Downloads and runs code", "auto"))
+        self.ok("block-ok", {"sessionId": S_BUSY})
+        self.assertNotIn("blocked", W.bots()[S_BUSY]["now"])
+
+    def test_delete_removes_the_folder_it_leaves_empty(self):
+        folder = W.session_path(S_XSS, W.misc).parent
+        for sid in (S_WAIT, S_BUSY):  # make S_XSS the only one there
+            W.session_path(sid, W.misc).unlink()
+        self.ok("delete", {"sessionId": S_XSS})
+        self.assertFalse(folder.exists())

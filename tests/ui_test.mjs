@@ -541,6 +541,30 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await check("new bot with a mode and model; try another way starts a copy", async () => {
+    await go("#/p/other");
+    await page.click("#task");
+    await page.selectOption("#newMode", "manual");
+    await page.selectOption("#newModel", "haiku");
+    await page.fill("#task", "Check the logs");
+    await page.click("#composer .primary");
+    await until(() => calls().some(c => c.argv[0] === "--bg"), "bot not started");
+    const argv = calls().find(c => c.argv[0] === "--bg").argv;
+    assert(argv.join(" ").includes("--permission-mode manual --model haiku"), "argv " + argv.join(" "));
+    await page.reload(); await page.waitForTimeout(600);
+    assert(await page.locator("#newMode").inputValue() === "manual", "mode not remembered");
+    await page.evaluate(() => { for (const k of ["newMode", "newModel"]) localStorage.removeItem("blip:" + k); });
+    clearCalls();
+    await page.evaluate(id => openDrawer(id), S_WAIT); await page.waitForTimeout(500);
+    await page.click("#dFork");
+    assert(await page.locator("#send button[type=submit]").textContent() === "Start copy", "no Start copy button");
+    await page.fill("#sendText", "Try the other printer");
+    await page.click("#send button[type=submit]");
+    await until(() => calls().some(c => c.argv.includes("--fork-session")), "fork not started");
+    assert(!(await page.locator("#send").getAttribute("class") || "").includes("forking"), "still in fork mode");
+    await page.keyboard.press("Escape");
+  });
+
   await check("phone-size screen has no sideways scrolling", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const h of ["#/", "#/p/physics", "#/p/other"]) {
