@@ -57,6 +57,8 @@ blip                                     # opens http://localhost:8787
 
 Step-by-step instructions for a new computer, with fixes for common problems, are in **[SETUP.md](SETUP.md)**.
 
+**Removing Blip:** if you turned Live on, turn it off first (that takes Blip's hooks out of `~/.claude/settings.json`). If you forget, nothing breaks: the hooks just do nothing.
+
 On first start Blip lists the folders where you already use Claude. Click **Make it a project** on the ones you want, or **Create a project**.
 
 ## Tips
