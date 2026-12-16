@@ -824,9 +824,10 @@
   #dConfirm[hidden] { display: none; }
   #dConfirm .grow { flex: 1; min-width: 0; display: grid; gap: 2px; } #dConfirm small { color: #f3c2cc; font-size: .78rem; }
   .btn.danger { background: #f43f5e; color: #fff; border-color: transparent; }
-  #drawer .head > div:nth-child(2) { min-width: 120px !important; }
+  #drawer .head > div:nth-child(2) { min-width: 90px !important; }
+  #drawer .head { flex-wrap: nowrap !important; }
   #drawer .head .btn { padding: 8px 11px; }
-  #drawer .head select { max-width: 150px; }
+  #drawer .head select { max-width: 132px; min-width: 0; }
   #drawer .head { display: flex; gap: 8px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   #dName { cursor: text; }
   #dName:hover::after { content: " ✎"; color: var(--muted); font-weight: 400; }
@@ -878,7 +879,7 @@
   .btn.ok { background: var(--done); color: #052e1c; border: 0; font-weight: 700; }
   .askacts .note { font-size: .76rem; color: var(--muted); }
   .askmore { justify-self: end; font-size: .8rem; color: var(--muted); padding: 2px 8px; }
-  body.drawer-open #asks { display: none; }
+  body.drawer-open #asks { right: auto; left: 18px; }  /* the chat covers the right side */
   #dAsk { margin: 0 16px 10px; padding: 12px 14px; border-radius: 16px; background: rgba(244, 114, 182, .08); border: 1px solid rgba(244, 114, 182, .4); display: grid; gap: 8px; }
   #dAsk .dah { font-weight: 700; } #dAsk .dah small { display: block; font-weight: 400; color: var(--muted); font-size: .8rem; }
   #dAsk pre { margin: 0; max-height: 180px; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, .35); font: .8rem/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; }
@@ -2344,13 +2345,13 @@ const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
   $("#dConfirm").hidden = true; closeMind();
-  openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open"); document.body.classList.add("drawer-open");
+  openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open"); document.body.classList.add("drawer-open"); renderAsks();
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
   await refreshDrawer(true);
   if (!$("#sendText").disabled) $("#sendText").focus();
 }
-function closeDrawer() { if (forking) setFork(false); stepsOpen = false; openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); }
+function closeDrawer() { if (forking) setFork(false); stepsOpen = false; openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); renderAsks(); }
 async function refreshDrawer(scroll) {
   const b = bot(openId); if (!b) return;
   const st = STATES[b.state], p = proj(b.project);
@@ -2857,7 +2858,7 @@ function askText(a) { return a.what.verb ? `${a.what.verb} <code>${esc(a.what.ta
 function renderAsks() {
   const list = bots.filter(b => b.ask).sort((x, y) => x.ask.at - y.ask.at);
   document.title = list.length ? `(${list.length}) Blip` : "Blip";
-  const shown = list.slice(0, 3);
+  const others = list.filter(b => b.sessionId !== openId), shown = others.slice(0, 3);  // the open chat shows its own question
   setHTML($("#asks"), shown.map(b => { const a = b.ask, held = a.where === "blip";
     return `<div class="askc" data-askcard="${a.id}">
       <div class="who" data-askopen="${b.sessionId}">${avatar(b)}<span><b>${esc(botName(b))}</b> ${held ? "wants to" : a.where === "terminal" ? "is asking in its terminal" : "is waiting for your OK"}</span></div>
@@ -2866,7 +2867,7 @@ function renderAsks() {
         ${a.always ? `<button class="btn" data-askans="always" data-ask="${a.id}" title="Allow, and don't ask again for this">Always</button>` : ""}
         <button class="btn" data-askans="deny" data-ask="${a.id}">No</button><button class="btn ghost" data-askopen="${b.sessionId}">Details</button>`
         : `<button class="btn" data-askterm="${b.sessionId}">${a.where === "terminal" ? "Go to its terminal" : "Open in a terminal"}</button>`}</div></div>`; }).join("")
-    + (list.length > 3 ? `<div class="askmore">+${list.length - 3} more waiting</div>` : ""));
+    + (others.length > 3 ? `<div class="askmore">+${others.length - 3} more waiting</div>` : ""));
 }
 function paintDrawerAsk(b) {
   const el = $("#dAsk"), a = b.ask, k = b.now?.blocked;

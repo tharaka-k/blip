@@ -117,7 +117,12 @@ class SampleWorld(World):
                       "message": {"role": role, "content": text if role == "user" else [{"type": "text", "text": text}]}}
                      for i, (role, text) in enumerate(chat)]
             lines.append({"type": "ai-title", "aiTitle": title})
-            self.write_session(sid(n), cwd, lines)
+            # earlier work, for the activity strip: tool-only replies (not shown in the chat) over the last two weeks
+            work = [{"type": "assistant", "cwd": cwd, "timestamp": stamp(60 * 24 * d + 30 * k), "message": {
+                        "role": "assistant", "model": "claude-opus-5-5", "content": [{"type": "tool_use", "name": "Read", "input": {}}],
+                        "usage": {"input_tokens": 4, "cache_read_input_tokens": 30000 + 9000 * n, "output_tokens": 600 + 40 * k}}}
+                    for d in range(1, 14) if (d * 7 + n * 3) % 5 for k in range((d * n + 3) % 9)]
+            self.write_session(sid(n), cwd, work + lines)
             t = time.time() - ago * 60
             os.utime(self.session_path(sid(n), cwd), (t, t))
             if agent:
