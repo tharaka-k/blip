@@ -28,7 +28,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 
 | A project page with its lead bot | Chatting with a bot |
 |---|---|
-| ![Project page](docs/project.png) | ![Chat panel](docs/chat.png) |
+| ![Project page](docs/project.png) | ![A bot's chat page](docs/chat.png) |
 
 ![Live: a bot's steps as it works, and a permission question waiting in the tray](docs/live.png)
 
@@ -65,8 +65,9 @@ On first start Blip lists the folders where you already use Claude. Click **Make
 
 - **Keep each kind of work in its own folder** and start Claude there. Claude then keeps that project's history and settings separate.
 - Put a `CLAUDE.md` file in each project folder that describes the project (style, rules, important files). Every bot in that project reads it, and the dashboard shows a **Project notes** button for it.
-- Sessions started in a folder that isn't a project appear under **Unsorted**. Open one and choose a project from the menu at the top of the chat panel to move it.
-- Click a bot's name in the chat panel to rename it.
+- Sessions started in a folder that isn't a project appear under **Unsorted**. Open one and choose a project from the menu at the top of its chat to move it.
+- Clicking a bot opens its chat as a page of its own: the conversation in the middle and, on wide screens, what it did on the right (what it was asked, the files it changed (click one to see the change), how much it read and ran, how full its memory window is). Back or Esc closes it.
+- Click a bot's name at the top of its chat to rename it.
 
 ## Settings
 

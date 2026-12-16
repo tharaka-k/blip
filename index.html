@@ -825,9 +825,39 @@
   @media (prefers-reduced-motion: reduce) { .bot *, .bot, .portal::before, .dive .chev { animation: none !important; } }
 
   /* chat drawer */
-  #drawer { position: fixed; inset: 0 0 0 auto; width: min(660px, 100%); background: rgba(12, 16, 36, .96); border-left: 1px solid var(--line);
-            backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); transform: translateX(100%); transition: transform .22s; display: flex; flex-direction: column; z-index: 10; }
-  #drawer.open { transform: none; }
+  /* a bot's chat is a page of its own: the conversation down the middle, what it did on the right */
+  #drawer { position: fixed; inset: 0; z-index: 10; background: var(--bg); background: radial-gradient(1200px 500px at 30% -10%, color-mix(in srgb, var(--primary) 10%, transparent), transparent), var(--bg);
+            display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto;
+            grid-template-areas: "head head" "confirm confirm" "msgs rail" "steps rail" "ask rail" "quick rail" "send rail";
+            opacity: 0; transform: translateY(10px); pointer-events: none; visibility: hidden; transition: opacity .18s, transform .18s, visibility 0s .18s; }
+  #drawer.open { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .18s, transform .18s; }
+  #drawer .head { grid-area: head; } #dConfirm { grid-area: confirm; } #msgs { grid-area: msgs; } #dSteps { grid-area: steps; } #dAsk { grid-area: ask; } #dQuick { grid-area: quick; } #drawer form { grid-area: send; }
+  #drawer > #dSteps, #drawer > #dAsk, #drawer > #dQuick, #drawer > form { width: min(860px, calc(100% - 32px)); justify-self: center; box-sizing: border-box; }
+  #drawer > #dSteps, #drawer > #dAsk { margin-left: 0; margin-right: 0; }
+  #drawer #msgs { padding: 24px max(18px, calc((100% - 860px) / 2)); }
+  #drawer #msgs .msg { font-size: .96rem; line-height: 1.55; }
+  #drawer form { border-top: 0 !important; padding: 10px 0 18px !important; }
+  #drawer .head { padding: 12px clamp(14px, 3vw, 28px) !important; background: rgba(8, 10, 24, .6); }
+  #dClose { font-size: 1.1rem; padding: 6px 12px !important; }
+  body.drawer-open { overflow: hidden; }
+  #dRail { grid-area: rail; overflow-y: auto; border-left: 1px solid var(--line); padding: 20px 18px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 18px; min-width: 0; background: rgba(255, 255, 255, .015); }
+  #dRail h4 { margin: 0 0 8px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; gap: 6px; }
+  #dRail h4 span { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  #dRail .rtask { font-size: .9rem; line-height: 1.45; max-height: 7.3em; overflow: hidden; } #dRail .rwhere { display: block; margin-top: 4px; font: .72rem var(--mono); color: var(--muted); }
+  #dRail .rfiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  #dRail .rf { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; box-sizing: border-box; text-align: left; padding: 6px 10px; border-radius: 10px; font: .78rem var(--mono); color: var(--text);
+               background: rgba(255, 255, 255, .04); border: 1px solid transparent; cursor: pointer; }
+  #dRail .rf span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #dRail .rf span small { color: var(--muted); margin-left: 6px; font-size: .7rem; }
+  #dRail .rf em { font-style: normal; font-size: .68rem; color: #86efac; } #dRail .rf em.out { color: #fbbf24; }
+  #dRail .rf:hover { border-color: rgba(34, 211, 238, .5); } #dRail .rf[disabled] { cursor: default; opacity: .75; } #dRail .rf[disabled]:hover { border-color: transparent; }
+  #dRail .rstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  #dRail .rstats div { padding: 10px 6px; border-radius: 12px; text-align: center; background: rgba(255, 255, 255, .04); }
+  #dRail .rstats b { display: block; font-size: 1.15rem; } #dRail .rstats small { color: var(--muted); font-size: .7rem; }
+  #dRail .rbar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; } #dRail .rbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--done), var(--working)); }
+  #dRail .rbar.full i { background: linear-gradient(90deg, var(--working), var(--needs)); }
+  #dRail .rnote { font-size: .76rem; color: var(--muted); margin-top: 6px; }
+  #dRail .rempty { font-size: .82rem; color: var(--muted); }
+  @media (max-width: 1000px) { #drawer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "confirm" "msgs" "steps" "ask" "quick" "send"; } #dRail { display: none; } }
   #dConfirm { display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: rgba(244, 63, 94, .1); border-bottom: 1px solid rgba(244, 63, 94, .35); }
   #dConfirm[hidden] { display: none; }
   #dConfirm .grow { flex: 1; min-width: 0; display: grid; gap: 2px; } #dConfirm small { color: #f3c2cc; font-size: .78rem; }
@@ -854,7 +884,7 @@
   #drawer form .files { flex-basis: 100%; }
   #drawer form textarea { flex: 1; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; resize: none; height: 64px; }
   #scrim { position: fixed; inset: 0; background: rgba(2, 3, 10, .6); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 9; }
-  #scrim.open { opacity: 1; pointer-events: auto; }
+  #scrim.open { opacity: 0; pointer-events: none; }  /* the chat page covers everything now */
 
   /* ---------- live: what bots do right now, their asks, and the Live switch ---------- */
   .livechip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: .82rem; font-weight: 600;
@@ -1079,6 +1109,7 @@
 <div id="asks"></div>
 <aside id="drawer">
   <div class="head">
+    <button class="btn ghost" id="dClose" title="Back (Esc)">←</button>
     <div id="dDot"></div>
     <div style="min-width:0;flex:1">
       <div class="name" id="dName" title="Click to rename this bot"></div>
@@ -1089,7 +1120,6 @@
     <button class="btn" id="dFork" title="Try another way: a copy of this chat that goes a different way. This one stays as it is.">⑂</button>
     <button class="btn" id="dKnow" title="What this bot knows: notes it read, files it looked at and changed">🧠</button>
     <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
-    <button class="btn" id="dClose">✕</button>
   </div>
   <div id="dConfirm" hidden>
     <div class="grow"><b id="dConfirmQ"></b><small id="dConfirmWhy"></small></div>
@@ -1108,6 +1138,7 @@
     <textarea id="sendText"></textarea>
     <button class="btn primary" type="submit">Send</button>
   </form>
+  <div id="dRail"></div>
 </aside>
 
 <dialog id="projDlg">
@@ -2404,13 +2435,24 @@ const bot = id => bots.find(b => b.sessionId === id);
 const chatCache = new Map();  // sessionId -> { version, html } so reopening a chat is instant
 async function openDrawer(id) {
   $("#dConfirm").hidden = true; closeMind();
+  if (openId !== id) { railKey = null; setHTML($("#dRail"), ""); }
   openId = id; $("#drawer").classList.add("open"); $("#scrim").classList.add("open"); document.body.classList.add("drawer-open"); renderAsks();
+  if (history.state?.chat) history.replaceState({ chat: id }, ""); else history.pushState({ chat: id }, "");  // Back closes the chat
   setHTML($("#msgs"), chatCache.get(id)?.html || `<div class="meta">Loading…</div>`);  // instant if seen before
   $("#msgs").scrollTop = $("#msgs").scrollHeight;
   await refreshDrawer(true);
   if (!$("#sendText").disabled) $("#sendText").focus();
 }
-function closeDrawer() { if (forking) setFork(false); stepsOpen = false; openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); renderAsks(); }
+function closeDrawer(fromBack) {
+  if (!openId) return;
+  if (forking) setFork(false); stepsOpen = false; openId = null; $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); document.body.classList.remove("drawer-open"); renderAsks();
+  if (!fromBack && history.state?.chat) history.back();
+}
+addEventListener("popstate", e => {
+  const id = e.state?.chat;
+  if (id && bot(id) && openId !== id) openDrawer(id);  // Forward (or Back onto a chat) opens it again
+  else if (!id && openId) closeDrawer(true);
+});
 async function refreshDrawer(scroll) {
   const b = bot(openId); if (!b) return;
   const st = STATES[b.state], p = proj(b.project);
@@ -2426,7 +2468,7 @@ async function refreshDrawer(scroll) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
     $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
   }
-  paintDrawerAsk(b); paintSteps(b); paintQuick(b); tickTimes();
+  paintDrawerAsk(b); paintSteps(b); paintQuick(b); paintRail(b); tickTimes();
   if (forking) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = false;
     $("#send button[type=submit]").textContent = "Start copy";
@@ -2664,7 +2706,7 @@ $("#ask").addEventListener("focus", () => { if (route().page === "home") { docum
 $("#ask").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("#ask")) { document.body.classList.remove("lockon"); maybeCloseVoid(); } }, 200));
 $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askMaster($("#ask").value); } });
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
-$("#scrim").onclick = $("#dClose").onclick = closeDrawer;
+$("#scrim").onclick = $("#dClose").onclick = () => closeDrawer();
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
 let forking = false;
 function setFork(on) {
@@ -2804,7 +2846,7 @@ $("#dDel").onclick = () => {
   $("#dDelFlow").hidden = !blocked;
   $("#dConfirm").hidden = false;
 };
-$("#dDelFlow").onclick = () => { const w = delFlows.running[0]; if (!w) return; $("#dConfirm").hidden = true; closeDrawer(); location.hash = "#/flow/" + encodeURIComponent(w.id); };
+$("#dDelFlow").onclick = () => { const w = delFlows.running[0]; if (!w) return; $("#dConfirm").hidden = true; closeDrawer(true); location.hash = "#/flow/" + encodeURIComponent(w.id); };
 $("#dDelNo").onclick = () => { $("#dConfirm").hidden = true; };
 $("#dDelYes").onclick = async () => {
   const id = openId; if (!id) return;
@@ -2973,6 +3015,48 @@ document.addEventListener("click", e => {  // capture: asks live inside cards an
   else if (term) doAction("terminal", term.dataset.askterm);
   else openDrawer(open.dataset.askopen);
 }, true);
+
+// The rail beside a chat: what the bot was asked, the files it changed (click one to see the change), and how much it did.
+// It reads the bot's transcript again only when the bot changes.
+let railKey = null, railData = null;
+const RAIL_FILES = 12;
+async function paintRail(b) {
+  if (matchMedia("(max-width: 1000px)").matches) return;
+  const key = `${b.sessionId}:${b.updated}:${b.state}`;
+  if (key === railKey) return;
+  railKey = key;
+  if (!railData || railData.id !== b.sessionId) setHTML($("#dRail"), `<div class="rempty">Looking at what ${esc(botName(b))} did…</div>`);
+  try {
+    const r = await fetch("/api/knows?id=" + encodeURIComponent(b.sessionId)), k = await r.json();
+    if (!r.ok) throw new Error(k.error);
+    railData = { id: b.sessionId, k };
+  } catch (e) { if (openId === b.sessionId) setHTML($("#dRail"), `<div class="rempty">Couldn't read what it did: ${esc(e.message)}</div>`); return; }
+  if (openId === b.sessionId) setHTML($("#dRail"), railView(b, railData.k));
+}
+function railView(b, k) {
+  const real = l => l.filter(f => f.where !== "scratch");
+  const changed = real(k.changed), changedSet = new Set(changed.map(f => f.path)), read = real(k.read).filter(f => !changedSet.has(f.path));
+  const WINDOW = b.window || 200000, pct = Math.min(100, Math.round(k.tokens / WINDOW * 100));
+  const label = name => { const i = name.lastIndexOf("/"); return i < 0 ? esc(name) : `${esc(name.slice(i + 1))}<small>${esc(name.slice(0, i))}</small>`; };
+  const file = f => { const name = relTo(k.cwd, f.path), tag = f.where === "outside" ? `<em class="out">outside</em>` : f.before === "new" ? "<em>new</em>" : "";
+    return f.before ? `<button type="button" class="rf" data-railchange="${esc(f.path)}" title="See what it changed in ${esc(name)}"><span>${label(name)}</span>${tag}</button>`
+      : `<button type="button" class="rf" disabled title="${esc(f.path)} (no saved copy to compare with)"><span>${label(name)}</span>${tag}</button>`; };
+  return `<section><h4>Asked to</h4><div class="rtask">${esc(k.task || b.title)}</div><small class="rwhere">in ${esc(short(k.cwd || k.start || ""))}</small></section>
+    <section><h4>Changed <span>${changed.length ? plural(changed.length, "file") : ""}</span></h4>
+      ${changed.length ? `<div class="rfiles">${changed.slice(0, RAIL_FILES).map(file).join("")}</div>
+        ${changed.length > RAIL_FILES ? `<button type="button" class="btn ghost" data-railmind style="margin-top:6px">+${changed.length - RAIL_FILES} more in its mind</button>` : ""}`
+        : `<div class="rempty">No files changed yet.</div>`}</section>
+    <section class="rstats"><div><b>${read.length}</b><small>files read</small></div><div><b>${k.commands}</b><small>commands</small></div><div><b>${k.web}</b><small>web lookups</small></div></section>
+    <section><h4>Memory window <span>≈${Math.round(k.tokens / 1000)}k · ${pct}%</span></h4><div class="rbar ${pct >= 75 ? "full" : ""}"><i style="width:${pct}%"></i></div>
+      ${pct >= 75 ? `<div class="rnote">Nearly full: older parts of the chat get summarised soon.</div>` : ""}</section>
+    <button type="button" class="btn ghost" data-railmind>🧠 Open its mind</button>`;
+}
+$("#dRail").addEventListener("click", async e => {
+  const ch = e.target.closest("[data-railchange]"), mind = e.target.closest("[data-railmind]");
+  if (!ch && !mind) return;
+  await $("#dKnow").onclick();
+  if (ch && mindLast?.b.sessionId === openId) openChange(ch.dataset.railchange);
+});
 
 // Live steps: while a bot works, its chat shows each step as it happens (from the hooks).
 let stepsOpen = false;
