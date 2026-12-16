@@ -82,7 +82,7 @@ Your projects, bot names and session moves are stored in `~/.config/blip/config.
 | Stop / Logs | `claude stop <id>` / `claude logs <id>` |
 | ⑂ Try another way | `claude --bg --resume <session> --fork-session -n "<name> (another way)" -- <message>` |
 | Live | Adds a hook (`hook.py`) to `~/.claude/settings.json` for each event Blip uses, and removes only its own entries when you turn it off. A copy of the file is kept first as `settings.json.blip-backup`. |
-| Allow / No | The answer to the bot's `PermissionRequest` hook, which waits for it (up to about 10 minutes, then Claude Code asks as usual) |
+| Allow / No | The answer to the bot's `PermissionRequest` hook, which waits for it (up to about 10 minutes, then Claude Code asks as usual). Blip only holds a question while a Blip page is open. |
 | Ask Blip | `claude -p` in `~/.config/blip/master`, with only the Read, Grep and Glob tools, no MCP servers, and read access to the session files and project folders. Before each question Blip writes a fresh `bots.md` list there. |
 
 ## Security

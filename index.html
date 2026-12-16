@@ -2801,13 +2801,13 @@ function paintDrawerAsk(b) {
   const body = w.kind === "edit" ? (w.diff || []).map(d => `<pre class="old">${esc(d.old) || " "}</pre><pre class="new">${esc(d.new) || " "}</pre>`).join("")
     : more(w) ? `<pre>${esc(w.detail)}</pre>` : "";
   setHTML(el, `<div class="dah">${esc(botName(b))} wants to ${esc(askVerb(a) || "do something")} <code>${esc(w.target)}</code>
-      <small>${w.why ? esc(w.why) + " · " : ""}${w.kind === "write" ? (w.new ? "a new file · " : "replaces the file · ") : ""}asked <span data-t="${a.at}"></span></small></div>
+      <small>${w.why ? esc(w.why) + " · " : ""}${w.kind === "write" ? (w.new ? "a new file · " : "replaces the file · ") : ""}asked <span data-t="${a.at}"></span>${a.until ? ` · it waits for you until ${new Date(a.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, then asks in its own window` : ""}</small></div>
     ${body}
     <div class="askacts">${held ? `<button class="btn ok" data-askans="allow" data-ask="${a.id}">Allow</button>
       ${a.always ? `<button class="btn" data-askans="always" data-ask="${a.id}" title="Allow, and don't ask again for this">Always allow</button>` : ""}
       <button class="btn" data-askans="deny" data-ask="${a.id}">No</button><span class="note">or type below what it should do instead</span>`
       : a.where === "terminal" ? `<button class="btn" data-askterm="${b.sessionId}">Go to its terminal</button><span class="note">It's asking there. Answer in that window.</span>`
-      : `<button class="btn" data-askterm="${b.sessionId}">Open in a terminal</button><span class="note">Blip can only answer bots running in the background.</span>`}</div>`);
+      : `<button class="btn" data-askterm="${b.sessionId}">Open in a terminal</button><span class="note">Blip can't answer this one from here. Answer it in a terminal.</span>`}</div>`);
 }
 async function answerAsk(id, choice) {
   const b = bots.find(x => x.ask?.id === id);
@@ -2865,6 +2865,8 @@ function ping(title, body, sid) {
 function liveNotice() {
   for (const b of bots) {
     if (b.ask && !seenAsks.has(b.ask.id)) { seenAsks.add(b.ask.id); if (liveSeeded) ping(`${botName(b)} needs you`, `${b.ask.what.verb} ${b.ask.what.target}`.trim(), b.sessionId); }
+    const k = b.now?.blocked;
+    if (k && !seenAsks.has("b" + k.at)) { seenAsks.add("b" + k.at); if (liveSeeded) ping(`${botName(b)} was blocked`, `${k.verb} ${k.target}`.trim(), b.sessionId); }
     const f = b.now?.finished;
     if (f && seenDone.get(b.sessionId) !== f) {
       if (liveSeeded && Date.now() - f < 60000) ping(`${botName(b)} is done`, b.now.last || "", b.sessionId);

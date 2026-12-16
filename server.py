@@ -1708,6 +1708,7 @@ LIVE_COND = threading.Condition()
 LIVE = {}       # session id -> what the hooks last said about it
 ASKS = {}       # ask id -> a permission request waiting for an answer
 LIVE_VER = [0]  # bumped on every change; the event stream sends it
+WATCHERS = [0]  # pages connected to the event stream: asks are only held while someone can answer them
 LAST_LIVE = {}  # the last `claude agents` list, so a hook doesn't have to wait for a fresh one
 STEPS_KEPT = 40  # the latest steps a bot took, for its chat panel
 BUSY_EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "SubagentStart", "SubagentStop"}
@@ -1781,7 +1782,7 @@ def ask_view(tool, inp, cwd):
 
 
 def _public_ask(a):
-    return {k: a[k] for k in ("id", "sid", "tool", "what", "at", "where", "always")}
+    return {k: a.get(k) for k in ("id", "sid", "tool", "what", "at", "where", "always", "until")}
 
 
 def live_kind(sid):
@@ -1857,11 +1858,14 @@ def hook_event(data):
 def hold_ask(sid, tool, inp, data):
     """Show the request on the page. For a background bot, wait for the answer there (nobody sees its prompt)."""
     kind = live_kind(sid)
-    hold = kind == "background"
+    with LIVE_COND:
+        watched = WATCHERS[0] > 0
+    hold = kind == "background" and watched
     suggest = [s for s in (data.get("permission_suggestions") or []) if isinstance(s, dict)]
     aid = uuid.uuid4().hex[:12]
     ask = {"id": aid, "sid": sid, "tool": tool, "what": ask_view(tool, inp, data.get("cwd")),
            "at": int(time.time() * 1000), "where": "blip" if hold else "terminal" if kind == "interactive" else "elsewhere",
+           "until": int(time.time() * 1000 + ASK_HOLD * 1000) if hold else 0,
            "always": bool(suggest),
            "_suggest": suggest, "_done": threading.Event(), "_decision": None}
     with LIVE_COND:
@@ -1987,9 +1991,10 @@ def hooks_status():
             for g in groups if isinstance(g, dict) for h in (g.get("hooks") or []) if _ours(h)}
     with LIVE_COND:
         seen = max((c["at"] for c in LIVE.values()), default=0)
+        watchers = WATCHERS[0]
     return {"on": have >= set(HOOK_EVENTS), "partial": bool(have) and not have >= set(HOOK_EVENTS),
             "file": shorten(str(f)), "broken": s is None, "disabled": bool((s or {}).get("disableAllHooks")),
-            "seen": seen, "events": HOOK_EVENTS}
+            "seen": seen, "events": HOOK_EVENTS, "watchers": watchers}
 
 
 def _strip_ours(s):
@@ -2099,6 +2104,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         ver = None
+        with LIVE_COND:
+            WATCHERS[0] += 1
         try:
             while True:
                 with LIVE_COND:
@@ -2108,6 +2115,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except OSError:
             return
+        finally:
+            with LIVE_COND:
+                WATCHERS[0] -= 1
 
     def do_POST(self):
         # The custom header plus the localhost check stop other websites from triggering actions.

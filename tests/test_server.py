@@ -993,9 +993,22 @@ class Context(Base):
 class Live(Base):
     SIDS = (S_PHYS, S_SUB, S_WAIT, S_BUSY, S_NIGHT)
 
+    def setUp(self):
+        super().setUp()
+        self.watch = http.client.HTTPConnection("127.0.0.1", W.port, timeout=5)  # a page is open
+        self.watch.request("GET", "/api/live", headers={"Host": "localhost"})
+        self.watch_res = self.watch.getresponse()
+        self.watch_res.fp.readline()
+
+    def unwatch(self):
+        self.watch_res.close()
+        self.watch.close()
+        time.sleep(0.3)
+
     def tearDown(self):
         for sid in self.SIDS:  # forget what the hooks said, so other tests see plain states
             self.hook("SessionEnd", sid)
+        self.unwatch()
 
     def hook(self, event, sid, **kw):
         code, res = W.request("POST", "/api/hook", {"hook_event_name": event, "session_id": sid, "cwd": str(W.misc), **kw})
@@ -1132,6 +1145,18 @@ class Live(Base):
         self.assertEqual((q.returncode, q.stdout), (0, ""))
 
 
+    def test_asks_are_not_held_when_no_page_is_open(self):
+        self.unwatch()
+        for _ in range(50):  # the server notices the page is gone when it next writes to it
+            if W.get("/api/hooks")[1]["watchers"] == 0:
+                break
+            self.hook("Notification", S_WAIT, notification_type="idle_prompt")
+            time.sleep(0.05)
+        self.assertEqual(self.hook("PermissionRequest", S_BUSY, tool_name="Bash", tool_input={"command": "ls"}), {})
+        self.assertEqual(W.bots()[S_BUSY]["ask"]["where"], "elsewhere")
+        self.setUp()  # tearDown closes it again
+
+
 class LiveSwitch(Base):
     def settings(self):
         return W.home / ".claude" / "settings.json"
@@ -1165,7 +1190,7 @@ class LiveSwitch(Base):
         self.assertTrue(W.get("/api/hooks")[1]["broken"])
 
 
-class RoundTwo(Base):
+class MoreLive(Base):  # options for new bots, forks, memory window, blocks and steps
     def tearDown(self):
         W.request("POST", "/api/hook", {"hook_event_name": "SessionEnd", "session_id": S_BUSY, "cwd": str(W.misc)})
 
