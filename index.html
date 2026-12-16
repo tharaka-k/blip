@@ -950,6 +950,7 @@
   .lp-small { font-size: .76rem; color: var(--muted); }
   .lp-small details summary { cursor: pointer; } .lp-small code { font-size: .72rem; }
   .lp-err { color: #fda4af; font-size: .84rem; }
+  .lp-help { margin-top: -6px; padding: 9px 12px; border-radius: 12px; background: rgba(251, 191, 36, .08); border: 1px solid rgba(251, 191, 36, .3); font-size: .8rem; color: #fde68a; }
   #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--solid); border: 1px solid var(--line); padding: 10px 18px; border-radius: 14px; opacity: 0; transition: opacity .2s; z-index: 30; max-width: 80vw; pointer-events: none; }
   #toast.show { opacity: 1; }
   #toast.err { border-color: var(--needs); }
@@ -2834,7 +2835,8 @@ $("#send").addEventListener("submit", async e => {
 // The Live chip turns them on (Blip adds its hook to ~/.claude/settings.json). Then the page reloads on every
 // event (GET /api/live), working bots show what they're doing, and permission prompts become asks:
 // a background bot waits for your Allow / No here; a terminal bot is asking in its terminal.
-let liveInfo = null, livePopOpen = false, liveSeeded = false;
+let liveInfo = null, livePopOpen = false, liveSeeded = false, liveAsked = false;
+const notifyState = () => !window.Notification ? "none" : Notification.permission;  // granted / denied / default
 let alertsOn = localStorage.getItem("blip:alerts") === "1";
 const seenAsks = new Set(), seenDone = new Map();
 async function loadLive() { try { liveInfo = await (await fetch("/api/hooks")).json(); } catch { liveInfo = null; } paintLive(); }
@@ -2973,7 +2975,10 @@ function paintLivePop() {
     ${i.disabled ? `<div class="lp-err">Hooks are switched off in ${esc(i.file)} (disableAllHooks), so bots can't report in.</div>` : ""}
     ${i.on ? `<div class="lp-status ${ago === null ? "wait" : ""}"><i></i>${ago === null ? "Waiting for the first signal. Start or resume a bot." : `Last signal ${ago < 60 ? ago + "s" : Math.round(ago / 60) + " min"} ago`}</div>
       <div class="lp-row"><span>🔔 Alerts on this computer<small>When a bot needs you or finishes, while Blip is in the background</small></span>
-        <button type="button" class="switch ${alertsOn ? "on" : ""}" data-alerts aria-label="Alerts"></button></div>
+        ${notifyState() === "denied" || notifyState() === "none" ? "" : `<button type="button" class="switch ${alertsOn && notifyState() === "granted" ? "on" : ""}" data-alerts aria-label="Alerts"></button>`}</div>
+      ${notifyState() === "denied" ? `<div class="lp-help">Your browser blocks notifications from Blip. To allow them: click the <b>🔒 / ⓘ</b> icon left of the address bar, set <b>Notifications</b> to <b>Allow</b>, then reload this page.</div>`
+        : notifyState() === "none" ? `<div class="lp-help">This browser can't show desktop notifications. Blip still shows asks in the tray and counts them in the tab title.</div>`
+        : liveAsked ? `<div class="lp-help">The browser didn't allow it. If no question popped up near the address bar, click the <b>🔒 / ⓘ</b> icon there and set <b>Notifications</b> to <b>Allow</b>.</div>` : ""}
       <div class="lp-acts"><button class="btn ghost" type="button" data-liveset="0">Turn off</button></div>`
     : `<div class="lp-gets"><div><span>👀</span>See what each bot is doing</div><div><span>✋</span>Allow or say no right here</div><div><span>🔔</span>A ping when one needs you</div></div>
       <div class="lp-acts"><button class="btn primary" type="button" data-liveset="1" ${i.broken ? "disabled" : ""}>Turn on</button></div>
@@ -2991,10 +2996,14 @@ $("#livePop").addEventListener("click", async e => {
     return;
   }
   if (t("[data-alerts]")) {
-    if (!alertsOn && window.Notification && Notification.permission !== "granted") {
-      if (await Notification.requestPermission() !== "granted") { toast("The browser blocked notifications for this page.", true); return; }
+    const on = alertsOn && notifyState() === "granted";
+    if (!on && notifyState() !== "granted") {
+      liveAsked = false;
+      const answer = await Notification.requestPermission();
+      if (answer !== "granted") { liveAsked = true; paintLivePop(); return; }
     }
-    alertsOn = !alertsOn; localStorage.setItem("blip:alerts", alertsOn ? "1" : "0"); paintLivePop();
+    alertsOn = !on; localStorage.setItem("blip:alerts", alertsOn ? "1" : "0"); paintLivePop();
+    if (alertsOn) new Notification("Blip alerts are on", { body: "You'll get one like this when a bot needs you or finishes." });
   }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && livePopOpen) { e.stopPropagation(); livePopOpen = false; $("#livePop").hidden = true; } }, true);
