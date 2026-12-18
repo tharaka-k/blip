@@ -86,6 +86,11 @@ try {
   await go("#/map");
   await page.screenshot({ path: path.join(OUT, "map.png"), fullPage: true });
 
+  await go("#/u");
+  await page.locator('[data-uni="reviewer"]').click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, "universal.png"), fullPage: true });
+
   await go("#/ask");
   await shot("ask.png");
   console.log("Screenshots saved in " + OUT);

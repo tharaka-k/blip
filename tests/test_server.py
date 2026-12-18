@@ -1213,6 +1213,40 @@ class LiveSwitch(Base):
         self.assertTrue(W.get("/api/hooks")[1]["broken"])
 
 
+class Universal(Base):  # universal bots: defined once, a copy started in any project
+    def tearDown(self):
+        W.set_state(next_bg=None)
+        for t in W.config().get("universal") or []:
+            self.ok("universal-delete", {"id": t["id"]})
+
+    def test_define_start_message_edit_delete(self):
+        self.fails("universal-save", {"name": "Reviewer"}, "instructions")
+        self.fails("universal-save", {"name": "R", "instructions": "x", "mode": "bypassPermissions"}, "permission mode")
+        uid = self.ok("universal-save", {"name": "Reviewer", "role": "Reviews code for bugs", "instructions": "Look for bugs first.",
+                                         "task": "Review the last change", "model": "haiku", "mode": "plan"})
+        self.assertEqual(uid, "reviewer")
+        # a copy in a project: its instructions in the system prompt, its model and mode, the project's details as the task
+        W.set_state(next_bg=S_WAIT[:8])
+        self.ok("new", {"task": "Review src/app.py, we use pytest", "cwd": str(W.misc), "universal": uid, "mode": ""})
+        argv = W.actions()[-1]["argv"]
+        self.assertEqual(argv[:7], ["--bg", "--permission-mode", "plan", "--model", "haiku", "-n", "Reviewer"])
+        self.assertIn("Look for bugs first.", argv[argv.index("--append-system-prompt") + 1])
+        self.assertEqual(argv[-1], "Review src/app.py, we use pytest")
+        self.assertEqual(W.bots()[S_WAIT]["from"], uid)
+        u = W.get("/api/bots")[1]["universal"][0]
+        self.assertEqual((u["id"], u["bots"]), (uid, [S_WAIT]))
+        # the class changes, every copy follows from its next message
+        self.ok("universal-save", {"id": uid, "name": "Reviewer", "instructions": "Look for security holes first."})
+        self.ok("message", {"sessionId": S_WAIT, "text": "Go on"})
+        argv = next(c["argv"] for c in reversed(W.actions()) if "--resume" in c["argv"])
+        self.assertIn("Look for security holes first.", argv[argv.index("--append-system-prompt") + 1])
+        # removing it leaves its bots as ordinary bots
+        self.ok("universal-delete", {"id": uid})
+        self.assertNotIn("from", W.bots()[S_WAIT])
+        self.assertFalse(W.config().get("made"))
+        self.fails("new", {"task": "x", "cwd": str(W.misc), "universal": uid}, "gone")
+
+
 class MoreLive(Base):  # options for new bots, forks, memory window, blocks and steps
     def tearDown(self):
         W.request("POST", "/api/hook", {"hook_event_name": "SessionEnd", "session_id": S_BUSY, "cwd": str(W.misc)})

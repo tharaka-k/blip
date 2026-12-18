@@ -57,6 +57,7 @@
   .page-project #intro, .page-project #dive, .page-project #void { display: none; }
   .page-flow #intro, .page-flow #crumb, .page-flow #hero, .page-flow #composer, .page-flow #lead, .page-flow #flows, .page-flow #dive, .page-flow #void { display: none; }
   .page-map #intro, .page-map #crumb, .page-map #hero, .page-map #composer, .page-map #lead, .page-map #dive, .page-map #void { display: none; }
+  .page-universal #intro, .page-universal #crumb, .page-universal #hero, .page-universal #composer, .page-universal #lead, .page-universal #dive, .page-universal #void, .page-universal #flows { display: none; }
   .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
 
   /* ---------- buttons ---------- */
@@ -606,6 +607,43 @@
   .omore { font-size: .72rem; color: var(--muted); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
            border: 1px dashed color-mix(in srgb, var(--pc) 55%, transparent); background: var(--bg); z-index: 2; }
   .omore:hover { color: var(--text); border-style: solid; }
+  /* universal bots: defined once, used in any project */
+  .uni { padding: 34px 0 10px; }
+  .ugrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 8px; }
+  .utile { position: relative; width: 132px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px 12px; border-radius: 22px; cursor: pointer;
+           color: var(--text); font: inherit; background: var(--surface); border: 1px solid var(--line); transition: transform .2s, border-color .2s; }
+  .utile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--uc) 60%, transparent); }
+  .utile.on { border-color: var(--uc); box-shadow: 0 0 40px -14px var(--uc); }
+  .utile .bot { --sz: 64px; }
+  .utile b { font-size: .92rem; } .utile small { color: var(--muted); font-size: .72rem; text-align: center; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
+  .utile .dna { position: absolute; top: 8px; right: 10px; font-size: .8rem; opacity: .8; }
+  .utile .uses { font: .66rem var(--mono); color: var(--uc); }
+  .utile.new { justify-content: center; border-style: dashed; color: var(--muted); min-height: 150px; }
+  .utile.new span { font-size: 2rem; line-height: 1; }
+  .udetail { margin: 26px auto 0; width: min(760px, 100%); padding: 20px 22px; border-radius: 22px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--uc) 40%, var(--line)); display: grid; gap: 14px; }
+  .udetail .uh { display: flex; gap: 14px; align-items: center; } .udetail .uh .bot { --sz: 56px; flex: none; }
+  .udetail .uh div { flex: 1; min-width: 0; } .udetail .uh b { font-size: 1.15rem; display: block; } .udetail .uh small { color: var(--muted); }
+  .udetail h4 { margin: 0 0 6px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .udetail pre { margin: 0; white-space: pre-wrap; font: .84rem/1.5 var(--font); max-height: 200px; overflow: auto; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .25); }
+  .uchips { display: flex; gap: 6px; flex-wrap: wrap; } .uchips span { font-size: .76rem; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, .06); }
+  .ucopies { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ucopies button { display: flex; flex-direction: column; align-items: center; gap: 2px; background: none; border: 0; color: var(--text); cursor: pointer; font: inherit; width: 70px; }
+  .ucopies .bot { --sz: 38px; } .ucopies small { font-size: .68rem; color: var(--muted); max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .uuse { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .uuse button { padding: 6px 12px; border-radius: 99px; cursor: pointer; font: inherit; font-size: .82rem; color: var(--text);
+                 background: color-mix(in srgb, var(--pc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); }
+  .uuse button:hover { border-color: var(--pc); }
+  .uacts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; } .uacts .grow { flex: 1; font-size: .82rem; color: #f3c2cc; }
+  .unirow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: .8rem; color: var(--muted); }
+  .unirow:empty { display: none; }
+  .unirow button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 99px; cursor: pointer; font: inherit; font-size: .8rem; color: var(--text);
+                   background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+  .unirow button .bot { --sz: 22px; } .unirow button:hover { border-color: var(--uc); }
+  .unirow button.on { background: color-mix(in srgb, var(--uc) 18%, transparent); border-color: var(--uc); }
+  .unirow .unote { flex-basis: 100%; font-size: .76rem; color: var(--muted); }
+  .cfrom { font: .66rem var(--mono); color: #c4b5fd; margin-top: -2px; }
+  #uniDlg .two { grid-template-columns: 1fr 1fr; }
+  #uniDlg textarea[name=instructions] { min-height: 150px; }
   .map-empty { text-align: center; color: var(--muted); }
   .crew .member { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; cursor: pointer; }
   .crew .member .bot { --sz: 52px; }
@@ -1019,6 +1057,8 @@
     .block .about { display: none; }
     .tnav a { padding: 6px 10px; }
   }
+  .tnav .narrow { display: none; }
+  @media (max-width: 600px) { .tnav .wide { display: none; } .tnav .narrow { display: inline; } .tnav { gap: 0; } .tnav a { padding: 6px 8px; } }
 </style>
 </head>
 <body class="page-home">
@@ -1032,6 +1072,7 @@
   <nav class="tnav">
     <a href="#/" data-nav="home">Projects</a>
     <a href="#/map" data-nav="map">Map</a>
+    <a href="#/u" data-nav="universal" title="Universal bots: make once, use in any project"><span class="wide">Universal</span><span class="narrow" aria-label="Universal">🧬</span></a>
     <a href="#/ask" data-nav="ask" class="ask">Ask Blip</a>
   </nav>
   <button class="livechip" id="liveChip" type="button" title="Live updates"><i></i><span>Live</span></button>
@@ -1058,6 +1099,7 @@
     <div class="cline"><span class="cplus" aria-hidden="true">＋</span><textarea id="task" rows="1"></textarea>
       <button class="btn primary" type="submit">Start bot</button></div>
     <div class="cmore">
+      <div class="unirow" id="uniRow"></div>
       <div class="quick" id="quick"></div>
       <div class="files" id="taskFiles"></div>
       <div class="row">
@@ -1119,6 +1161,7 @@
     <button class="btn" id="dTerm" title="Open this bot in a terminal window">⌨ Terminal</button>
     <button class="btn" id="dFork" title="Try another way: a copy of this chat that goes a different way. This one stays as it is.">⑂</button>
     <button class="btn" id="dKnow" title="What this bot knows: notes it read, files it looked at and changed">🧠</button>
+    <button class="btn" id="dUni" title="Make a universal bot from this one, to use in any project">🧬</button>
     <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
   </div>
   <div id="dConfirm" hidden>
@@ -1167,6 +1210,26 @@
     </div>
   </form>
 </dialog>
+<dialog id="uniDlg">
+  <form method="dialog" id="uniForm">
+    <h2 id="uniDlgTitle">New universal bot</h2>
+    <label>Name<input name="name" required maxlength="30" placeholder="e.g. Reviewer"></label>
+    <label>What it is, in one line<input name="role" maxlength="120" placeholder="Reviews code for bugs before I merge"></label>
+    <label><span>Instructions: how it works, in every project</span>
+      <textarea name="instructions" required maxlength="8000" placeholder="Look for bugs first, then readability. List problems by file. Never change files yourself."></textarea>
+      <span class="hint">Added to the system prompt of every copy, with each message. Edit them later and every copy follows.</span></label>
+    <label><span>First job (optional)</span><textarea name="task" maxlength="2000" placeholder="Review the latest changes"></textarea>
+      <span class="hint">Fills the job box when you start a copy. Add the project's details there.</span></label>
+    <div class="two">
+      <label>Model<select name="model" class="field"><option value="">Usual model</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (quick)</option><option value="fable">Fable</option></select></label>
+      <label>Mode<select name="mode" class="field"><option value="">Your usual mode</option><option value="manual">✋ Ask me first</option><option value="auto">⚡ Auto</option><option value="acceptEdits">✏️ Edits OK</option><option value="plan">🗺 Plan only</option></select></label>
+    </div>
+    <div class="bar">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="save">Save</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast"></div>
 
 <script>
@@ -1181,6 +1244,7 @@ const STATES = {
 };
 const OTHER = { id: "other", name: "Unsorted", icon: "📥", color: "#7d8394", folder: "~", about: "Sessions that are not in a project yet", links: [] };
 const PALETTE = ["#5b8def", "#a77bf3", "#f2a33a", "#3fbf7f", "#ef5a6f", "#e8875b", "#38c3d6", "#d8c24a"];
+let universal = [], uniPick = null, uniSel = null, uniDel = null;  // universal bots; the one picked in the job box; the one open on its page
 let bots = [], projects = [], home = "", openId = null, filter = "all", suggestionsCache = null;
 let master = { messages: [], busy: false, version: 0 }, pendingAsk = null;
 let leads = {}, leadConv = null, pendingLead = null;
@@ -1197,6 +1261,7 @@ function route() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
   if (h === "ask") return { page: "ask" };
   if (h === "map") return { page: "map" };
+  if (h === "u") return { page: "universal" };
   if (h.startsWith("flow/")) return { page: "flow", id: h.slice(5) };
   if (h.startsWith("p/")) return { page: "project", id: h.slice(2) };
   if (h && h !== "home") return { page: "project", id: h };
@@ -1247,7 +1312,7 @@ const SHAPES = [
   [88, 100, "46% 46% 50% 50% / 38% 38% 62% 62%"],           // pear
 ];
 function avatar(b, extraClass = "") {
-  const r = rng(hash(b.sessionId)), base = hueOf(proj(b.project).color);
+  const r = rng(hash(b.sessionId)), base = b.hue ?? hueOf(proj(b.project).color);
   const isMaster = extraClass.includes("master");
   const [w, hgt, rad] = isMaster ? SHAPES[0] : SHAPES[hash(b.sessionId + "shape") % SHAPES.length];
   const ballStyle = `width:${w}%;height:${hgt}%;left:${(100 - w) / 2}%;top:${100 - hgt}%;border-radius:${rad}`;
@@ -1311,7 +1376,7 @@ async function load() {
     const r = route(), pid = r.page === "project" && r.id !== "other" ? r.id : null;
     const [j, m, l] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json()),
       pid ? fetch("/api/master?project=" + encodeURIComponent(pid)).then(r => r.ok ? r.json() : null) : null]);
-    bots = j.bots; projects = j.projects; activityByP = j.activity || {}; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
+    bots = j.bots; projects = j.projects; universal = j.universal || []; activityByP = j.activity || {}; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
     leadConv = l ? { ...l, project: pid } : null;
     render();
     if (openId) refreshDrawer(false);
@@ -1323,7 +1388,7 @@ function render() {
   const r = route();
   document.body.className = "page-" + r.page + (r.page === "project" ? " ptab-" + ptabOf(proj(r.id)) : "")
     + (document.body.classList.contains("lockon") ? " lockon" : "") + (openId ? " drawer-open" : "");
-  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (r.page === "ask" || r.page === "map" ? r.page : "home")));
+  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (["ask", "map", "universal"].includes(r.page) ? r.page : "home")));
   setHTML($("#logo"), masterAvatar());
 
   const pOpts = allProjects().map(p => `<option value="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</option>`).join("");
@@ -1332,6 +1397,7 @@ function render() {
   renderVoid(r.page);
   if (r.page === "home") renderHome();
   if (r.page === "map") renderMap();
+  if (r.page === "universal") renderUniversal();
   if (r.page === "flow") renderFlowPage(r.id); else if (fx) fx = null;
   if (r.page === "project") renderProject(proj(r.id));
   renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
@@ -1924,6 +1990,110 @@ function tagNow(team) {
 let mapResize;
 addEventListener("resize", () => { clearTimeout(mapResize); mapResize = setTimeout(() => { if (route().page === "map") renderMap(); }, 120); });
 
+// ----- universal bots: a bot defined once (like a class) that any project can start a copy of (an object) -----
+const uniOf = id => id ? universal.find(t => t.id === id) : null;
+const uniHue = t => hash("uni-" + t.id + "hue") % 360;
+const uniAvatar = (t, extra = "") => avatar({ sessionId: "uni-" + t.id, project: "other", state: "awake", hue: uniHue(t) }, extra);
+const uniColor = t => `hsl(${uniHue(t)} 80% 66%)`;
+const MODE_SHORT = { manual: "✋ Ask me first", auto: "⚡ Auto", acceptEdits: "✏️ Edits OK", plan: "🗺 Plan only" };
+function renderUniversal() {
+  if (uniSel && !uniOf(uniSel)) uniSel = null;
+  const t = uniOf(uniSel);
+  const tile = u => { const used = new Set(u.bots.map(id => bot(id)?.project).filter(Boolean));
+    return `<button type="button" class="utile ${u.id === uniSel ? "on" : ""}" style="--uc:${uniColor(u)}" data-uni="${esc(u.id)}" title="${esc(u.role || u.name)}">
+      <span class="dna">🧬</span>${uniAvatar(u)}<b>${esc(u.name)}</b>${u.role ? `<small>${esc(u.role)}</small>` : ""}
+      <span class="uses">${u.bots.length ? `${u.bots.length === 1 ? "1 copy" : u.bots.length + " copies"} · ${plural(used.size, "project")}` : "not used yet"}</span></button>`; };
+  const detail = !t ? "" : `<div class="udetail" style="--uc:${uniColor(t)}">
+      <div class="uh">${uniAvatar(t)}<div><b>${esc(t.name)}</b><small>${esc(t.role || "A universal bot")}</small></div>
+        <button type="button" class="btn ghost" data-uniclose title="Close">✕</button></div>
+      <div class="uchips"><span>${t.model ? esc(t.model[0].toUpperCase() + t.model.slice(1)) : "Usual model"}</span><span>${esc(MODE_SHORT[t.mode] || "Your usual mode")}</span></div>
+      <div><h4>Instructions</h4><pre>${esc(t.instructions)}</pre></div>
+      ${t.task ? `<div><h4>First job</h4><pre>${esc(t.task)}</pre></div>` : ""}
+      <div><h4>Start a copy in</h4><div class="uuse">${allProjects().filter(p => p.id !== "other").map(p =>
+        `<button type="button" style="--pc:${esc(p.color)}" data-uniuse="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</button>`).join("") || `<span class="meta">Make a project first.</span>`}</div></div>
+      ${t.bots.length ? `<div><h4>Its copies</h4><div class="ucopies">${t.bots.map(bot).filter(Boolean).map(b =>
+        `<button type="button" class="member" data-id="${b.sessionId}" title="${esc(b.title)}">${avatar(b)}<small>${esc(botName(b))}</small><small>${esc(proj(b.project).icon)} ${esc(proj(b.project).name)}</small></button>`).join("")}</div></div>` : ""}
+      <div class="uacts">${uniDel === t.id ? `<span class="grow">Remove ${esc(t.name)}? Its copies stay, as ordinary bots.</span>
+          <button type="button" class="btn danger" data-unidelyes>Remove</button><button type="button" class="btn ghost" data-unidelno>Keep</button>`
+        : `<button type="button" class="btn ghost" data-unidel>🗑 Remove</button><button type="button" class="btn" data-uniedit>✎ Edit</button>`}</div>
+    </div>`;
+  setHTML($("#view"), `<section class="uni">
+    <div class="map-head"><h1>Universal <span class="gtext">bots</span></h1>
+      <p>Make a bot once, use it in any project. Each project gets its own copy, plus the details you add there.</p></div>
+    <div class="ugrid">${universal.map(tile).join("")}
+      <button type="button" class="utile new" data-uninew><span>＋</span><b>New universal bot</b><small>or 🧬 on any bot's chat</small></button></div>
+    ${detail}</section>`);
+}
+function openUniEditor(t = {}) {
+  const f = $("#uniForm");
+  f.dataset.id = t.id || "";
+  for (const k of ["name", "role", "instructions", "task", "model", "mode"]) f.elements[k].value = t[k] || "";
+  $("#uniDlgTitle").textContent = t.id ? `Edit ${t.name}` : "New universal bot";
+  $("#uniDlg").showModal();
+}
+$("#uniForm").addEventListener("submit", async e => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault();
+  const f = e.target, body = Object.fromEntries(["name", "role", "instructions", "task", "model", "mode"].map(k => [k, f.elements[k].value]));
+  try {
+    const id = await post("universal-save", { ...body, id: f.dataset.id || undefined });
+    $("#uniDlg").close(); toast(f.dataset.id ? `Saved. Every copy of ${body.name} follows from its next message.` : `${body.name} is ready for every project`);
+    uniSel = id; await load(); if (route().page !== "universal") location.hash = "#/u";
+  } catch (err) { toast(err.message, true); }
+});
+$("#view").addEventListener("click", async e => {
+  const g = sel => e.target.closest(sel);
+  if (route().page !== "universal") return;
+  if (g("[data-uninew]")) return openUniEditor();
+  if (g("[data-uni]")) { uniSel = uniSel === g("[data-uni]").dataset.uni ? null : g("[data-uni]").dataset.uni; uniDel = null; return renderUniversal(); }
+  if (g("[data-uniclose]")) { uniSel = null; return renderUniversal(); }
+  if (g("[data-uniedit]")) return openUniEditor(uniOf(uniSel));
+  if (g("[data-unidel]")) { uniDel = uniSel; return renderUniversal(); }
+  if (g("[data-unidelno]")) { uniDel = null; return renderUniversal(); }
+  if (g("[data-unidelyes]")) {
+    try { toast(await post("universal-delete", { id: uniSel })); uniSel = uniDel = null; load(); } catch (err) { toast(err.message, true); }
+    return;
+  }
+  if (g("[data-uniuse]")) {
+    const pid = g("[data-uniuse]").dataset.uniuse, t = uniOf(uniSel);
+    ptabs[pid] = "bots"; localStorage.setItem("blip:ptabs", JSON.stringify(ptabs));
+    location.hash = "#/p/" + encodeURIComponent(pid);
+    setTimeout(() => pickUni(t.id), 60);
+  }
+});
+// In a project's job box: the universal bots as chips. Picking one fills in its first job, model and mode;
+// what you write is the project's own details.
+function paintUniRow(p) {
+  setHTML($("#uniRow"), !universal.length || p.id === "other" ? "" : `<span title="Universal bots: made once, used in any project">🧬 Start from</span>${universal.map(t =>
+    `<button type="button" class="${uniPick === t.id ? "on" : ""}" style="--uc:${uniColor(t)}" data-unipick="${esc(t.id)}" title="${esc(t.role || t.name)}">${uniAvatar(t)}${esc(t.name)}${uniPick === t.id ? " ✕" : ""}</button>`).join("")}
+    ${uniOf(uniPick) ? `<span class="unote">${esc(uniOf(uniPick).name)}'s instructions come along. Write what this project needs.</span>` : ""}`);
+}
+function pickUni(id) {
+  const before = uniOf(uniPick), t = uniOf(id);
+  uniPick = t ? t.id : null;
+  const box = $("#task");
+  if (before?.task && box.value.trim() === before.task.trim()) box.value = "";  // only take back what we filled in
+  if (t) {
+    if (!box.value.trim() && t.task) box.value = t.task;
+    $("#newMode").value = t.mode || ""; $("#newModel").value = t.model || "";
+    $("#name").placeholder = `${t.name} (or another name)`;
+    $("#composer").classList.add("filled"); box.focus();
+  } else $("#name").placeholder = "Bot name (optional)";
+  $("#composer button[type=submit]").textContent = t ? `Start ${t.name}` : "Start bot";
+  modeHint(); composerSize();  // not a "change" event: that would make them your remembered choice
+  if (route().page === "project") paintUniRow(proj(route().id));
+}
+$("#uniRow").addEventListener("click", e => { const b = e.target.closest("[data-unipick]"); if (b) pickUni(uniPick === b.dataset.unipick ? null : b.dataset.unipick); });
+// 🧬 on a bot's chat: make a universal bot from it. Its first job becomes the instructions, to edit before saving.
+$("#dUni").onclick = async () => {
+  const b = bot(openId); if (!b) return;
+  let task = b.title;
+  try { const r = await fetch("/api/knows?id=" + encodeURIComponent(b.sessionId)); if (r.ok) task = (await r.json()).task || task; } catch {}
+  const model = (b.model || "").match(/opus|sonnet|haiku|fable/)?.[0] || "";
+  openUniEditor({ name: botName(b), role: b.title, instructions: task, model, mode: RUN_MODES_UI.includes(b.now?.mode) ? b.now.mode : "" });
+};
+const RUN_MODES_UI = ["manual", "auto", "acceptEdits", "plan"];
+
 function block(p) {
   const mood = leadMood(p.id), say = { working: "working", "needs-you": "needs you" }[mood];
   return `<a class="block leadblock" style="--tc:${esc(p.color)}" href="#/p/${encodeURIComponent(p.id)}" title="${esc(leadName(p.id))}, lead of ${esc(p.name)}">
@@ -1972,6 +2142,7 @@ function renderProject(p) {
   $("#newProject").value = p.id;
   $("#task").placeholder = `New job for ${p.name}…`;
   $("#composer").style.setProperty("--pc", p.color);
+  paintUniRow(p);
   setHTML($("#quick"), (p.tasks || []).map(t => `<button type="button" data-quick="${esc(t)}">${esc(t.length > 60 ? t.slice(0, 57) + "…" : t)}</button>`).join(""));
   updateHint();
   const shared = (p.links || []).filter(l => l.share);
@@ -2196,7 +2367,7 @@ function card(b) {  // a bot as a character with its name; hover (or focus) show
     <div class="cname">${esc(botName(b))}</div>
     ${b.state === "working" && b.now?.doing ? `<div class="cnow">${esc(b.now.doing)}</div>`
       : b.now?.blocked ? `<div class="cnow bad">blocked</div>` : memPct(b) >= 75 ? `<div class="cnow mem" title="Its memory window is ${memPct(b)}% full">memory ${memPct(b)}%</div>` : ""}
-    ${b.flow ? `<div class="crole">⇄ ${esc(b.flow.role)}</div>` : ""}
+    ${b.flow ? `<div class="crole">⇄ ${esc(b.flow.role)}</div>` : uniOf(b.from) ? `<div class="cfrom" title="A copy of the universal bot ${esc(uniOf(b.from).name)}">🧬 ${esc(uniOf(b.from).name)}</div>` : ""}
     <div class="pop"><div class="pop-in">
       <div class="name">${esc(b.title)}</div>
       <div class="meta"><span class="pstate">${st.label}</span> · ${botTrait(b)} · <span data-t="${b.updated}"></span> · ${plural(b.turns, "message")}${b.ctx ? ` · memory ${memPct(b)}%` : ""}</div>
@@ -2460,7 +2631,7 @@ async function refreshDrawer(scroll) {
   $("#drawer").className = "open s-" + b.state;
   if (document.activeElement !== $("#dName")) $("#dName").textContent = botName(b);
   $("#dMeta").textContent = `Your ${botTrait(b)} ${p.name} bot · ${b.title} · ${st.label}` + (b.model ? ` · ${shortModel(b.model)}` : "")
-    + (b.now?.mode ? ` · ${MODES[b.now.mode] || b.now.mode}` : "");
+    + (b.now?.mode ? ` · ${MODES[b.now.mode] || b.now.mode}` : "") + (uniOf(b.from) ? ` · 🧬 from ${uniOf(b.from).name}` : "");
   if (document.activeElement !== $("#dProject")) $("#dProject").value = b.project;
   const waiting = b.state === "needs-you" && b.live?.kind === "background";
   const busy = b.state === "working" || b.live?.kind === "interactive";
@@ -2902,10 +3073,11 @@ $("#composer").addEventListener("submit", async e => {
   try {
     if (taskFiles.some(f => !f.done && !f.error)) throw new Error("Wait for the files to finish uploading");
     if (!$("#task").value.trim() && taskFiles.length) throw new Error("Write what the bot should do with the files");
+    const from = uniOf(uniPick);
     await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder, shareContext: shareCtx,
-                        mode: $("#newMode").value, model: $("#newModel").value });
-    $("#task").value = ""; $("#name").value = ""; taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles")); composerSize();
-    toast(`New ${p.name} bot started`);
+                        mode: $("#newMode").value, model: $("#newModel").value, universal: from?.id || "" });
+    $("#task").value = ""; $("#name").value = ""; if (from) pickUni(null); taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles")); composerSize();
+    toast(from ? `New ${from.name} started in ${p.name}` : `New ${p.name} bot started`);
     setTimeout(load, 1500);
   } catch (err) { toast(err.message, true); }
   btn.disabled = false;

@@ -291,6 +291,9 @@ def all_bots(cfg=None):
         b["state"] = state_of(b.get("live"))
         b["project"] = project_of(b, cfg, projects)
         b["botName"] = (cfg["bots"].get(b["sessionId"]) or {}).get("name")
+        tpl = universal_of(b["sessionId"], cfg)
+        if tpl:
+            b["from"] = tpl["id"]
     apply_live(bots, live)
     for wf in cfg.get("workflows") or []:  # bots in a workflow carry its name and their role
         for n in wf.get("nodes") or []:
@@ -487,6 +490,64 @@ def context_file(pid, target):
     if target not in allowed:
         raise ValueError("Not a context file of this project")
     return Path(target).read_text(errors="replace")[:200000]
+
+
+# ---------- universal bots: defined once, copied into any project ----------
+# A universal bot is like a class: a name, a one-line role, instructions, an optional first task and a
+# model / mode. Starting one in a project makes a new bot (the object) in that project's folder, with
+# the instructions added to its system prompt and the project's own details as its first message.
+# Its instructions are added again with every message, so editing the universal bot changes all its copies.
+# `claude --bg` names its new session only by a short id (the start of the session id), so the link
+# from a bot to its universal bot is kept in config `made` as {short id: universal id}.
+UNI_LIMITS = {"name": 30, "role": 120, "instructions": 8000, "task": 2000}
+
+
+def universal_of(sid, cfg):
+    made = cfg.get("made") or {}
+    uid = next((u for short, u in made.items() if short and sid.startswith(short)), None)
+    return next((t for t in cfg.get("universal") or [] if t["id"] == uid), None) if uid else None
+
+
+def universal_prompt(tpl):
+    return (f'You are "{tpl["name"]}", a universal bot the user defined in Blip and uses in several projects'
+            + (f' ({tpl["role"]})' if tpl.get("role") else "") + ". Follow these instructions in every project:\n"
+            + tpl["instructions"])
+
+
+def bot_prompt(cwd, tpl=None):
+    """Everything added to a bot's system prompt: its universal bot's instructions and its project's shared links."""
+    parts = [universal_prompt(tpl)] if tpl and tpl.get("instructions") else []
+    extra = shared_context(cwd)
+    return "\n\n".join(parts + ([extra] if extra else []))
+
+
+def universal_save(cfg, data):
+    clean = {k: str(data.get(k) or "").strip()[:n] for k, n in UNI_LIMITS.items()}
+    if not clean["name"]:
+        raise ValueError("Give the universal bot a name")
+    if not clean["instructions"]:
+        raise ValueError("Write how it should work: its instructions")
+    for k, allowed in (("mode", RUN_MODES), ("model", RUN_MODELS)):
+        v = data.get(k) or ""
+        if v and v not in allowed:
+            raise ValueError("Unknown " + ("permission mode" if k == "mode" else "model"))
+        clean[k] = v
+    lst = cfg.setdefault("universal", [])
+    existing = next((t for t in lst if t["id"] == data.get("id")), None) if data.get("id") else None
+    if existing:
+        existing.update(clean)
+        return existing["id"]
+    uid = slugify(clean["name"], {t["id"] for t in lst})
+    lst.append({"id": uid, **clean, "created": int(time.time() * 1000)})
+    return uid
+
+
+def universal_view(cfg, bots):
+    used = {}
+    for b in bots:
+        if b.get("from"):
+            used.setdefault(b["from"], []).append(b["sessionId"])
+    return [{**t, "bots": used.get(t["id"], [])} for t in cfg.get("universal") or []]
 
 
 def shared_context(cwd):
@@ -1049,7 +1110,7 @@ def send_message(sid, bot, live, cwd, data):
             time.sleep(0.5)
         else:
             raise ValueError("The bot didn't stop in time, so the reply wasn't sent. Try again in a moment.")
-    extra = shared_context(cwd)
+    extra = bot_prompt(cwd, universal_of(sid, load_config()))
     out = run([CLAUDE, "--bg", "--resume", sid, *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
     if "copy" in out.lower():
         raise ValueError("Claude Code started a copy of this bot instead of continuing it: " + out[-200:])
@@ -1195,7 +1256,7 @@ def slugify(name, taken):
     return slug
 
 
-SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share"}
+SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share", "universal-save", "universal-delete"}
 CONTEXT_ACTIONS = {"context-note", "memory-forget", "reach-save"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
 BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete", "fork", "block-ok", "undo-file"}
@@ -1329,6 +1390,20 @@ def _act(action, data):
         save_config(cfg)
         return f'Bots now get "{link["label"]}"' if link["share"] else f'"{link["label"]}" is only for you now'
 
+    if action == "universal-save":
+        uid = universal_save(cfg, data)
+        save_config(cfg)
+        return uid
+
+    if action == "universal-delete":
+        uid = data.get("id")
+        if not any(t["id"] == uid for t in cfg.get("universal") or []):
+            raise ValueError("Unknown universal bot")
+        cfg["universal"] = [t for t in cfg["universal"] if t["id"] != uid]
+        cfg["made"] = {k: v for k, v in (cfg.get("made") or {}).items() if v != uid}
+        save_config(cfg)
+        return "Universal bot removed. The bots made from it stay, as ordinary bots."
+
     if action == "bot-name":
         name = (data.get("name") or "").strip()[:24]
         if name:
@@ -1343,13 +1418,27 @@ def _act(action, data):
         task = (data.get("task") or "").strip()
         if not task:
             raise ValueError("Write a task for the new bot")
+        tpl = None
+        if data.get("universal"):
+            tpl = next((t for t in cfg.get("universal") or [] if t["id"] == data["universal"]), None)
+            if not tpl:
+                raise ValueError("That universal bot is gone")
+            data = {"mode": tpl.get("mode"), "model": tpl.get("model"), **{k: v for k, v in data.items() if v}}
         cmd = [CLAUDE, "--bg", *run_options(data)]
-        if (data.get("name") or "").strip():
-            cmd += ["-n", data["name"].strip()]
-        extra = shared_context(cwd) if data.get("shareContext", True) else ""
+        name = (data.get("name") or "").strip() or (tpl["name"] if tpl else "")
+        if name:
+            cmd += ["-n", name]
+        extra = bot_prompt(cwd, tpl) if data.get("shareContext", True) else (universal_prompt(tpl) if tpl else "")
         if extra:
             cmd += ["--append-system-prompt", extra]
-        return run(cmd + ["--", task], cwd)
+        out = run(cmd + ["--", task], cwd)
+        m = re.search(r"claude (?:attach|logs|stop) ([0-9a-f]{6,})", out or "")
+        if tpl and m:
+            with _config_lock:
+                c = load_config()
+                c.setdefault("made", {})[m.group(1)] = tpl["id"]
+                save_config(c)
+        return out
 
     sid = data.get("sessionId", "")
     bots, _ = all_bots(cfg)
@@ -1372,7 +1461,7 @@ def _act(action, data):
         if not any(SESSIONS_DIR.glob(f"*/{sid}.jsonl")):
             raise ValueError("This bot has no conversation to copy yet")
         name = (bot.get("botName") or bot_name(sid)) + " (another way)"
-        extra = shared_context(cwd)
+        extra = bot_prompt(cwd, universal_of(sid, cfg))
         return run([CLAUDE, "--bg", "--resume", sid, "--fork-session", "-n", name, *run_options(data),
                     *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
 
@@ -2208,6 +2297,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg = load_config()
             bots, projects = all_bots(cfg)
             return self._send(200, {"bots": bots, "projects": projects, "leads": leads_summary(cfg, projects), "activity": activity(bots),
+                                    "universal": universal_view(cfg, bots),
                                     "flows": [flow_view(w) for w in cfg.get("workflows") or []],
                                     "home": str(HOME), "platform": sys.platform, "now": int(time.time() * 1000)})
         if url.path == "/api/master":

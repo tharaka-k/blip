@@ -132,7 +132,16 @@ class SampleWorld(World):
                 else:
                     a["pid"] = 4000 + n
                 agents.append(a)
-        cfg = {"projects": [dict(p) for p in PROJECTS], "sessions": {}, "bots": {}, "leads": {}}
+        cfg = {"projects": [dict(p) for p in PROJECTS], "sessions": {}, "bots": {}, "leads": {},
+               "universal": [  # made-up universal bots; two sample bots are copies of the Reviewer
+                   {"id": "reviewer", "name": "Reviewer", "role": "Reviews changes for bugs before I merge", "model": "sonnet", "mode": "plan",
+                    "instructions": "Look for bugs first, then readability.\nList problems by file, most serious first.\nNever change files yourself.",
+                    "task": "Review the latest changes", "created": 0},
+                   {"id": "writer", "name": "Writer", "role": "Writes clear docs and READMEs", "model": "", "mode": "acceptEdits",
+                    "instructions": "Short sentences. Show an example before explaining it.", "task": "", "created": 0},
+                   {"id": "tester", "name": "Tester", "role": "Writes and runs tests until they pass", "model": "haiku", "mode": "auto",
+                    "instructions": "Write the smallest test that shows the problem, then fix the code until every test passes.", "task": "", "created": 0}],
+               "made": {sid(5)[:8]: "reviewer", sid(1)[:8]: "reviewer", sid(7)[:8]: "tester"}}
         for p in PROJECTS:
             (self.home / p["folder"][2:]).mkdir(parents=True, exist_ok=True)
             (self.home / p["folder"][2:] / "CLAUDE.md").write_text(f"# {p['name']}\n")

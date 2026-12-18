@@ -568,6 +568,32 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await check("universal bot: make one, start a copy in a project, see where it came from", async () => {
+    await go("#/u");
+    assert(await page.locator(".tnav a.on").innerText() === "Universal", "Universal tab not highlighted");
+    await page.click("[data-uninew]");
+    await page.fill("#uniForm [name=name]", "Reviewer");
+    await page.fill("#uniForm [name=role]", "Reviews code for bugs");
+    await page.fill("#uniForm [name=instructions]", "Look for bugs first.");
+    await page.fill("#uniForm [name=task]", "Review the latest changes");
+    await page.selectOption("#uniForm [name=model]", "sonnet");
+    await page.click("#uniForm button[value=save]");
+    await until(() => (config().universal || []).some(t => t.id === "reviewer"), "universal bot not saved");
+    await until(() => page.locator(".udetail").count(), "its details did not open");
+    clearCalls(); setState({ next_bg: S_PHYS.slice(0, 8) });
+    await page.locator("[data-uniuse=physics]").click();
+    await until(async () => (await page.inputValue("#task")) === "Review the latest changes", "first job not filled in");
+    assert(await page.locator("#newModel").inputValue() === "sonnet", "model not taken from the universal bot");
+    await page.fill("#task", "Review the latest changes. We use pytest.");
+    await page.click("#composer .primary");
+    await until(() => calls().some(c => c.argv[0] === "--bg"), "copy not started");
+    const argv = calls().find(c => c.argv[0] === "--bg").argv;
+    assert(argv.includes("Reviewer") && argv[argv.indexOf("--append-system-prompt") + 1].includes("Look for bugs first."), "argv " + argv.join(" "));
+    await until(() => page.locator(`.card[data-id="${S_PHYS}"] .cfrom`).count(), "the card doesn't say it came from Reviewer");
+    setState({ next_bg: null });
+    await page.evaluate(() => post("universal-delete", { id: "reviewer" })); await page.waitForTimeout(300);
+  });
+
   await check("a bot's mind: see what it changed in a file and put the file back", async () => {
     const phys = path.join(home, "work/physics"), target = path.join(phys, "notes.md");
     fs.writeFileSync(target, "line one\nline TWO\n");

@@ -59,7 +59,10 @@ elif first == "--bg" and state.get("simulate_bg"):
     state_file.write_text(json.dumps(state))
     print("Started background session bg-" + sid[:8])
 elif first == "--bg":
-    print("Started background session bg-new")
+    # Like the real CLI: the new session is named only by a short id (the start of its session id).
+    short = state.get("next_bg") or "bg-new"
+    print("Started background session " + short)
+    print(f"  claude attach {short}    open in this terminal\n  claude logs {short}      show recent output\n  claude stop {short}      stop this session")
 elif first == "-p":
     # The master bot: write a transcript the way Claude Code does, then answer.
     sid = args[args.index("--session-id" if "--session-id" in args else "--resume") + 1]

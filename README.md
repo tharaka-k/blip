@@ -22,6 +22,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
   - the home page and the map show what each project's bots are doing right now
   - 🔔 desktop alerts when a bot needs you or finishes; the tab title counts the questions waiting
 - **Map:** one picture of how everything connects: Blip in the middle, each project's lead bot around it, and each lead's bots around their lead. Point at a bot to see its name and what it is doing; click to open it.
+- **Universal bots:** make a bot once (a name, a one-line role, instructions, a first job, a model and a mode) and start a copy of it in any project from the job box (🧬 Start from). Each copy works in its project's folder with the universal bot's instructions plus the details you add there. Edit the universal bot and every copy follows from its next message. 🧬 on any bot's chat turns that bot into a universal bot.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
 ![Blip home: one lead bot per project](docs/home.png)
@@ -37,6 +38,8 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 ![A workflow: a Coder and a Tester connected on the canvas](docs/workflow.png)
 
 ![The map: Blip, a lead bot per project, and each project's bots](docs/map.png)
+
+![Universal bots: made once, copied into any project](docs/universal.png)
 
 ![Ask Blip: the white master bot suggests what to do next](docs/ask.png)
 
