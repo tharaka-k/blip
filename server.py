@@ -115,6 +115,7 @@ class SessionFile:
         self.turns, self.msgs, self.mtime = 0, [], 0
         self.ctx, self.model = 0, ""
         self.asks = {}  # AskUserQuestion tool_use id -> the ask dict in msgs (to mark it answered)
+        self.plans = {}  # plan file -> its text as last written (ExitPlanMode's own copy can be an older one)
         self.days = {}  # local date -> [replies, output tokens], for the activity strip
 
     def refresh(self):
@@ -172,11 +173,11 @@ class SessionFile:
                     cell[1] += int(u.get("output_tokens") or 0)
             self._asks(t, m.get("content"), d.get("timestamp"))
             text = _text_of(m.get("content"))
-            if _is_noise(text):
+            if _is_noise(text) or (m.get("model") == "<synthetic>" and text.strip() == "No response requested."):
                 return
             if t == "user":
-                for a in self.asks.values():  # a message after a question closes it, answered or not
-                    a.setdefault("answer", "")
+                for a in self.asks.values():  # a message after a question answers it (Blip's buttons send one)
+                    a.setdefault("answer", re.sub(r"^My answer:\s*", "", text.strip())[:300])
             if t == "user":
                 self.turns += 1
                 self.first_user = self.first_user or text
@@ -213,10 +214,26 @@ class SessionFile:
                     self.msgs[-1].setdefault("asks", []).append(ask)
                 else:
                     self.msgs.append({"role": "assistant", "text": "", "time": stamp, "asks": [ask]})
+            elif t == "assistant" and c.get("type") == "tool_use" and c.get("name") in ("Write", "Edit") and \
+                    "/.claude/plans/" in str((c.get("input") or {}).get("file_path") or ""):
+                inp = c["input"]
+                if c["name"] == "Write":
+                    self.plans[inp["file_path"]] = str(inp.get("content") or "")
+                elif inp["file_path"] in self.plans:
+                    self.plans[inp["file_path"]] = self.plans[inp["file_path"]].replace(str(inp.get("old_string") or ""), str(inp.get("new_string") or ""), 1)
+            elif t == "assistant" and c.get("type") == "tool_use" and c.get("name") == "ExitPlanMode":
+                inp = c.get("input") or {}
+                ask = {"id": str(c.get("id") or ""), "plan": str(self.plans.get(str(inp.get("planFilePath") or "")) or inp.get("plan") or "")[:8000]}
+                self.asks[ask["id"]] = ask
+                if self.msgs and self.msgs[-1]["role"] == "assistant":
+                    self.msgs[-1].setdefault("asks", []).append(ask)
+                else:
+                    self.msgs.append({"role": "assistant", "text": "", "time": stamp, "asks": [ask]})
             elif t == "user" and c.get("type") == "tool_result" and c.get("tool_use_id") in self.asks:
                 r = c.get("content")
                 r = r if isinstance(r, str) else _text_of(r)
-                self.asks[c["tool_use_id"]]["answer"] = "" if c.get("is_error") else str(r)[:600]
+                if not c.get("is_error"):  # interrupted or refused: the next message says what happened
+                    self.asks[c["tool_use_id"]]["answer"] = str(r)[:600]
 
     def summary(self):
         if not self.first_user:
@@ -912,6 +929,7 @@ def knows(sid):
     # What fills its memory window: the first call's size is what it starts with (Claude Code's instructions,
     # tools, notes); after that, each growth is put down to the steps whose results came in between.
     base, prev, msg_id, pending, parts, setup = None, 0, None, [], [], {}
+    edits, worktree = {}, None  # tool_use id -> file it tried to change; its own git worktree, if it made one
     with open(files[0], errors="replace") as fh:
         for line in fh:
             try:
@@ -941,7 +959,24 @@ def knows(sid):
             if d.get("type") == "system" and d.get("subtype") == "compact_boundary":
                 base, prev, pending, parts = None, 0, [], []  # summarised: it starts again from here
                 continue
+            if d.get("type") == "attachment" and a.get("type") == "environment":
+                env = a.get("snapshot") or {}
+                worktree = {"path": env.get("workingDirectory"), "branch": (worktree or {}).get("branch")} if env.get("isWorktree") else None
             m = d.get("message") or {}
+            if d.get("type") == "user" and isinstance(m.get("content"), list):
+                for c in m["content"]:
+                    if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("tool_use_id") in edits:
+                        f = edits.pop(c["tool_use_id"])
+                        if c.get("is_error"):  # refused or failed: it didn't change the file
+                            changed[f] -= 1
+                            if changed[f] <= 0:
+                                changed.pop(f)
+                    if isinstance(c, dict) and c.get("type") == "tool_result" and "worktree" in str(c.get("content"))[:80].lower():
+                        mb = re.search(r"on branch \W?([\w./-]+)", str(c.get("content")))
+                        if mb and worktree is not None:
+                            worktree["branch"] = mb.group(1).rstrip("”\".")
+                        elif mb:
+                            worktree = {"path": None, "branch": mb.group(1).rstrip("”\".")}
             if d.get("type") == "user" and not _is_noise(_text_of(m.get("content"))):
                 pending.append("your message")
             if d.get("type") == "user" and not task:
@@ -978,11 +1013,15 @@ def knows(sid):
                     read[target] = read.get(target, 0) + 1
                 elif target and name in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
                     changed[target] = changed.get(target, 0) + 1
+                    if c.get("id"):
+                        edits[c["id"]] = target
     root = cwd.rstrip("/")
     extra = [x["value"] for x in reach_view(root or "/")["dirs"]] if root else []
     def where(f):
         f = os.path.normpath(os.path.join(root, f)) if root else f
         if f"/{sid}/" in f and re.match(r"/tmp/claude-\d+/", f):  # its own scratch space and task output
+            return "scratch"
+        if f.startswith(str(CLAUDE_HOME / "plans") + os.sep):  # the plan file plan mode writes
             return "scratch"
         if root and (f == root or f.startswith(root + os.sep)):
             return "inside"
@@ -998,7 +1037,8 @@ def knows(sid):
             r["before"] = "new" if v["backup"] is None else "saved"
     return {"cwd": cwd, "start": start, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
             "read": rows(read), "changed": changed_rows, "commands": commands, "web": web, "tokens": tokens,
-            "keysUsed": used, "fill": memory_fill(base, parts, tokens, setup)}
+            "keysUsed": used, "fill": memory_fill(base, parts, tokens, setup),
+            "worktree": worktree if worktree and worktree.get("path") else None}
 
 
 def step_label(name, inp):
@@ -1566,6 +1606,9 @@ def send_message(sid, bot, live, cwd, data):
     text = (data.get("text") or "").strip()
     if not text:
         raise ValueError("Empty message")
+    mode = data.get("mode") or ""  # e.g. a plan approved: go on in another permission mode
+    if mode and mode not in RUN_MODES:
+        raise ValueError("Unknown permission mode")
     if live.get("kind") == "interactive":
         raise ValueError("This session is open in a terminal. Type there, or close it first.")
     if live.get("kind") == "background" and bot["state"] == "working":
@@ -1590,11 +1633,17 @@ def send_message(sid, bot, live, cwd, data):
     job = job_state(live.get("id")) if live.get("kind") == "background" else None
     if job:
         rest, saved = split_flags(job["respawnFlags"])
-        if flags_key(saved) == flags_key(want):
+        old_mode = next((rest[i + 1] for i, x in enumerate(rest[:-1]) if x == "--permission-mode"), "")
+        if mode and mode != old_mode:
+            rest = [x for i, x in enumerate(rest) if x != "--permission-mode" and (i == 0 or rest[i - 1] != "--permission-mode")]
+            rest += ["--permission-mode", mode]
+        if flags_key(saved) == flags_key(want) and not (mode and mode != old_mode):
             want = []  # it keeps its own options
         else:          # new keys or instructions: forget its saved options, keep its conversation
             run([CLAUDE, "rm", live["id"]], cwd)
-            want = rest + want + (["-n", str(job["name"])[:60]] if job.get("name") else [])
+            want = rest + want + (["-n", str(job["name"])[:60]] if job.get("name") and "-n" not in rest else [])
+    elif mode:
+        want += ["--permission-mode", mode]
     out = run([CLAUDE, "--bg", "--resume", sid, *want, "--", text], cwd)
     if "copy" in out.lower():
         raise ValueError("Claude Code started a copy of this bot instead of continuing it: " + out[-200:])
@@ -2508,6 +2557,14 @@ def ask_view(tool, inp, cwd):
         return {"verb": "Open", "target": _clip(inp.get("url"), 160), "why": _clip(inp.get("prompt"), 120), "kind": "web"}
     if tool == "WebSearch":
         return {"verb": "Search the web for", "target": _clip(inp.get("query"), 160), "kind": "web"}
+    if tool == "ExitPlanMode":  # plan mode: it shows its plan and waits for an OK before it changes anything
+        plan, f = str(inp.get("plan") or ""), Path(str(inp.get("planFilePath") or ""))
+        try:  # the plan file is the newest version (only read from Claude Code's own plans folder)
+            if f.parent.resolve() == (CLAUDE_HOME / "plans").resolve() and f.suffix == ".md":
+                plan = f.read_text(errors="replace")
+        except OSError:
+            pass
+        return {"verb": "Approve", "target": "its plan", "plan": plan[:8000], "kind": "plan"}
     detail = json.dumps(inp, indent=1)[:2000] if inp else ""
     return {"verb": "Use", "target": tool.replace("mcp__", "").replace("__", " → "), "detail": detail, "kind": "tool"}
 

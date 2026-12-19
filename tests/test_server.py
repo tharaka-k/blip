@@ -305,6 +305,24 @@ class BotActions(Base):
         self.ok("keys-save", {"scope": "bot", "id": S_NIGHT, "keys": {"chrome": ""}})
         shutil.rmtree(job)
 
+    def test_approving_a_plan_moves_the_bot_out_of_plan_mode(self):
+        job = W.home / ".claude" / "jobs" / "bg-night"
+        job.mkdir(parents=True, exist_ok=True)
+        agents = json.loads((W.state / "state.json").read_text())["agents"]
+        self.ok("message", {"sessionId": S_NIGHT, "text": "x"})
+        flags = W.actions()[-1]["argv"][3:-2]
+        (job / "state.json").write_text(json.dumps({"name": "Night job", "respawnFlags": ["--permission-mode", "plan", "-n", "Night job", *flags]}))
+        W.set_state(agents=agents); W.clear_calls()
+        self.fails("message", {"sessionId": S_NIGHT, "text": "Go", "mode": "bypassPermissions"}, "Unknown permission mode")
+        self.ok("message", {"sessionId": S_NIGHT, "text": "Your plan is approved. Go ahead.", "mode": "manual"})
+        calls = [c["argv"] for c in W.actions()]
+        self.assertEqual(calls[1], ["rm", "bg-night"])
+        argv = calls[2]
+        self.assertNotIn("plan", argv)
+        self.assertEqual(argv[argv.index("--permission-mode") + 1], "manual")
+        self.assertEqual(argv.count("-n"), 1)  # its name once, not twice
+        shutil.rmtree(job)
+
     def test_message_waiting_bot_stops_then_resumes(self):
         self.ok("message", {"sessionId": S_WAIT, "text": "yes"})
         self.assertEqual([nokeys(c["argv"]) for c in W.actions()], [["stop", "bg-wait"], ["--bg", "--resume", S_WAIT, "--", "yes"]])
@@ -1055,6 +1073,37 @@ class Context(Base):
                                       {"what": "12 skills it can use", "tokens": 2000}, {"what": "Notes (CLAUDE.md)", "tokens": 1000}])
         self.assertEqual(f["steps"], [{"what": "Read paper.pdf", "tokens": 12000}, {"what": "Bash ls", "tokens": 1000}])
         self.assertEqual(f["rest"], 0)
+
+    def test_chat_shows_the_newest_plan_and_hides_the_clis_filler(self):
+        p, plan = str(W.physics), str(W.home / ".claude" / "plans" / "x.md")
+        use = lambda i, name, **inp: {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [{"type": "tool_use", "id": i, "name": name, "input": inp}]}}
+        W.write_session(S_PHYS, p, [
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Plan it"}},
+            use("w1", "Write", file_path=plan, content="# Old plan"), use("w2", "Write", file_path=plan, content="# New plan"),
+            use("e1", "ExitPlanMode", plan="# Old plan", planFilePath=plan),
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "e1", "content": "interrupted", "is_error": True}]}},
+            {"type": "assistant", "cwd": p, "message": {"role": "assistant", "model": "<synthetic>", "content": [{"type": "text", "text": "No response requested."}]}}])
+        msgs = W.get("/api/transcript?id=" + S_PHYS)[1]["messages"]
+        self.assertEqual(msgs[-1]["asks"][0]["plan"], "# New plan")
+        self.assertNotIn("answer", msgs[-1]["asks"][0])  # still open: an interrupted call isn't an answer
+        self.assertNotIn("No response requested.", json.dumps(msgs))
+        k = W.get("/api/knows?id=" + S_PHYS)[1]
+        self.assertEqual(k["changed"][0]["where"], "scratch")  # its plan file is not one of your files
+
+    def test_knows_leaves_out_refused_edits_and_finds_its_worktree(self):
+        p = str(W.physics)
+        tree = p + "/.claude/worktrees/fix"
+        use = lambda i, tool, **inp: {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [{"type": "tool_use", "id": i, "name": tool, "input": inp}]}}
+        res = lambda i, text, err=False: {"type": "user", "cwd": p, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": i, "content": text, "is_error": err}]}}
+        W.write_session(S_PHYS, p, [
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Fix it"}},
+            use("a", "Write", file_path=p + "/x.txt", content="1"), res("a", "Call EnterWorktree first", True),
+            use("b", "EnterWorktree", name="fix"), res("b", "Created worktree at “" + tree + "” on branch “worktree-fix”. The session is now working in the worktree."),
+            {"type": "attachment", "cwd": tree, "attachment": {"type": "environment", "snapshot": {"workingDirectory": tree, "isWorktree": True}}},
+            use("c", "Write", file_path=tree + "/x.txt", content="1"), res("c", "File created")])
+        k = W.get("/api/knows?id=" + S_PHYS)[1]
+        self.assertEqual([r["path"] for r in k["changed"]], [tree + "/x.txt"])
+        self.assertEqual(k["worktree"], {"path": tree, "branch": "worktree-fix"})
 
     def test_chat_shows_a_question_with_options_and_its_answer(self):
         p = str(W.physics)

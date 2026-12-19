@@ -395,6 +395,9 @@
   .qask .qopt:disabled { cursor: default; }
   .qask .qfoot { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .qask .qfoot .btn { margin-left: auto; }
   .qask .qans { margin-top: 6px; color: #6ee7b7; font-size: .8rem; }
+  #dRail .rtree { display: grid; gap: 2px; width: 100%; text-align: left; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font: inherit; font-size: .8rem; color: #bbf7d0;
+                   background: rgba(52, 211, 153, .07); border: 1px solid rgba(52, 211, 153, .3); cursor: pointer; }
+  #dRail .rtree small { color: var(--muted); font-size: .72rem; } #dRail .rtree code { font-size: .72rem; }
   .rfill { margin-top: 8px; font-size: .78rem; } .rfill summary { cursor: pointer; color: var(--muted); list-style: none; } .rfill summary::before { content: "▸ "; } .rfill[open] summary::before { content: "▾ "; }
   .rfill ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
   .rfill li { display: flex; gap: 8px; justify-content: space-between; } .rfill li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cfd3ea; }
@@ -964,6 +967,13 @@
   #dProject { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 9px; }
   #dProject option, #crumb option { background: var(--solid); }
   #msgs { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .qask .dplan { white-space: pre-wrap; max-height: 50vh; overflow: auto; margin: 6px 0 2px; font-size: .9rem; line-height: 1.5; }
+  .qask .dplan .mh { display: block; margin: 4px 0 2px; color: #fff; }
+  .qask.plan .qfoot { flex-wrap: wrap; } .qask.plan .qfoot .btn { margin-left: 0; }
+  #dAsk .dplan { white-space: pre-wrap; max-height: 46vh; overflow: auto; margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); font-size: .9rem; line-height: 1.5; }
+  #dAsk .dplan .mh { display: block; margin: 4px 0 2px; color: #fff; }
+  .msg .mh { display: block; font-size: 1.04em; margin: 4px 0 2px; color: #fff; }
+  .msg a { color: #a5b4fc; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
   .msg { padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; word-wrap: break-word; max-width: 92%; font-size: .92rem; }
   .msg.user { align-self: flex-end; background: rgba(124, 140, 255, .18); border: 1px solid rgba(124, 140, 255, .35); }
   .msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line); }
@@ -1238,6 +1248,7 @@
     <button class="btn attach" type="button" id="sendAttach" title="Attach files (or drag them here)">📎</button>
     <input type="file" id="sendFileInput" multiple hidden>
     <textarea id="sendText"></textarea>
+    <button class="btn" type="button" id="sendStop" hidden title="Stop it now. Its chat is kept; send a message to go on.">■ Stop</button>
     <button class="btn primary" type="submit">Send</button>
   </form>
   <div id="dRail"></div>
@@ -2237,10 +2248,11 @@ function withKeyAsks(html, b) {
 // The bot asks with its question tool (options to pick): show the question and its options as buttons.
 // Picking answers it with a message; "type your own" is the box below.
 const chatAsks = new Map(), qPicks = {};
-function askCards(m, b) {
+function askCards(m, b, last) {
   return (m.asks || []).map(a => {
     chatAsks.set(a.id, a);
-    const open = a.answer === undefined && b.live?.kind !== "interactive", picks = qPicks[a.id] || {};
+    if (a.plan !== undefined) return planCard(a, b, last);
+    const open = last && a.answer === undefined && b.live?.kind !== "interactive", picks = qPicks[a.id] || {};
     const one = a.questions.length === 1 && !a.questions[0].multi;
     return a.questions.map((q, qi) => `<div class="qask ${open ? "" : "done"}"><small>${q.header ? `<span class="qh">${esc(q.header)}</span>` : ""}${open ? `${esc(botName(b))} asks you` : "It asked"}</small>
       <div class="qq">${esc(q.question)}</div>
@@ -2248,6 +2260,17 @@ function askCards(m, b) {
       ${open && qi === a.questions.length - 1 ? `<div class="qfoot"><small>${q.multi ? "Pick one or more. " : ""}Or type your own answer below.</small>${one ? "" : `<button type="button" class="btn primary" data-qsend="${esc(a.id)}">Send answer</button>`}</div>` : ""}
       ${!open && a.answer ? `<div class="qans">✓ ${esc(a.answer.replace(/^User has answered your questions?:\s*/i, "").slice(0, 200))}</div>` : ""}</div>`).join("");
   }).join("");
+}
+// Plan mode: its plan, readable. Approving sends "go ahead" and lets it leave plan mode (asking first, or
+// making edits without asking). When Blip holds the request live, the buttons under the chat answer it instead.
+function planCard(a, b, last) {
+  const open = last && a.answer === undefined && b.state !== "working" && b.live?.kind !== "interactive";
+  const held = b.ask?.tool === "ExitPlanMode" && b.ask.where === "blip";
+  return `<div class="qask plan ${open ? "" : "done"}"><small><span class="qh">📋 Plan</span>${open ? `${esc(botName(b))} wants your OK before it changes anything` : "Its plan"}</small>
+    <div class="dplan">${fmt(a.plan || "")}</div>
+    ${open && !held ? `<div class="qfoot"><button type="button" class="btn primary" data-planok="${esc(a.id)}" data-mode="manual" title="It goes on, and asks before each change">Approve</button>
+      <button type="button" class="btn" data-planok="${esc(a.id)}" data-mode="acceptEdits" title="It goes on, and makes file edits without asking">Approve, edits without asking</button>
+      <small>or type below what to change</small></div>` : ""}</div>`;
 }
 async function sendAsk(id) {
   const a = chatAsks.get(id), b = bot(openId); if (!a || !b) return;
@@ -2257,6 +2280,13 @@ async function sendAsk(id) {
   try { await post("message", { sessionId: b.sessionId, text }); delete qPicks[id]; toast(`Answered ${botName(b)}`); await load(); }
   catch (err) { toast(err.message, true); }
 }
+$("#msgs").addEventListener("click", async e => {
+  const ok = e.target.closest("[data-planok]"), b = bot(openId);
+  if (!ok || !b) return;
+  ok.disabled = true;
+  try { await post("message", { sessionId: b.sessionId, text: "Your plan is approved. Go ahead.", mode: ok.dataset.mode }); toast(`${botName(b)} goes ahead with its plan`); await load(); }
+  catch (err) { toast(err.message, true); ok.disabled = false; }
+});
 $("#msgs").addEventListener("click", e => {
   const o = e.target.closest("[data-qask]"), s = e.target.closest("[data-qsend]");
   if (s) return sendAsk(s.dataset.qsend);
@@ -2863,6 +2893,7 @@ async function refreshDrawer(scroll) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = busy;
     $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
   }
+  $("#sendStop").hidden = !(b.state === "working" && b.live?.kind === "background") || forking;
   paintDrawerAsk(b); paintSteps(b); paintQuick(b); paintRail(b); tickTimes();
   const extraKeys = Object.keys(b.keys || {}).filter(k => k !== "web").length;
   $("#dKeys").textContent = extraKeys ? `🔑 ${extraKeys}` : "🔑";
@@ -2872,14 +2903,14 @@ async function refreshDrawer(scroll) {
     $("#sendText").placeholder = `⑂ A copy of ${botName(b)} remembers this whole chat. Tell it what to try differently… (Ctrl+Enter, Esc to cancel)`;
   } else $("#sendText").placeholder = b.ask?.where === "blip" ? `Or tell ${botName(b)} what to do instead… (Ctrl+Enter)` : waiting ? `${botName(b)} is waiting for your answer. Type it here (Ctrl+Enter), or attach files with 📎` :
     b.live?.kind === "interactive" ? "Open in a terminal right now. Type there." :
-    busy ? "Working… you can send the next message when it's done." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
+    busy ? "Working… send the next message when it's done, or ■ Stop it." : `Tell ${botName(b)} what to do next… (Ctrl+Enter)`;
   const box = $("#msgs"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const id = openId, cached = chatCache.get(id);
   const { messages, version } = await (await fetch("/api/transcript?id=" + encodeURIComponent(id))).json();
   if (id !== openId) return;                      // the user opened another chat meanwhile
-  const keySig = JSON.stringify([b.keys, b.project, b.live?.kind, qPicks]);
+  const keySig = JSON.stringify([b.keys, b.project, b.live?.kind, b.state === "working", b.ask?.tool, qPicks]);
   if (!cached || cached.version !== version || cached.keySig !== keySig) {
-    chatCache.set(id, { version, keySig, html: messages.map(m => `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) + askCards(m, b) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
+    chatCache.set(id, { version, keySig, html: messages.map((m, i) => `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) + askCards(m, b, i === messages.length - 1) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
   }
   setHTML(box, chatCache.get(id).html);
   if (scroll || atBottom) box.scrollTop = box.scrollHeight;
@@ -2895,11 +2926,19 @@ function tables(html) {
     const body = rows.filter(r => !/^\|?[\s:|-]+\|?$/.test(r.trim()));
     out.push('<table class="md">' + body.map((r, k) => "<tr>" + cells(r).map(c => k === 0 ? `<th>${c}</th>` : `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>");
   }
-  return out.join("\n").replace(/\n?(<table[\s\S]*?<\/table>)\n?/g, "$1");
+  return out.join("\n").replace(/\n*(<table[\s\S]*?<\/table>)\n*/g, "$1");
 }
+// A bot's markdown, simply: code blocks, tables, headings, bullets, inline code, bold, links (web links only).
 function fmt(t) {
-  return tables(esc(t)).replace(/```[\w-]*\n?([\s\S]*?)```/g, '<pre class="logs">$1</pre>')
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+  const blocks = [];
+  let h = esc(t).replace(/```[\w-]*\n?([\s\S]*?)```/g, (a, c) => { blocks.push(c.replace(/\n$/, "")); return `\u0000${blocks.length - 1}\u0000`; });
+  h = tables(h)
+    .replace(/^( *)[-*] +(?=\S)/gm, "$1• ")
+    .replace(/^#{1,6} +(.+)\n?/gm, '<b class="mh">$1</b>')
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+  return h.replace(/\n*\u0000(\d+)\u0000\n*/g, (a, i) => `<pre class="logs">${blocks[i]}</pre>`);
 }
 async function doAction(a, id) {
   try {
@@ -3107,6 +3146,13 @@ $("#ask").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#askForm").addEventListener("submit", e => { e.preventDefault(); askMaster($("#ask").value); });
 $("#scrim").onclick = $("#dClose").onclick = () => closeDrawer();
 $("#dTerm").onclick = () => openId && doAction("terminal", openId);
+$("#sendStop").onclick = async () => {
+  const id = openId; if (!id) return;
+  $("#sendStop").disabled = true;
+  try { await post("stop", { sessionId: id }); toast(`Stopped ${botName(bot(id))}. Send a message to go on.`); await load(); }
+  catch (e) { toast(e.message, true); }
+  $("#sendStop").disabled = false;
+};
 let forking = false;
 function setFork(on) {
   forking = on; $("#send").classList.toggle("forking", on); $("#dFork").classList.toggle("on", on);
@@ -3387,6 +3433,14 @@ function paintDrawerAsk(b) {
   if (!a) { el.hidden = true; el._html = null; el.innerHTML = ""; return; }
   el.hidden = false;
   const w = a.what, held = a.where === "blip";
+  if (w.kind === "plan") {  // plan mode: show the plan itself, and ask for an OK
+    setHTML(el, `<div class="dah">📋 ${esc(botName(b))} has a plan for you to approve
+        <small>its plan is above · asked <span data-t="${a.at}"></span> · it changes nothing until you say yes</small></div>
+      <div class="askacts">${held ? `<button class="btn ok" data-askans="allow" data-ask="${a.id}">Approve plan</button>
+        <button class="btn" data-askans="deny" data-ask="${a.id}">No, change it</button><span class="note">or type below what to change</span>`
+        : `<button class="btn" data-askterm="${b.sessionId}">${a.where === "terminal" ? "Go to its terminal" : "Open in a terminal"}</button><span class="note">Answer it in that window.</span>`}</div>`);
+    return;
+  }
   const body = w.kind === "edit" ? (w.diff || []).map(d => `<pre class="old">${esc(d.old) || " "}</pre><pre class="new">${esc(d.new) || " "}</pre>`).join("")
     : more(w) ? `<pre>${esc(w.detail)}</pre>` : "";
   setHTML(el, `<div class="dah">${esc(botName(b))} wants to ${esc(askVerb(a) || "do something")} <code>${esc(w.target)}</code>
@@ -3456,6 +3510,7 @@ function railView(b, k) {
       : `<button type="button" class="rf" disabled title="${esc(f.path)} (no saved copy to compare with)"><span>${label(name)}</span>${tag}</button>`; };
   return `<section><h4>Asked to</h4><div class="rtask">${esc(k.task || b.title)}</div><small class="rwhere">in ${esc(short(k.cwd || k.start || ""))}</small></section>
     <section><h4>Changed <span>${changed.length ? plural(changed.length, "file") : ""}</span></h4>
+      ${k.worktree ? `<button type="button" class="rtree" data-open="${esc(k.worktree.path)}" title="In a git repo, Claude Code has background bots change files in their own copy (a git worktree) instead of your folder. Your folder stays as it was until that branch is merged. Click to open the copy.">🌿 In its own copy${k.worktree.branch ? ` · <code>${esc(k.worktree.branch)}</code>` : ""}<small>Your folder is unchanged until you merge it</small></button>` : ""}
       ${changed.length ? `<div class="rfiles">${changed.slice(0, RAIL_FILES).map(file).join("")}</div>
         ${changed.length > RAIL_FILES ? `<button type="button" class="btn ghost" data-railmind style="margin-top:6px">+${changed.length - RAIL_FILES} more in its mind</button>` : ""}`
         : `<div class="rempty">No files changed yet.</div>`}</section>

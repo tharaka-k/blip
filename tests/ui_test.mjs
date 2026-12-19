@@ -681,6 +681,36 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await check("a plan shows readable with Approve; approving takes the bot out of plan mode", async () => {
+    const phys = path.join(home, "work/physics");
+    const tr = fs.readdirSync(path.join(home, ".claude/projects")).map(d => path.join(home, ".claude/projects", d, S_PHYS + ".jsonl")).find(f => fs.existsSync(f));
+    fs.appendFileSync(tr, JSON.stringify({ type: "assistant", cwd: phys, timestamp: new Date().toISOString(), message: { role: "assistant",
+      content: [{ type: "tool_use", id: "toolu_p1", name: "ExitPlanMode", input: { plan: "# Mark paper 2\n\n## Steps\n- Read the answers\n- See [the guide](https://example.com/guide)" } }] } }) + "\n");
+    await go("#/p/physics"); await page.waitForTimeout(300);
+    await page.evaluate(id => openDrawer(id), S_PHYS);
+    await until(() => page.locator(".qask.plan [data-planok]").count(), "no Approve button");
+    assert(await page.locator(".qask.plan .mh", { hasText: "Steps" }).count(), "heading not shown as a heading");
+    assert(await page.locator('.qask.plan a[href="https://example.com/guide"]').count(), "link not clickable");
+    assert(!(await page.locator(".qask.plan").innerText()).includes("##"), "raw markdown shown");
+    clearCalls();
+    await page.locator(".qask.plan [data-mode=manual]").click();
+    const c = await until(() => calls(true).find(c => c.argv.includes("--resume")), "approval not sent");
+    assert(c.argv.at(-1) === "Your plan is approved. Go ahead.", "argv " + c.argv.join(" "));
+    assert(c.argv[c.argv.indexOf("--permission-mode") + 1] === "manual", "mode not changed: " + c.argv.join(" "));
+    await page.keyboard.press("Escape");
+  });
+
+  await check("a working background bot can be stopped from its chat", async () => {
+    const S_BUSY = "55555555-5555-4555-8555-555555555555";
+    await go("#/"); await page.waitForTimeout(300);
+    await page.evaluate(id => openDrawer(id), S_BUSY);
+    await until(() => page.locator("#sendStop").isVisible(), "no Stop button while it works");
+    clearCalls();
+    await page.click("#sendStop");
+    await until(() => calls().find(c => c.argv[0] === "stop"), "stop not sent");
+    await page.keyboard.press("Escape");
+  });
+
   await check("a bot's mind: see what it changed in a file and put the file back", async () => {
     const phys = path.join(home, "work/physics"), target = path.join(phys, "notes.md");
     fs.writeFileSync(target, "line one\nline TWO\n");
