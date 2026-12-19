@@ -23,8 +23,16 @@ const home = await new Promise((ok, fail) => {
 });
 const root = path.dirname(home), stateDir = path.join(root, "state");
 const config = () => JSON.parse(fs.readFileSync(path.join(home, ".config/blip/config.json"), "utf8"));
-const calls = () => fs.readFileSync(path.join(stateDir, "calls.jsonl"), "utf8").split("\n").filter(Boolean).map(JSON.parse)
-  .filter(c => c.argv[0] !== "agents");
+// Calls to the fake tools. Without the flags that hand out keys (Chrome, web lookups, connections), unless raw.
+const KEY_FLAGS = ["--disallowedTools", "--allowedTools", "--settings"];
+const nokeys = argv => { const out = []; let rest = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (!rest && KEY_FLAGS.includes(argv[i])) { i++; continue; }
+    if (!rest && (argv[i] === "--chrome" || argv[i] === "--no-chrome")) continue;
+    out.push(argv[i]); if (argv[i] === "--") rest = true;
+  } return out; };
+const calls = (raw = false) => fs.readFileSync(path.join(stateDir, "calls.jsonl"), "utf8").split("\n").filter(Boolean).map(JSON.parse)
+  .filter(c => c.argv[0] !== "agents").map(c => raw || c.tool !== "claude" ? c : { ...c, argv: nokeys(c.argv) });
 const clearCalls = () => fs.writeFileSync(path.join(stateDir, "calls.jsonl"), "");
 const setState = kw => { const f = path.join(stateDir, "state.json"); fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), ...kw })); };
 
@@ -592,6 +600,29 @@ try {
     await until(() => page.locator(`.card[data-id="${S_PHYS}"] .cfrom`).count(), "the card doesn't say it came from Reviewer");
     setState({ next_bg: null });
     await page.evaluate(() => post("universal-delete", { id: "reviewer" })); await page.waitForTimeout(300);
+  });
+
+  await check("keys: give a bot Chrome and the calendar (ask first); its next message carries them", async () => {
+    const cj = path.join(home, ".claude.json");
+    fs.writeFileSync(cj, JSON.stringify({ claudeAiMcpEverConnected: ["claude.ai Google Calendar"] }));
+    await go("#/p/physics"); await page.waitForTimeout(300);
+    await page.evaluate(id => openDrawer(id), S_PHYS); await page.waitForTimeout(500);
+    await page.click("#dKeys");
+    await page.locator("[data-kset=chrome][data-kl=on]").click();
+    await page.locator("[data-kset='mcp:claude_ai_Google_Calendar'][data-kl=ask]").click();
+    await until(() => { const k = (config().botKeys || {})[S_PHYS] || {}; return k.chrome === "on" && k["mcp:claude_ai_Google_Calendar"] === "ask"; }, "keys not saved");
+    await page.keyboard.press("Escape");
+    assert(!(await page.locator("#keyPop").isVisible()), "Esc didn't close the keys");
+    assert(await page.locator("#drawer.open").count(), "Esc closed the chat too");
+    await until(async () => (await page.locator("#dKeys").innerText()).includes("2"), "key count not on the button");
+    clearCalls();
+    await page.fill("#sendText", "Book a slot for the lab");
+    await page.click("#send button[type=submit]");
+    const c = await until(() => calls(true).find(c => c.argv.includes("--resume")), "message not sent");
+    assert(c.argv.includes("--chrome") && c.argv[c.argv.indexOf("--settings") + 1].includes("mcp__claude_ai_Google_Calendar"), "argv " + c.argv.join(" "));
+    await page.evaluate(id => post("keys-save", { scope: "bot", id, keys: { chrome: "", "mcp:claude_ai_Google_Calendar": "" } }), S_PHYS);
+    fs.unlinkSync(cj);
+    await page.keyboard.press("Escape");
   });
 
   await check("a bot's mind: see what it changed in a file and put the file back", async () => {

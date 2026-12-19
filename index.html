@@ -355,6 +355,34 @@
   .mind-body { padding: 14px 16px 16px; overflow: auto; }
   #memPop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
   #memPop[hidden] { display: none; }
+  #keyPop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 3, 10, .55); backdrop-filter: blur(3px); }
+  #keyPop[hidden] { display: none; }
+  .mp-card.key-card { border-color: rgba(250, 204, 21, .42); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px #facc15; }
+  .key-card .mp-ico { background: rgba(250, 204, 21, .14); } .key-card .mp-ico .bot { --sz: 34px; }
+  .keyrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; padding: 8px 10px; border-radius: 14px; }
+  .keyrow:hover { background: rgba(255, 255, 255, .04); }
+  .keyrow .ki { font-size: 1.1rem; text-align: center; }
+  .keyrow b { font-weight: 600; font-size: .9rem; } .keyrow small { display: block; color: var(--muted); font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .keyrow small em { font-style: normal; color: #fde68a; }
+  .kseg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+  .kseg button { padding: 4px 11px; font-size: .75rem; background: none; border: 0; color: var(--muted); cursor: pointer; }
+  .kseg button:hover:not(:disabled) { color: var(--text); }
+  .kseg button.on[data-kl=off] { background: rgba(148, 163, 184, .2); color: #e2e8f0; }
+  .kseg button.on[data-kl=ask] { background: rgba(250, 204, 21, .2); color: #fde68a; }
+  .kseg button.on[data-kl=on] { background: rgba(52, 211, 153, .2); color: #a7f3d0; }
+  .kseg button:disabled { opacity: .28; cursor: not-allowed; }
+  .keyrow.inh .kseg button.on { background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(0, 0, 0, .18) 4px 8px); }
+  .kreset { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .85rem; padding: 2px 4px; visibility: hidden; }
+  .keyrow.own .kreset { visibility: visible; } .kreset:hover { color: var(--text); }
+  .kmore { margin: 4px 10px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .78rem; text-align: left; }
+  .keyfoot { padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; }
+  .keychips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .kchip { padding: 3px 9px; border-radius: 99px; font-size: .75rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: inherit; cursor: pointer; }
+  .kchip.ask { border-color: rgba(250, 204, 21, .45); } .kchip.on { border-color: rgba(52, 211, 153, .4); } .kchip.off { border-color: rgba(148, 163, 184, .35); text-decoration: line-through; color: var(--muted); }
+  .kchip small { color: var(--muted); margin-left: 3px; }
+  .kchip.add { border-style: dashed; color: var(--muted); }
+  .sharechip.keys.on { color: #fde68a; border: 1px solid rgba(250, 204, 21, .45); background: rgba(250, 204, 21, .08); }
+  .context .keyline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 4px 0 10px; }
   .mp-card { width: min(520px, 100%); max-height: 80vh; display: flex; flex-direction: column; border-radius: 22px; overflow: hidden;
              background: color-mix(in srgb, var(--solid) 97%, transparent); border: 1px solid rgba(236, 72, 153, .4); box-shadow: 0 30px 60px -20px #000, 0 0 40px -20px #ec4899;
              animation: pop .25s ease both; }
@@ -1113,6 +1141,7 @@
         <select class="field chipsel" id="newModel" title="Which model it uses">
           <option value="">Usual model</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (quick)</option><option value="fable">Fable</option></select>
         <span id="shareChip"></span>
+        <span id="keyChip"></span>
         <span class="hint" id="composerHint">Runs in the background. Ctrl+Enter to start.</span>
       </div>
     </div>
@@ -1147,6 +1176,7 @@
 <div id="scrim"></div>
 <div id="mindPop" hidden></div>
 <div id="memPop" hidden></div>
+<div id="keyPop" hidden></div>
 <div id="livePop" hidden></div>
 <div id="asks"></div>
 <aside id="drawer">
@@ -1161,6 +1191,7 @@
     <button class="btn" id="dTerm" title="Open this bot in a terminal window">⌨ Terminal</button>
     <button class="btn" id="dFork" title="Try another way: a copy of this chat that goes a different way. This one stays as it is.">⑂</button>
     <button class="btn" id="dKnow" title="What this bot knows: notes it read, files it looked at and changed">🧠</button>
+    <button class="btn" id="dKeys" data-keys="bot" title="Keys: what this bot may use (Chrome, web lookups, your connections)">🔑</button>
     <button class="btn" id="dUni" title="Make a universal bot from this one, to use in any project">🧬</button>
     <button class="btn" id="dDel" title="Delete this bot and its chat history">🗑</button>
   </div>
@@ -1244,6 +1275,7 @@ const STATES = {
 };
 const OTHER = { id: "other", name: "Unsorted", icon: "📥", color: "#7d8394", folder: "~", about: "Sessions that are not in a project yet", links: [] };
 const PALETTE = ["#5b8def", "#a77bf3", "#f2a33a", "#3fbf7f", "#ef5a6f", "#e8875b", "#38c3d6", "#d8c24a"];
+let keyCatalog = [], keyState = null, newKeys = {};  // keys Blip can hand out; the open keys pop-up; keys chosen for the next new bot
 let universal = [], uniPick = null, uniSel = null, uniDel = null;  // universal bots; the one picked in the job box; the one open on its page
 let bots = [], projects = [], home = "", openId = null, filter = "all", suggestionsCache = null;
 let master = { messages: [], busy: false, version: 0 }, pendingAsk = null;
@@ -1376,7 +1408,7 @@ async function load() {
     const r = route(), pid = r.page === "project" && r.id !== "other" ? r.id : null;
     const [j, m, l] = await Promise.all([fetch("/api/bots").then(r => r.json()), fetch("/api/master").then(r => r.json()),
       pid ? fetch("/api/master?project=" + encodeURIComponent(pid)).then(r => r.ok ? r.json() : null) : null]);
-    bots = j.bots; projects = j.projects; universal = j.universal || []; activityByP = j.activity || {}; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
+    bots = j.bots; projects = j.projects; universal = j.universal || []; keyCatalog = j.keyCatalog || []; activityByP = j.activity || {}; home = j.home; master = m; leads = j.leads || {}; flows = j.flows || [];
     leadConv = l ? { ...l, project: pid } : null;
     render();
     if (openId) refreshDrawer(false);
@@ -2008,6 +2040,8 @@ function renderUniversal() {
         <button type="button" class="btn ghost" data-uniclose title="Close">✕</button></div>
       <div class="uchips"><span>${t.model ? esc(t.model[0].toUpperCase() + t.model.slice(1)) : "Usual model"}</span><span>${esc(MODE_SHORT[t.mode] || "Your usual mode")}</span></div>
       <div><h4>Instructions</h4><pre>${esc(t.instructions)}</pre></div>
+      <div><h4>Keys</h4><div class="keychips">${heldChips(Object.fromEntries(keyCatalog.map(k => [k.id, keyCalc(k.id, {}, t).level])), `data-keys="universal" data-kid="${esc(t.id)}"`)}
+        <button type="button" class="kchip add" data-keys="universal" data-kid="${esc(t.id)}" title="What every copy may use">🔑 Change</button></div></div>
       ${t.task ? `<div><h4>First job</h4><pre>${esc(t.task)}</pre></div>` : ""}
       <div><h4>Start a copy in</h4><div class="uuse">${allProjects().filter(p => p.id !== "other").map(p =>
         `<button type="button" style="--pc:${esc(p.color)}" data-uniuse="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</button>`).join("") || `<span class="meta">Make a project first.</span>`}</div></div>
@@ -2061,6 +2095,83 @@ $("#view").addEventListener("click", async e => {
     setTimeout(() => pickUni(t.id), 60);
   }
 });
+// Keys: what a bot may use (Chrome, web lookups, each connection). Off / Ask (your OK each time) / On.
+// A bot gets its own choice, else its universal bot's, else the default (web on, the rest off); never more than its project allows.
+const KEY_RANK = { off: 0, ask: 1, on: 2 }, KEY_WORD = { off: "Off", ask: "Ask", on: "On" };
+const keyOf = id => keyCatalog.find(k => k.id === id);
+function keyCalc(k, own = {}, tpl, project) {
+  const grant = own[k] || tpl?.keys?.[k] || (k === "web" ? "on" : "off");
+  const cap = project?.keys?.[k] || "on";
+  return { grant, cap, from: own[k] ? "own" : tpl?.keys?.[k] ? "tpl" : "default", level: KEY_RANK[grant] <= KEY_RANK[cap] ? grant : cap };
+}
+function keyChip(id, level, attrs, extra = "") {
+  const k = keyOf(id); if (!k) return "";
+  return `<button type="button" class="kchip ${level}" ${attrs} title="${esc(k.label)}: ${KEY_WORD[level]}${level === "ask" ? " (asks you each time)" : ""}">${k.icon} ${esc(k.label)}${level === "ask" ? " <small>ask</small>" : ""}${extra}</button>`;
+}
+function keyCtx() {
+  const s = keyState; if (!s) return null;
+  if (s.scope === "bot") { const b = bot(s.id); if (!b) return null; b.keyOwn = b.keyOwn || {};
+    return { own: b.keyOwn, tpl: uniOf(b.from), project: proj(b.project), title: `${botName(b)}'s keys`, sub: "What it may use. Counts from its next message.", av: avatar(b) }; }
+  if (s.scope === "new") { const p = proj($("#newProject").value);
+    return { own: newKeys, tpl: uniOf(uniPick), project: p, title: "Keys for the new bot", sub: `In ${p.name}. Only what it needs.` }; }
+  if (s.scope === "universal") { const t = uniOf(s.id); if (!t) return null; t.keys = t.keys || {};
+    return { own: t.keys, title: `Keys for every ${t.name}`, sub: "Each copy gets these, unless its project allows less.", av: uniAvatar(t) }; }
+  const p = proj(s.id); if (!p) return null; p.keys = p.keys || {};
+  return { own: p.keys, project: null, cap: true, title: `Keys in ${p.name}`, sub: "The most any bot here may have. On = no limit." };
+}
+function openKeys(scope, id) { keyState = { scope, id, more: false }; paintKeys(); }
+function closeKeys() { const back = keyState?.scope === "new"; keyState = null; $("#keyPop").hidden = true; if (back) $("#task").focus(); }
+function paintKeys() {
+  const c = keyCtx(), el = $("#keyPop"); if (!c) return closeKeys();
+  el.hidden = false;
+  const extra = k => k.where === "plugin" || k.where === "seen in a bot";
+  const main = keyCatalog.filter(k => !extra(k)), more = keyCatalog.filter(extra);
+  const showMore = keyState.more || more.some(k => c.own[k.id]);
+  const row = k => {
+    const v = c.cap ? { level: c.own[k.id] || "on", cap: "on", from: c.own[k.id] ? "own" : "default" } : keyCalc(k.id, c.own, c.tpl, c.project);
+    const why = v.from === "tpl" ? ` · <em>from ${esc(c.tpl.name)}</em>` : "";
+    const capped = !c.cap && v.cap !== "on" ? ` · <em>${esc(c.project.name)} allows ${v.cap === "off" ? "none" : "at most Ask"}</em>` : "";
+    return `<div class="keyrow ${v.from === "own" ? "own" : "inh"}"><span class="ki">${k.icon}</span>
+      <div><b>${esc(k.label)}</b><small title="${esc(k.where)}">${esc(k.where)}${why}${capped}</small></div>
+      <span class="kseg">${["off", "ask", "on"].map(l => `<button type="button" data-kl="${l}" data-kset="${esc(k.id)}" class="${v.level === l ? "on" : ""}"
+        ${!c.cap && KEY_RANK[l] > KEY_RANK[v.cap] ? `disabled title="${esc(c.project.name)} doesn't allow more"` : ""}>${KEY_WORD[l]}</button>`).join("")}</span>
+      <button type="button" class="kreset" data-kreset="${esc(k.id)}" title="Back to ${c.cap ? "no limit" : v.from === "own" && c.tpl?.keys?.[k.id] ? c.tpl.name + "'s choice" : "the default"}">↺</button></div>`;
+  };
+  el.innerHTML = `<div class="mp-card key-card" role="dialog" aria-label="Keys">
+    <div class="mp-head"><span class="mp-ico">${c.av || "🔑"}</span><div><b>🔑 ${esc(c.title)}</b><small>${esc(c.sub)}</small></div>
+      <button class="btn ghost" type="button" data-kclose>✕</button></div>
+    <div class="mp-list">${main.map(row).join("")}
+      ${more.length ? (showMore ? more.map(row).join("") : `<button type="button" class="kmore" data-kmore>＋ ${plural(more.length, "more connection")}</button>`) : ""}</div>
+    <div class="keyfoot">🛡 ${c.cap ? "A limit here beats any key a bot holds." : "Off until you give it, except web lookups."} Blip keeps only names, never passwords or tokens.${liveInfo?.on ? "" : " Turn on Live so bots started outside Blip follow your choices too."}</div>
+  </div>`;
+}
+$("#keyPop").addEventListener("click", async e => {
+  const t = e.target.closest.bind(e.target);
+  if (e.target === $("#keyPop") || t("[data-kclose]")) return closeKeys();
+  if (t("[data-kmore]")) { keyState.more = true; return paintKeys(); }
+  const set = t("[data-kset]"), reset = t("[data-kreset]");
+  if (!set && !reset) return;
+  const c = keyCtx(), id = (set || reset).dataset[set ? "kset" : "kreset"], level = set ? set.dataset.kl : "";
+  if (keyState.scope === "new") { if (level) newKeys[id] = level; else delete newKeys[id]; paintKeys(); return paintKeyChip(); }
+  const before = c.own[id];
+  if (level) c.own[id] = level; else delete c.own[id];
+  paintKeys();
+  try { await post("keys-save", { scope: keyState.scope, id: keyState.id, keys: { [id]: level } }); load(); }
+  catch (err) { if (before) c.own[id] = before; else delete c.own[id]; paintKeys(); toast(err.message, true); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && keyState) { e.stopPropagation(); closeKeys(); } }, true);
+// The job box: which keys the next bot gets
+function paintKeyChip() {
+  const p = proj($("#newProject").value);
+  if (!p || p.id === "other" || !keyCatalog.length) return setHTML($("#keyChip"), "");
+  const held = keyCatalog.filter(k => k.id !== "web" && keyCalc(k.id, newKeys, uniOf(uniPick), p).level !== "off");
+  setHTML($("#keyChip"), `<button type="button" class="sharechip keys ${held.length ? "on" : ""}" data-keys="new"
+    title="Keys: what the new bot may use. Click to change.">🔑 ${held.length ? esc(held.slice(0, 2).map(k => k.label).join(", ")) + (held.length > 2 ? ` +${held.length - 2}` : "") : "No extra keys"}</button>`);
+}
+// Held keys as chips (non-off), for the rail, a universal bot and a project
+function heldChips(levels, attrs, used = {}) {
+  return keyCatalog.filter(k => levels[k.id] && levels[k.id] !== "off").map(k => keyChip(k.id, levels[k.id], attrs, used[k.id] ? ` <small>${used[k.id]}×</small>` : "")).join("");
+}
 // In a project's job box: the universal bots as chips. Picking one fills in its first job, model and mode;
 // what you write is the project's own details.
 function paintUniRow(p) {
@@ -2080,7 +2191,7 @@ function pickUni(id) {
     $("#composer").classList.add("filled"); box.focus();
   } else $("#name").placeholder = "Bot name (optional)";
   $("#composer button[type=submit]").textContent = t ? `Start ${t.name}` : "Start bot";
-  modeHint(); composerSize();  // not a "change" event: that would make them your remembered choice
+  modeHint(); composerSize(); paintKeyChip();  // not a "change" event: that would make them your remembered choice
   if (route().page === "project") paintUniRow(proj(route().id));
 }
 $("#uniRow").addEventListener("click", e => { const b = e.target.closest("[data-unipick]"); if (b) pickUni(uniPick === b.dataset.unipick ? null : b.dataset.unipick); });
@@ -2148,6 +2259,7 @@ function renderProject(p) {
   const shared = (p.links || []).filter(l => l.share);
   setHTML($("#shareChip"), shared.length ? `<button type="button" class="sharechip ${shareCtx ? "on" : ""}" data-sharectx
     title="${esc(shared.map(l => l.label).join(", "))}">🔗 ${shareCtx ? `Gets ${plural(shared.length, "shared link")}` : "No shared links"}</button>` : "");
+  paintKeyChip();
   setHTML($("#hero"), hero(p, list));
   setHTML($("#pctx"), context(p));
   const q = ($("#search2")?.value || "").toLowerCase();
@@ -2291,6 +2403,10 @@ function context(p) {
     <div class="shelf" data-ctxdrop="out">${shelf || `<small>no private links</small>`}
       <button type="button" class="orb addlink" data-editproject="${esc(p.id)}" title="Add a link"><span>＋</span>link</button></div>
     ${reachSec(p, d)}
+    <div class="step"><b>4</b> Keys <small>the most a bot here may use</small></div>
+    <div class="keyline">${keyCatalog.filter(k => (p.keys || {})[k.id] && p.keys[k.id] !== "on").map(k => keyChip(k.id, p.keys[k.id], `data-keys="project" data-kid="${esc(p.id)}"`)).join("")
+      || `<small class="meta">No limits: each bot holds only the keys you give it.</small>`}
+      <button type="button" class="kchip add" data-keys="project" data-kid="${esc(p.id)}" title="Limit what any bot in ${esc(p.name)} may use">🔑 Set limits</button></div>
   </section>`;
 }
 
@@ -2640,6 +2756,8 @@ async function refreshDrawer(scroll) {
     $("#send button[type=submit]").textContent = waiting ? "Reply" : "Send";
   }
   paintDrawerAsk(b); paintSteps(b); paintQuick(b); paintRail(b); tickTimes();
+  const extraKeys = Object.keys(b.keys || {}).filter(k => k !== "web").length;
+  $("#dKeys").textContent = extraKeys ? `🔑 ${extraKeys}` : "🔑";
   if (forking) {
     $("#sendText").disabled = $("#send button[type=submit]").disabled = false;
     $("#send button[type=submit]").textContent = "Start copy";
@@ -2800,6 +2918,7 @@ $("#projDelete").onclick = async () => {
 // ----- events -----
 document.addEventListener("click", async e => {
   const t = e.target.closest.bind(e.target);
+  if (t("[data-keys]")) { const el = t("[data-keys]"); return openKeys(el.dataset.keys, el.dataset.kid || (el.dataset.keys === "bot" ? openId : "")); }
   if (t("[data-newproject]")) return openProjectEditor(null);
   if (t("[data-suggest]")) { const el = t("[data-suggest]"); return openProjectEditor(null, { folder: el.dataset.suggest, name: el.dataset.sname }); }
   if (t(".mv[data-ctxshare]")) { const r = route(), el = t(".mv[data-ctxshare]"), l = (proj(r.id).links || []).find(x => x.target === el.dataset.ctxshare);
@@ -3049,7 +3168,7 @@ $("#task").addEventListener("input", composerSize);
 // Open while you use it; close a moment after focus leaves, so the click that moved focus lands where you aimed.
 $("#composer").addEventListener("focusin", () => { clearTimeout(composerSize.t); $("#composer").classList.add("open"); });
 $("#composer").addEventListener("focusout", () => { clearTimeout(composerSize.t);
-  composerSize.t = setTimeout(() => { if (!$("#composer").contains(document.activeElement)) $("#composer").classList.remove("open"); }, 250); });
+  composerSize.t = setTimeout(() => { if (!$("#composer").contains(document.activeElement) && keyState?.scope !== "new") $("#composer").classList.remove("open"); }, 250); });
 for (const [area, form] of [["#task", "#composer"], ["#sendText", "#send"]])
   $(area).addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $(form).requestSubmit(); });
 
@@ -3075,7 +3194,8 @@ $("#composer").addEventListener("submit", async e => {
     if (!$("#task").value.trim() && taskFiles.length) throw new Error("Write what the bot should do with the files");
     const from = uniOf(uniPick);
     await post("new", { task: withFiles($("#task").value, taskFiles), name: $("#name").value, cwd: p.path || p.folder, shareContext: shareCtx,
-                        mode: $("#newMode").value, model: $("#newModel").value, universal: from?.id || "" });
+                        mode: $("#newMode").value, model: $("#newModel").value, universal: from?.id || "", keys: newKeys });
+    newKeys = {}; paintKeyChip();
     $("#task").value = ""; $("#name").value = ""; if (from) pickUni(null); taskFiles.length = 0; renderFiles(taskFiles, $("#taskFiles")); composerSize();
     toast(from ? `New ${from.name} started in ${p.name}` : `New ${p.name} bot started`);
     setTimeout(load, 1500);
@@ -3219,6 +3339,9 @@ function railView(b, k) {
         ${changed.length > RAIL_FILES ? `<button type="button" class="btn ghost" data-railmind style="margin-top:6px">+${changed.length - RAIL_FILES} more in its mind</button>` : ""}`
         : `<div class="rempty">No files changed yet.</div>`}</section>
     <section class="rstats"><div><b>${read.length}</b><small>files read</small></div><div><b>${k.commands}</b><small>commands</small></div><div><b>${k.web}</b><small>web lookups</small></div></section>
+    <section><h4>Keys <span>${Object.values(k.keysUsed || {}).reduce((a, n) => a + n, 0) ? "used" : ""}</span></h4>
+      <div class="keychips">${heldChips(b.keys || {}, `data-keys="bot"`, k.keysUsed || {}) || `<span class="rempty">No keys.</span>`}
+        <button type="button" class="kchip add" data-keys="bot" title="Give or take keys">🔑 Change</button></div></section>
     <section><h4>Memory window <span>≈${Math.round(k.tokens / 1000)}k · ${pct}%</span></h4><div class="rbar ${pct >= 75 ? "full" : ""}"><i style="width:${pct}%"></i></div>
       ${pct >= 75 ? `<div class="rnote">Nearly full: older parts of the chat get summarised soon.</div>` : ""}</section>
     <button type="button" class="btn ghost" data-railmind>🧠 Open its mind</button>`;

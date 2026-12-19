@@ -91,6 +91,15 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(OUT, "universal.png"), fullPage: true });
 
+  // keys: a bot copied from the Reviewer, in a project that limits Chrome and Gmail
+  await go("#/p/shop");
+  await page.evaluate(() => openDrawer(document.querySelector('.card[data-id^="00000005"]').dataset.id));
+  await page.waitForTimeout(1200);
+  await page.click("#dKeys");
+  await page.waitForTimeout(400);
+  await shot("keys.png");
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+
   await go("#/ask");
   await shot("ask.png");
   console.log("Screenshots saved in " + OUT);

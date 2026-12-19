@@ -23,6 +23,7 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
   - 🔔 desktop alerts when a bot needs you or finishes; the tab title counts the questions waiting
 - **Map:** one picture of how everything connects: Blip in the middle, each project's lead bot around it, and each lead's bots around their lead. Point at a bot to see its name and what it is doing; click to open it.
 - **Universal bots:** make a bot once (a name, a one-line role, instructions, a first job, a model and a mode) and start a copy of it in any project from the job box (🧬 Start from). Each copy works in its project's folder with the universal bot's instructions plus the details you add there. Edit the universal bot and every copy follows from its next message. 🧬 on any bot's chat turns that bot into a universal bot.
+- **Keys:** choose what each bot may use: Chrome, web lookups, and each connection you have set up (Gmail, Calendar, Drive, GitHub, …). Each is **Off**, **Ask** (your OK every time) or **On**. Everything is off until you give it, except web lookups. Give keys from a bot's chat (🔑), when you start it (🔑 in the job box), or to a universal bot so every copy gets them. A project can set limits that beat any key a bot holds (Context tab). Blip passes them to Claude Code every time it starts or messages a bot; with Live on, bots started outside Blip follow the keys you set too. Blip keeps only the names, never passwords or tokens.
 - **Find old work:** earlier sessions are kept under their project with search, instead of being lost in `claude --resume`.
 
 ![Blip home: one lead bot per project](docs/home.png)
@@ -40,6 +41,8 @@ It shows every Claude Code session as a little **bot**, sorted into your **proje
 ![The map: Blip, a lead bot per project, and each project's bots](docs/map.png)
 
 ![Universal bots: made once, copied into any project](docs/universal.png)
+
+![Keys: what a bot may use, and what its project allows](docs/keys.png)
 
 ![Ask Blip: the white master bot suggests what to do next](docs/ask.png)
 

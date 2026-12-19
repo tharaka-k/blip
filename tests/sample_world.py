@@ -141,7 +141,15 @@ class SampleWorld(World):
                     "instructions": "Short sentences. Show an example before explaining it.", "task": "", "created": 0},
                    {"id": "tester", "name": "Tester", "role": "Writes and runs tests until they pass", "model": "haiku", "mode": "auto",
                     "instructions": "Write the smallest test that shows the problem, then fix the code until every test passes.", "task": "", "created": 0}],
-               "made": {sid(5)[:8]: "reviewer", sid(1)[:8]: "reviewer", sid(7)[:8]: "tester"}}
+               "made": {sid(5)[:8]: "reviewer", sid(1)[:8]: "reviewer", sid(7)[:8]: "tester"},
+               # keys: one bot may use Chrome and asks before using the calendar; the Shop never gets Gmail
+               "botKeys": {sid(1): {"chrome": "on", "mcp:claude_ai_Google_Calendar": "ask"}}}
+        cfg["universal"][0]["keys"] = {"mcp:github": "on"}
+        next(p for p in cfg["projects"] if p["id"] == "shop")["keys"] = {"mcp:claude_ai_Gmail": "off", "chrome": "ask"}
+        # made-up connections, names only (Blip never reads their secrets)
+        (self.home / ".claude.json").write_text(json.dumps({
+            "mcpServers": {"github": {"command": "github-mcp"}, "notion": {"command": "notion-mcp"}},
+            "claudeAiMcpEverConnected": ["claude.ai Gmail", "claude.ai Google Calendar", "claude.ai Google Drive"]}))
         for p in PROJECTS:
             (self.home / p["folder"][2:]).mkdir(parents=True, exist_ok=True)
             (self.home / p["folder"][2:] / "CLAUDE.md").write_text(f"# {p['name']}\n")

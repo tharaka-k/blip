@@ -270,6 +270,7 @@ def all_bots(cfg=None):
     cfg = cfg or load_config()
     projects = projects_view(cfg)
     live = live_sessions()
+    catalog = key_catalog(cfg)
     bots = {}
     if SESSIONS_DIR.exists():
         for f in SESSIONS_DIR.glob("*/*.jsonl"):
@@ -294,6 +295,10 @@ def all_bots(cfg=None):
         tpl = universal_of(b["sessionId"], cfg)
         if tpl:
             b["from"] = tpl["id"]
+        proj = next((p for p in projects if p["id"] == b["project"]), None)
+        eff = effective_keys(own_keys(b["sessionId"], cfg), tpl, proj, catalog)
+        b["keys"] = {k: v for k, v in eff.items() if v != "off"}
+        b["keyOwn"] = own_keys(b["sessionId"], cfg)
     apply_live(bots, live)
     for wf in cfg.get("workflows") or []:  # bots in a workflow carry its name and their role
         for n in wf.get("nodes") or []:
@@ -550,6 +555,250 @@ def universal_view(cfg, bots):
     return [{**t, "bots": used.get(t["id"], [])} for t in cfg.get("universal") or []]
 
 
+# ---------- keys: which bot may use Chrome, web lookups and each connection (MCP server) ----------
+# A key is "off", "ask" (each use needs your OK) or "on". What a bot gets: its own choice, else its universal bot's,
+# else KEY_DEFAULT (web on, everything else off); never more than its project allows (project `keys` are caps).
+# Blip turns that into command-line flags every time it starts a bot, sends it a message, forks it or opens it in a
+# terminal (`key_flags`). With Live on, a PreToolUse hook (`key_guard`) also refuses calls against keys someone set
+# on purpose, for any session, including ones started outside Blip. Blip stores only names, never tokens.
+KEY_LEVELS = ("off", "ask", "on")
+KEY_DEFAULT = {"web": "on"}
+KEY_SCAN = 40       # newest transcripts read to find connections only plugins or claude.ai know about
+KEY_TTL = float(os.environ.get("BLIP_KEY_TTL", "60"))  # seconds the list of keys is kept
+_key_cache = {"at": 0.0, "list": None}
+KEY_ICONS = [("gmail", "✉️"), ("mail", "✉️"), ("calendar", "📅"), ("drive", "🗂️"), ("docs", "📄"), ("slack", "💬"),
+             ("notion", "📝"), ("github", "🐙"), ("linear", "📐"), ("atlassian", "📋"), ("jira", "📋"),
+             ("playwright", "🎭"), ("binance", "💰"), ("stripe", "💳"), ("cloudflare", "☁️"), ("datadog", "🐶"),
+             ("postgres", "🗄️"), ("sql", "🗄️"), ("artifacts", "🖼️"), ("remote", "🛰️")]
+CLAUDE_JSON = Path(os.environ.get("BLIP_CLAUDE_JSON", HOME / ".claude.json"))
+
+
+def mcp_id(name):
+    return re.sub(r"[^A-Za-z0-9_-]", "_", str(name))
+
+
+def key_label(server):
+    for pre, after in (("claude_ai_", ""), ("plugin_", "")):
+        if server.startswith(pre):
+            server = server[len(pre):]
+            if pre == "plugin_" and "_" in server:  # plugin_<plugin>_<server>
+                plugin, _, rest = server.partition("_")
+                server = rest if rest and rest != plugin else plugin
+    return server.replace("_", " ").replace("-", " ").strip() or server
+
+
+def key_icon(server):
+    low = server.lower()
+    return next((i for k, i in KEY_ICONS if k in low), "🔌")
+
+
+def key_of_tool(tool):
+    tool = str(tool or "")
+    if tool in ("WebFetch", "WebSearch"):
+        return "web"
+    if tool.startswith("mcp__claude-in-chrome__"):
+        return "chrome"
+    if tool.startswith("mcp__"):
+        server = tool[5:].split("__", 1)[0]
+        return "mcp:" + server if server else None
+    return None
+
+
+def _servers_in_transcripts():
+    found = set()
+    files = []
+    if SESSIONS_DIR.exists():
+        for f in SESSIONS_DIR.glob("*/*.jsonl"):
+            try:
+                files.append((f.stat().st_mtime, f))
+            except OSError:
+                pass
+    for _, f in sorted(files, reverse=True)[:KEY_SCAN]:
+        try:
+            with open(f, errors="replace") as fh:
+                for i, line in enumerate(fh):
+                    if i > 120:
+                        break
+                    if "deferred_tools_delta" not in line and "mcp__" not in line:
+                        continue
+                    try:
+                        a = (json.loads(line).get("attachment") or {})
+                    except (ValueError, AttributeError):
+                        continue
+                    for n in a.get("addedNames") or [] if a.get("type") == "deferred_tools_delta" else []:
+                        k = key_of_tool(n)
+                        if k and k.startswith("mcp:"):
+                            found.add(k[4:])
+        except OSError:
+            pass
+    return found
+
+
+def key_catalog(cfg=None):
+    """Every key Blip can hand out: Chrome, web lookups, and each connection found in Claude Code's settings or
+    in the tool lists of recent bots. Names only."""
+    now = time.time()
+    if _key_cache["list"] is not None and now - _key_cache["at"] < KEY_TTL:
+        return _key_cache["list"]
+    cfg = cfg or load_config()
+    servers, where = {}, {}
+    try:
+        cj = json.loads(CLAUDE_JSON.read_text()) if CLAUDE_JSON.exists() else {}
+    except (OSError, ValueError):
+        cj = {}
+    cj = cj if isinstance(cj, dict) else {}
+    for name in (cj.get("mcpServers") or {}):
+        servers.setdefault(mcp_id(name), "your settings")
+    for path, pv in (cj.get("projects") or {}).items():
+        for name in ((pv or {}).get("mcpServers") or {}) if isinstance(pv, dict) else {}:
+            servers.setdefault(mcp_id(name), "local settings of " + shorten(path))
+    for name in cj.get("claudeAiMcpEverConnected") or []:
+        servers.setdefault(mcp_id(name), "claude.ai connector")
+    for p in projects_view(cfg):
+        try:
+            mj = json.loads((Path(p["path"]) / ".mcp.json").read_text())
+            for name in (mj.get("mcpServers") or {}):
+                servers.setdefault(mcp_id(name), ".mcp.json of " + p["name"])
+        except (OSError, ValueError, AttributeError):
+            pass
+    for name in _servers_in_transcripts():
+        servers.setdefault(name, "plugin" if name.startswith("plugin_") else "seen in a bot")
+    servers.pop("claude-in-chrome", None)
+    out = [{"id": "chrome", "label": "Chrome", "icon": "🧭", "where": "your browser, signed in as you"},
+           {"id": "web", "label": "Web lookups", "icon": "🔎", "where": "web search and fetching pages"}]
+    out += sorted(({"id": "mcp:" + n, "label": key_label(n), "icon": key_icon(n), "where": w} for n, w in servers.items()),
+                  key=lambda k: (k["where"] == "plugin", k["label"].lower()))
+    _key_cache.update(at=now, list=out)
+    return out
+
+
+def _rank(level):
+    return KEY_LEVELS.index(level) if level in KEY_LEVELS else 0
+
+
+def own_keys(sid, cfg):
+    """A bot's own keys. Saved by full session id, or by the short id `claude --bg` printed when Blip started it."""
+    bk = cfg.get("botKeys") or {}
+    if sid in bk:
+        return bk[sid]
+    return next((v for k, v in bk.items() if k and sid and sid.startswith(k)), {})
+
+
+def project_by_cwd(cwd, cfg, sid=""):
+    projects = projects_view(cfg)
+    pid = project_of({"sessionId": sid, "cwd": str(cwd or "")}, cfg, projects)
+    return next((p for p in projects if p["id"] == pid), None)
+
+
+def effective_keys(own, tpl, project, catalog):
+    out = {}
+    for k in (c["id"] for c in catalog):
+        grant = own.get(k) or ((tpl or {}).get("keys") or {}).get(k) or KEY_DEFAULT.get(k, "off")
+        cap = ((project or {}).get("keys") or {}).get(k) or "on"
+        out[k] = grant if _rank(grant) <= _rank(cap) else cap
+    return out
+
+
+def keys_for(sid, cwd, cfg, tpl=None, own=None):
+    tpl = tpl if tpl is not None else universal_of(sid, cfg) if sid else None
+    own = own if own is not None else own_keys(sid, cfg) if sid else {}
+    return effective_keys(own, tpl, project_by_cwd(cwd, cfg, sid), key_catalog(cfg))
+
+
+def _key_tools(k):
+    return ["WebFetch", "WebSearch"] if k == "web" else ["mcp__claude-in-chrome"] if k == "chrome" else ["mcp__" + k[4:]]
+
+
+def key_flags(eff):
+    """Command-line flags that give a bot exactly these keys."""
+    deny, ask, allow = [], [], []
+    for k, level in eff.items():
+        (deny if level == "off" else ask if level == "ask" else allow).extend(_key_tools(k))
+    flags = ["--chrome" if eff.get("chrome") in ("ask", "on") else "--no-chrome"]
+    if deny:
+        flags += ["--disallowedTools", ",".join(deny)]
+    if allow:
+        flags += ["--allowedTools", ",".join(allow)]
+    if ask:
+        flags += ["--settings", json.dumps({"permissions": {"ask": ask}})]
+    return flags
+
+
+def clean_keys(raw, catalog):
+    ids = {c["id"] for c in catalog}
+    out = {}
+    for k, v in (raw or {}).items() if isinstance(raw, dict) else []:
+        if k in ids and v in KEY_LEVELS:
+            out[k] = v
+    return out
+
+
+def keys_save(cfg, data):
+    """POST keys-save {scope: bot | project | universal, id, keys: {key: off|ask|on, or "" to inherit}}."""
+    catalog = key_catalog(cfg)
+    scope, rid = data.get("scope"), str(data.get("id") or "")
+    raw = data.get("keys") if isinstance(data.get("keys"), dict) else {}
+    if scope == "bot":
+        if not UUID_RE.fullmatch(rid):
+            raise ValueError("Unknown bot")
+        bk = cfg.setdefault("botKeys", {})
+        cur = dict(own_keys(rid, cfg))
+        for k in [k for k in bk if rid.startswith(k)]:  # one entry per bot, under its full id from now on
+            bk.pop(k)
+        target = cur
+    elif scope == "project":
+        p = next((p for p in cfg["projects"] if p["id"] == rid), None)
+        if not p:
+            raise ValueError("Unknown project")
+        target = p.setdefault("keys", {})
+    elif scope == "universal":
+        t = next((t for t in cfg.get("universal") or [] if t["id"] == rid), None)
+        if not t:
+            raise ValueError("Unknown universal bot")
+        target = t.setdefault("keys", {})
+    else:
+        raise ValueError("Unknown key scope")
+    ids = {c["id"] for c in catalog}
+    for k, v in raw.items():
+        if k not in ids:
+            continue
+        if v in KEY_LEVELS:
+            target[k] = v
+        elif not v:
+            target.pop(k, None)
+    if scope == "bot" and target:
+        cfg["botKeys"][rid] = target
+    save_config(cfg)
+    return "Keys saved. They count from the bot's next message." if scope == "bot" else "Keys saved."
+
+
+def key_guard(data):
+    """The PreToolUse hook for web lookups and connections: refuse what a key set on purpose doesn't allow.
+    Only keys someone chose (on the bot, its universal bot or its project) count here, so sessions you run
+    yourself keep their usual tools unless you decided otherwise."""
+    sid, tool = str(data.get("session_id") or ""), str(data.get("tool_name") or "")
+    k = key_of_tool(tool)
+    if not k or not UUID_RE.fullmatch(sid) or is_master(data.get("cwd")):
+        return {}
+    cfg = load_config()
+    tpl = universal_of(sid, cfg)
+    project = project_by_cwd(data.get("cwd"), cfg, sid)
+    chosen = [v for v in (own_keys(sid, cfg).get(k), ((tpl or {}).get("keys") or {}).get(k),
+                          ((project or {}).get("keys") or {}).get(k)) if v in KEY_LEVELS]
+    if not chosen:
+        return {}
+    level = min(chosen, key=_rank)
+    label = next((c["label"] for c in key_catalog(cfg) if c["id"] == k), k)
+    if level == "off":
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                       "permissionDecisionReason": f"This bot has no key for {label} in Blip. "
+                                       "Don't try another way to reach it; tell the user it needs that key."}}
+    if level == "ask":
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                       "permissionDecisionReason": f"{label} needs your OK each time (Blip key)."}}
+    return {}
+
+
 def shared_context(cwd):
     """Text added to a bot's instructions: the links of its project that you share with bots."""
     cfg = load_config()
@@ -571,6 +820,7 @@ def knows(sid):
     if not files:
         raise ValueError("Session not found")
     loaded, read, changed, task, cwd, start, tokens, commands, web = {}, {}, {}, "", "", "", 0, 0, 0
+    used = {}
     with open(files[0], errors="replace") as fh:
         for line in fh:
             try:
@@ -600,6 +850,9 @@ def knows(sid):
                 if not isinstance(c, dict) or c.get("type") != "tool_use":
                     continue
                 name, inp = c.get("name"), c.get("input") or {}
+                k = key_of_tool(name)
+                if k:
+                    used[k] = used.get(k, 0) + 1
                 target = inp.get("file_path") or inp.get("notebook_path") or (inp.get("path") if name in ("Glob", "Grep") else None)
                 if name == "Bash":
                     commands += 1
@@ -628,7 +881,8 @@ def knows(sid):
         if v:
             r["before"] = "new" if v["backup"] is None else "saved"
     return {"cwd": cwd, "start": start, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
-            "read": rows(read), "changed": changed_rows, "commands": commands, "web": web, "tokens": tokens}
+            "read": rows(read), "changed": changed_rows, "commands": commands, "web": web, "tokens": tokens,
+            "keysUsed": used}
 
 
 def file_versions(sid):
@@ -1110,8 +1364,10 @@ def send_message(sid, bot, live, cwd, data):
             time.sleep(0.5)
         else:
             raise ValueError("The bot didn't stop in time, so the reply wasn't sent. Try again in a moment.")
-    extra = bot_prompt(cwd, universal_of(sid, load_config()))
-    out = run([CLAUDE, "--bg", "--resume", sid, *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
+    cfg = load_config()
+    extra = bot_prompt(cwd, universal_of(sid, cfg))
+    out = run([CLAUDE, "--bg", "--resume", sid, *key_flags(keys_for(sid, cwd, cfg)),
+               *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
     if "copy" in out.lower():
         raise ValueError("Claude Code started a copy of this bot instead of continuing it: " + out[-200:])
     return out
@@ -1256,7 +1512,7 @@ def slugify(name, taken):
     return slug
 
 
-SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share", "universal-save", "universal-delete"}
+SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share", "universal-save", "universal-delete", "keys-save"}
 CONTEXT_ACTIONS = {"context-note", "memory-forget", "reach-save"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
 BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete", "fork", "block-ok", "undo-file"}
@@ -1404,6 +1660,9 @@ def _act(action, data):
         save_config(cfg)
         return "Universal bot removed. The bots made from it stay, as ordinary bots."
 
+    if action == "keys-save":
+        return keys_save(cfg, data)
+
     if action == "bot-name":
         name = (data.get("name") or "").strip()[:24]
         if name:
@@ -1424,7 +1683,8 @@ def _act(action, data):
             if not tpl:
                 raise ValueError("That universal bot is gone")
             data = {"mode": tpl.get("mode"), "model": tpl.get("model"), **{k: v for k, v in data.items() if v}}
-        cmd = [CLAUDE, "--bg", *run_options(data)]
+        own = clean_keys(data.get("keys"), key_catalog(cfg))
+        cmd = [CLAUDE, "--bg", *run_options(data), *key_flags(keys_for("", cwd, cfg, tpl=tpl, own=own))]
         name = (data.get("name") or "").strip() or (tpl["name"] if tpl else "")
         if name:
             cmd += ["-n", name]
@@ -1433,10 +1693,13 @@ def _act(action, data):
             cmd += ["--append-system-prompt", extra]
         out = run(cmd + ["--", task], cwd)
         m = re.search(r"claude (?:attach|logs|stop) ([0-9a-f]{6,})", out or "")
-        if tpl and m:
+        if m and (tpl or own):
             with _config_lock:
                 c = load_config()
-                c.setdefault("made", {})[m.group(1)] = tpl["id"]
+                if tpl:
+                    c.setdefault("made", {})[m.group(1)] = tpl["id"]
+                if own:
+                    c.setdefault("botKeys", {})[m.group(1)] = own
                 save_config(c)
         return out
 
@@ -1462,8 +1725,16 @@ def _act(action, data):
             raise ValueError("This bot has no conversation to copy yet")
         name = (bot.get("botName") or bot_name(sid)) + " (another way)"
         extra = bot_prompt(cwd, universal_of(sid, cfg))
-        return run([CLAUDE, "--bg", "--resume", sid, "--fork-session", "-n", name, *run_options(data),
-                    *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
+        out = run([CLAUDE, "--bg", "--resume", sid, "--fork-session", "-n", name, *run_options(data),
+                   *key_flags(keys_for(sid, cwd, cfg)), *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
+        m = re.search(r"claude (?:attach|logs|stop) ([0-9a-f]{6,})", out or "")
+        own = own_keys(sid, cfg)
+        if m and own:
+            with _config_lock:
+                c = load_config()
+                c.setdefault("botKeys", {})[m.group(1)] = dict(own)
+                save_config(c)
+        return out
 
     if action == "delete":
         return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")))
@@ -1492,7 +1763,8 @@ def _act(action, data):
                 return "Switched to its terminal window"
             raise ValueError(f"Already open in a terminal window (process {live.get('pid')}), "
                              "but Blip can't bring that window to the front. Look for it in your open windows.")
-        open_terminal(cwd, ["attach", live["id"]] if live.get("kind") == "background" else ["--resume", sid])
+        open_terminal(cwd, ["attach", live["id"]] if live.get("kind") == "background"
+                      else [*key_flags(keys_for(sid, cwd, cfg)), "--resume", sid])
         return "Opened in a new terminal"
 
     if action == "stop":
@@ -2016,6 +2288,8 @@ def live_kind(sid):
 
 
 def hook_event(data):
+    if data.get("blip_guard"):
+        return key_guard(data)
     sid = str(data.get("session_id") or "")
     ev = str(data.get("hook_event_name") or "")
     if not UUID_RE.fullmatch(sid) or ev not in HOOK_EVENTS or is_master(data.get("cwd")):
@@ -2206,6 +2480,13 @@ def hook_command():
     return f"{shlex.quote(sys.executable)} {shlex.quote(str(HOOK_SCRIPT))} {PORT} 2>/dev/null || true"
 
 
+def guard_command():
+    return f"{shlex.quote(sys.executable)} {shlex.quote(str(HOOK_SCRIPT))} {PORT} guard 2>/dev/null || true"
+
+
+GUARD_MATCHER = "mcp__.*|WebFetch|WebSearch"
+
+
 def _ours(h):
     c = str((h or {}).get("command") or "") if isinstance(h, dict) else ""
     return "hook.py" in c and "blip" in c.lower()
@@ -2219,7 +2500,9 @@ def hooks_status():
     mine = [(ev, h) for ev, groups in hooks.items() if isinstance(groups, list)
             for g in groups if isinstance(g, dict) for h in (g.get("hooks") or []) if _ours(h)]
     have = {ev for ev, _ in mine}
-    stale = any(h.get("command") != hook_command() for _, h in mine)  # Blip moved, or runs on another port
+    stale = any(h.get("command") not in (hook_command(), guard_command()) for _, h in mine)  # Blip moved, or another port
+    guarded = any(ev == "PreToolUse" and h.get("command") == guard_command() for ev, h in mine)
+    stale = stale or (bool(mine) and not guarded)  # turned on before keys existed: turn on again to add the guard
     with LIVE_COND:
         seen = max((c["at"] for c in LIVE.values()), default=0)
         watchers = WATCHERS[0]
@@ -2267,6 +2550,8 @@ def hooks_set(on):
             h = {"type": "command", "command": cmd, "timeout": 600} if ev == "PermissionRequest" else \
                 {"type": "command", "command": cmd, "async": True, "timeout": 10}
             hooks.setdefault(ev, []).append({"hooks": [h]})
+        hooks["PreToolUse"].append({"matcher": GUARD_MATCHER,
+                                    "hooks": [{"type": "command", "command": guard_command(), "timeout": 10}]})
     write_json(f, s)
     return "Live updates on. New and resumed bots report to Blip." if on else "Live updates off."
 
@@ -2298,6 +2583,7 @@ class Handler(BaseHTTPRequestHandler):
             bots, projects = all_bots(cfg)
             return self._send(200, {"bots": bots, "projects": projects, "leads": leads_summary(cfg, projects), "activity": activity(bots),
                                     "universal": universal_view(cfg, bots),
+                                    "keyCatalog": key_catalog(cfg),
                                     "flows": [flow_view(w) for w in cfg.get("workflows") or []],
                                     "home": str(HOME), "platform": sys.platform, "now": int(time.time() * 1000)})
         if url.path == "/api/master":

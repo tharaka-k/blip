@@ -25,6 +25,23 @@ def tearDownModule():
     W.stop()
 
 
+KEY_FLAGS = {"--disallowedTools", "--allowedTools", "--settings"}
+
+
+def nokeys(argv):
+    """A command line without the flags that hand out keys (Chrome, web lookups, connections)."""
+    out, skip, rest = [], False, False
+    for a in argv:
+        if skip:
+            skip = False
+        elif rest or a not in KEY_FLAGS | {"--chrome", "--no-chrome"}:
+            out.append(a)
+            rest = rest or a == "--"
+        else:
+            skip = a in KEY_FLAGS
+    return out
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         W.reset()
@@ -241,12 +258,12 @@ class BotActions(Base):
     def test_new_bot(self):
         self.ok("new", {"cwd": "~/misc", "task": "Do it", "name": "Helper"})
         [c] = W.actions()
-        self.assertEqual(c["argv"], ["--bg", "-n", "Helper", "--", "Do it"])
+        self.assertEqual(nokeys(c["argv"]), ["--bg", "-n", "Helper", "--", "Do it"])
         self.assertEqual(c["cwd"], str(W.misc))
 
     def test_new_bot_task_starting_with_dash_is_not_an_option(self):
         self.ok("new", {"cwd": "~/misc", "task": "--dangerously-skip-permissions"})
-        self.assertEqual(W.actions()[0]["argv"], ["--bg", "--", "--dangerously-skip-permissions"])
+        self.assertEqual(nokeys(W.actions()[0]["argv"]), ["--bg", "--", "--dangerously-skip-permissions"])
 
     def test_new_bot_validation(self):
         self.fails("new", {"cwd": "~/misc", "task": " "}, "task")
@@ -255,12 +272,12 @@ class BotActions(Base):
     def test_message_sleeping_bot_resumes_it(self):
         self.ok("message", {"sessionId": S_PHYS, "text": "Next one"})
         [c] = W.actions()
-        self.assertEqual(c["argv"], ["--bg", "--resume", S_PHYS, "--", "Next one"])
+        self.assertEqual(nokeys(c["argv"]), ["--bg", "--resume", S_PHYS, "--", "Next one"])
         self.assertEqual(c["cwd"], str(W.physics))
 
     def test_message_waiting_bot_stops_then_resumes(self):
         self.ok("message", {"sessionId": S_WAIT, "text": "yes"})
-        self.assertEqual([c["argv"] for c in W.actions()], [["stop", "bg-wait"], ["--bg", "--resume", S_WAIT, "--", "yes"]])
+        self.assertEqual([nokeys(c["argv"]) for c in W.actions()], [["stop", "bg-wait"], ["--bg", "--resume", S_WAIT, "--", "yes"]])
 
     def test_message_waiting_bot_that_wont_stop_is_not_resumed(self):
         W.set_state(responses={"stop": {"out": "ok"}})  # says ok but stays in the list
@@ -312,7 +329,8 @@ class Desktop(Base):
         self.ok("terminal", {"sessionId": S_PHYS})
         c = self.terminal_call()
         self.assertEqual(c["argv"][0], f"--working-directory={W.physics}")
-        self.assertEqual(c["argv"][-3:], [str(Path(W.env()["BLIP_CLAUDE"])), "--resume", S_PHYS][-3:])
+        self.assertIn(str(Path(W.env()["BLIP_CLAUDE"])), c["argv"])
+        self.assertIn("--no-chrome", c["argv"])  # opened in a terminal, it gets the same keys as anywhere else
         self.assertEqual(c["argv"][-2:], ["--resume", S_PHYS])
 
     def test_terminal_ignores_a_closed_parent_terminal(self):
@@ -1176,8 +1194,12 @@ class LiveSwitch(Base):
         self.assertIn("hook.py", ours[0]["command"])
         perm = s["hooks"]["PermissionRequest"][0]["hooks"][0]
         self.assertNotIn("async", perm)
-        self.ok("live-set", {"on": True})  # twice: still one entry each
-        self.assertEqual(len(json.loads(self.settings().read_text())["hooks"]["PreToolUse"]), 1)
+        guard = s["hooks"]["PreToolUse"][1]
+        self.assertEqual(guard["matcher"], "mcp__.*|WebFetch|WebSearch")
+        self.assertTrue(guard["hooks"][0]["command"].endswith("guard 2>/dev/null || true"))
+        self.assertNotIn("async", guard["hooks"][0])
+        self.ok("live-set", {"on": True})  # twice: still one entry each (plus the key guard)
+        self.assertEqual(len(json.loads(self.settings().read_text())["hooks"]["PreToolUse"]), 2)
         self.assertTrue((self.settings().parent / "settings.json.blip-backup").exists())
         self.ok("live-set", {"on": False})
         self.assertEqual(json.loads(self.settings().read_text()), {"model": "opus", "hooks": {"Stop": [{"hooks": [mine]}]}})
@@ -1229,7 +1251,7 @@ class Universal(Base):  # universal bots: defined once, a copy started in any pr
         W.set_state(next_bg=S_WAIT[:8])
         self.ok("new", {"task": "Review src/app.py, we use pytest", "cwd": str(W.misc), "universal": uid, "mode": ""})
         argv = W.actions()[-1]["argv"]
-        self.assertEqual(argv[:7], ["--bg", "--permission-mode", "plan", "--model", "haiku", "-n", "Reviewer"])
+        self.assertEqual(nokeys(argv)[:7], ["--bg", "--permission-mode", "plan", "--model", "haiku", "-n", "Reviewer"])
         self.assertIn("Look for bugs first.", argv[argv.index("--append-system-prompt") + 1])
         self.assertEqual(argv[-1], "Review src/app.py, we use pytest")
         self.assertEqual(W.bots()[S_WAIT]["from"], uid)
@@ -1245,6 +1267,108 @@ class Universal(Base):  # universal bots: defined once, a copy started in any pr
         self.assertNotIn("from", W.bots()[S_WAIT])
         self.assertFalse(W.config().get("made"))
         self.fails("new", {"task": "x", "cwd": str(W.misc), "universal": uid}, "gone")
+
+
+class Keys(Base):  # which bot may use Chrome, web lookups and each connection
+    def setUp(self):
+        super().setUp()
+        (W.home / ".claude.json").write_text(json.dumps({
+            "mcpServers": {"calendar": {"command": "x", "env": {"TOKEN": "secret-never-shown"}}},
+            "claudeAiMcpEverConnected": ["claude.ai Gmail"]}))
+
+    def tearDown(self):
+        (W.home / ".claude.json").unlink(missing_ok=True)
+        c = W.config()
+        for p in c["projects"]:
+            if p.get("keys"):
+                self.ok("keys-save", {"scope": "project", "id": p["id"], "keys": {k: "" for k in p["keys"]}})
+        bk = W.config().get("botKeys") or {}
+        for sid in list(bk):
+            if len(sid) == 36:
+                self.ok("keys-save", {"scope": "bot", "id": sid, "keys": {k: "" for k in bk[sid]}})
+        W.set_state(next_bg=None)
+
+    def flags(self, argv):
+        def after(f):
+            return argv[argv.index(f) + 1].split(",") if f in argv else []
+        return {"chrome": "--chrome" in argv, "deny": after("--disallowedTools"), "allow": after("--allowedTools"),
+                "ask": json.loads(argv[argv.index("--settings") + 1])["permissions"]["ask"] if "--settings" in argv else []}
+
+    def test_catalog_lists_names_only(self):
+        j = W.get("/api/bots")[1]
+        ids = [k["id"] for k in j["keyCatalog"]]
+        self.assertEqual(ids[:2], ["chrome", "web"])
+        self.assertIn("mcp:calendar", ids)
+        self.assertIn("mcp:claude_ai_Gmail", ids)
+        self.assertEqual(next(k for k in j["keyCatalog"] if k["id"] == "mcp:claude_ai_Gmail")["label"], "Gmail")
+        self.assertNotIn("secret-never-shown", json.dumps(j))
+
+    def test_new_bot_gets_only_web_by_default(self):
+        self.ok("new", {"cwd": "~/misc", "task": "Go"})
+        f = self.flags(W.actions()[-1]["argv"])
+        self.assertFalse(f["chrome"])
+        self.assertEqual(sorted(f["deny"]), ["mcp__calendar", "mcp__claude-in-chrome", "mcp__claude_ai_Gmail"])
+        self.assertEqual(f["allow"], ["WebFetch", "WebSearch"])
+
+    def test_bot_keys_are_used_on_its_next_message_and_capped_by_the_project(self):
+        self.fails("keys-save", {"scope": "bot", "id": "nope", "keys": {}}, "Unknown bot")
+        self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"chrome": "on", "mcp:calendar": "ask", "mcp:made-up": "on"}})
+        self.assertEqual(W.config()["botKeys"][S_PHYS], {"chrome": "on", "mcp:calendar": "ask"})
+        b = W.bots()[S_PHYS]
+        self.assertEqual(b["keys"], {"chrome": "on", "web": "on", "mcp:calendar": "ask"})
+        self.ok("message", {"sessionId": S_PHYS, "text": "Next"})
+        f = self.flags(W.actions()[-1]["argv"])
+        self.assertTrue(f["chrome"])
+        self.assertEqual(f["ask"], ["mcp__calendar"])
+        self.assertIn("mcp__claude_ai_Gmail", f["deny"])
+        # the project allows at most "ask" for Chrome and nothing from the calendar
+        pid = W.bots()[S_PHYS]["project"]
+        self.ok("keys-save", {"scope": "project", "id": pid, "keys": {"chrome": "ask", "mcp:calendar": "off"}})
+        self.assertEqual(W.bots()[S_PHYS]["keys"], {"chrome": "ask", "web": "on"})
+        self.ok("message", {"sessionId": S_PHYS, "text": "Again"})
+        f = self.flags(W.actions()[-1]["argv"])
+        self.assertTrue(f["chrome"])
+        self.assertIn("mcp__claude-in-chrome", f["ask"])
+        self.assertIn("mcp__calendar", f["deny"])
+        # "" takes a choice back
+        self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"chrome": "", "mcp:calendar": ""}})
+        self.assertNotIn(S_PHYS, W.config().get("botKeys") or {})
+
+    def test_keys_chosen_when_starting_a_bot_stay_with_it(self):
+        W.set_state(next_bg=S_WAIT[:8])
+        self.ok("new", {"cwd": "~/misc", "task": "Plan my week", "keys": {"mcp:calendar": "on", "bogus": "on"}})
+        self.assertIn("mcp__calendar", self.flags(W.actions()[-1]["argv"])["allow"])
+        self.assertEqual(W.config()["botKeys"][S_WAIT[:8]], {"mcp:calendar": "on"})
+        self.assertEqual(W.bots()[S_WAIT]["keys"].get("mcp:calendar"), "on")
+        # saving keys later moves them to the bot's full id
+        self.ok("keys-save", {"scope": "bot", "id": S_WAIT, "keys": {"chrome": "on"}})
+        self.assertEqual(W.config()["botKeys"], {S_WAIT: {"mcp:calendar": "on", "chrome": "on"}})
+
+    def test_universal_bot_keys_go_to_its_copies(self):
+        uid = self.ok("universal-save", {"name": "Scheduler", "instructions": "Keep my calendar tidy."})
+        self.ok("keys-save", {"scope": "universal", "id": uid, "keys": {"mcp:calendar": "ask", "web": "off"}})
+        self.ok("new", {"cwd": "~/misc", "task": "Tidy next week", "universal": uid})
+        f = self.flags(W.actions()[-1]["argv"])
+        self.assertEqual(f["ask"], ["mcp__calendar"])
+        self.assertIn("WebFetch", f["deny"])
+        self.ok("universal-delete", {"id": uid})
+
+    def test_guard_only_enforces_keys_someone_chose(self):
+        def guard(tool, sid=S_PHYS):
+            return W.request("POST", "/api/hook", {"hook_event_name": "PreToolUse", "session_id": sid, "cwd": str(W.physics),
+                                                   "tool_name": tool, "blip_guard": True})[1]["output"]
+        self.assertEqual(guard("mcp__claude_ai_Gmail__search"), {})  # nobody chose: a session you run yourself is left alone
+        self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"mcp:claude_ai_Gmail": "off", "web": "ask"}})
+        out = guard("mcp__claude_ai_Gmail__search")["hookSpecificOutput"]
+        self.assertEqual(out["permissionDecision"], "deny")
+        self.assertIn("Gmail", out["permissionDecisionReason"])
+        self.assertEqual(guard("WebFetch")["hookSpecificOutput"]["permissionDecision"], "ask")
+        self.assertEqual(guard("Read"), {})
+        # a project cap reaches every session in it, even ones Blip never started
+        pid = W.bots()[S_PHYS]["project"]
+        self.ok("keys-save", {"scope": "project", "id": pid, "keys": {"chrome": "off"}})
+        other = "99999999-9999-4999-8999-999999999999"  # started in a terminal in that folder, unknown to Blip
+        self.assertEqual(guard("mcp__claude-in-chrome__navigate", other)["hookSpecificOutput"]["permissionDecision"], "deny")
 
 
 class MoreLive(Base):  # options for new bots, forks, memory window, blocks and steps
