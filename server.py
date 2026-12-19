@@ -1631,6 +1631,11 @@ def delete_bot(sid, bot, live, cwd, remove_from_flows=False):
         cfg = load_config()
         cfg["sessions"].pop(sid, None)
         cfg["bots"].pop(sid, None)
+        (cfg.get("keyUntil") or {}).pop(sid, None)  # its keys, under its full or its short id
+        for k in [k for k in (cfg.get("botKeys") or {}) if k and sid.startswith(k)]:
+            cfg["botKeys"].pop(k)
+        for k in [k for k in (cfg.get("made") or {}) if k and sid.startswith(k)]:
+            cfg["made"].pop(k)
         save_config(cfg)
     return (f"Deleted {name}: {plural(len(files), 'item')} ({fmt_size(size)})"
             + (f" and {plural(lines, 'line')} of prompt history" if lines else "")

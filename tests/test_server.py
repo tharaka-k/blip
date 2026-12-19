@@ -1421,6 +1421,14 @@ class Keys(Base):  # which bot may use Chrome, web lookups and each connection
         self.assertEqual((steps[-1]["doing"], steps[-1]["ok"]), ("no key for Chrome", False))
         W.request("POST", "/api/hook", {"hook_event_name": "SessionEnd", "session_id": S_PHYS, "cwd": str(W.physics)})
 
+    def test_deleting_a_bot_drops_its_keys(self):
+        self.ok("keys-save", {"scope": "bot", "id": S_NIGHT, "keys": {"chrome": "on"}, "for": 600})
+        c = W.config(); c["botKeys"][S_NIGHT[:8]] = {"web": "off"}; W.set_config(c)
+        self.ok("delete", {"sessionId": S_NIGHT})
+        c = W.config()
+        self.assertFalse([k for k in c.get("botKeys") or {} if S_NIGHT.startswith(k)])
+        self.assertNotIn(S_NIGHT, c.get("keyUntil") or {})
+
     def test_guard_only_enforces_keys_someone_chose(self):
         def guard(tool, sid=S_PHYS):
             return W.request("POST", "/api/hook", {"hook_event_name": "PreToolUse", "session_id": sid, "cwd": str(W.physics),
