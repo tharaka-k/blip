@@ -681,6 +681,26 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await check("what fills the memory window opens in a larger pop-up; Esc closes only that", async () => {
+    const phys = path.join(home, "work/physics");
+    const tr = fs.readdirSync(path.join(home, ".claude/projects")).map(d => path.join(home, ".claude/projects", d, S_PHYS + ".jsonl")).find(f => fs.existsSync(f));
+    const call = (id, total, tool) => JSON.stringify({ type: "assistant", cwd: phys, timestamp: new Date().toISOString(), message: { id, role: "assistant", model: "claude-haiku-5-5",
+      content: tool ? [{ type: "tool_use", id: "t" + id, name: tool, input: { file_path: phys + "/big.pdf" } }] : [{ type: "text", text: "Read it." }],
+      usage: { input_tokens: 0, cache_read_input_tokens: total } } }) + "\n";
+    fs.appendFileSync(tr, call("m1", 30000, "Read") + call("m2", 52000));
+    await go("#/p/physics"); await page.waitForTimeout(300);
+    await page.evaluate(id => openDrawer(id), S_PHYS);
+    await until(() => page.locator("#dRail [data-fillopen]").count(), "no 'What fills it' in the rail");
+    await page.click("#dRail [data-fillopen]");
+    await until(() => page.locator("#sheetPop .fbar").isVisible(), "the pop-up didn't open");
+    const txt = await page.locator("#sheetPop").innerText();
+    assert(txt.includes("Read big.pdf") && txt.includes("When it started"), "breakdown missing: " + txt.slice(0, 200));
+    await page.keyboard.press("Escape");
+    assert(await page.locator("#sheetPop").isHidden(), "Esc didn't close the pop-up");
+    assert(await page.locator("#drawer.open").count(), "Esc closed the chat too");
+    await page.keyboard.press("Escape");
+  });
+
   await check("a plan shows readable with Approve; approving takes the bot out of plan mode", async () => {
     const phys = path.join(home, "work/physics");
     const tr = fs.readdirSync(path.join(home, ".claude/projects")).map(d => path.join(home, ".claude/projects", d, S_PHYS + ".jsonl")).find(f => fs.existsSync(f));
