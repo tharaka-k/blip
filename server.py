@@ -1392,8 +1392,8 @@ def run(cmd, cwd):
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=60)
     out = (r.stdout + r.stderr).strip()
     if "not trusted" in out.lower():
-        raise ValueError(f"Claude Code doesn't trust the folder {shorten(str(cwd))} yet. Click \"Claude in terminal\" on the "
-                         "project page, accept the trust question once, close that terminal, then try again.")
+        raise ValueError(f"Claude Code doesn't trust the folder {shorten(str(cwd))} yet. Open it once in a terminal, answer "
+                         "Yes to the trust question, close that terminal, then try again.")
     if r.returncode != 0:
         raise ValueError(out or f"Command failed ({r.returncode})")
     return out

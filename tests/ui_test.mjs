@@ -172,6 +172,18 @@ try {
     await until(async () => (await page.locator("#task").inputValue()) === "", "job box not cleared after starting");
   });
 
+  await check("an untrusted folder offers a terminal to trust it", async () => {
+    await go("#/p/physics");
+    setState({ responses: { "--bg": { out: "Error: this folder is not trusted", code: 1 } } }); clearCalls();
+    await page.fill("#task", "Plan the week");
+    await page.click("#composer button[type=submit]");
+    await until(async () => (await toast()).includes("doesn't trust"), "no trust message");
+    await page.click("#toast [data-pterm]");
+    const c = await until(() => calls().find(c => c.tool === "gnome-terminal"), "no terminal opened");
+    assert(c.cwd === path.join(home, "work/physics") || JSON.stringify(c).includes("work/physics"), "terminal not in the project folder");
+    setState({ responses: {} });
+  });
+
   await check("Terminal button opens a terminal resuming the bot", async () => {
     await go("#/p/physics");
     await act(page.locator(`.card[data-id="${S_PHYS}"]`), "terminal");
