@@ -5,6 +5,7 @@ Run:  python3 -m unittest discover -s tests -v
 import http.client
 import json
 import re
+import shutil
 import socket
 import threading
 import time
@@ -25,11 +26,11 @@ def tearDownModule():
     W.stop()
 
 
-KEY_FLAGS = {"--disallowedTools", "--allowedTools", "--settings"}
+KEY_FLAGS = {"--disallowedTools", "--allowedTools", "--settings", "--append-system-prompt"}
 
 
 def nokeys(argv):
-    """A command line without the flags that hand out keys (Chrome, web lookups, connections)."""
+    """A command line without the flags that hand out keys (Chrome, web lookups, connections) and the extra instructions."""
     out, skip, rest = [], False, False
     for a in argv:
         if skip:
@@ -274,6 +275,35 @@ class BotActions(Base):
         [c] = W.actions()
         self.assertEqual(nokeys(c["argv"]), ["--bg", "--resume", S_PHYS, "--", "Next one"])
         self.assertEqual(c["cwd"], str(W.physics))
+
+    def test_message_finished_background_bot_stops_it_first(self):
+        # A finished background session stays alive (idle); resuming it as it is would start a copy.
+        self.ok("message", {"sessionId": S_NIGHT, "text": "One more"})
+        self.assertEqual([nokeys(c["argv"]) for c in W.actions()], [["stop", "bg-night"], ["--bg", "--resume", S_NIGHT, "--", "One more"]])
+
+    def test_background_bot_keeps_its_options_until_its_keys_change(self):
+        # The real CLI saves a background bot's options and reuses them; other options would start a copy.
+        job = W.home / ".claude" / "jobs" / "bg-night"
+        job.mkdir(parents=True, exist_ok=True)
+        agents = json.loads((W.state / "state.json").read_text())["agents"]
+        self.ok("message", {"sessionId": S_NIGHT, "text": "x"})  # what Blip passes today
+        flags = W.actions()[-1]["argv"][3:-2]
+        (job / "state.json").write_text(json.dumps({"name": "Night job", "respawnFlags": ["--permission-mode", "plan", *flags]}))
+        W.set_state(agents=agents); W.clear_calls()
+        self.ok("message", {"sessionId": S_NIGHT, "text": "Same keys"})
+        self.assertEqual(W.actions()[-1]["argv"], ["--bg", "--resume", S_NIGHT, "--", "Same keys"])
+        W.set_state(agents=agents); W.clear_calls()
+        self.ok("keys-save", {"scope": "bot", "id": S_NIGHT, "keys": {"chrome": "on"}})
+        self.ok("message", {"sessionId": S_NIGHT, "text": "With Chrome"})
+        calls = [c["argv"] for c in W.actions()]
+        self.assertEqual(calls[0], ["stop", "bg-night"])
+        self.assertEqual(calls[1], ["rm", "bg-night"])
+        argv = calls[2]
+        self.assertEqual(argv[:5], ["--bg", "--resume", S_NIGHT, "--permission-mode", "plan"])
+        self.assertIn("--chrome", argv)
+        self.assertEqual(argv[argv.index("-n") + 1], "Night job")
+        self.ok("keys-save", {"scope": "bot", "id": S_NIGHT, "keys": {"chrome": ""}})
+        shutil.rmtree(job)
 
     def test_message_waiting_bot_stops_then_resumes(self):
         self.ok("message", {"sessionId": S_WAIT, "text": "yes"})
@@ -966,7 +996,7 @@ class Context(Base):
         self.assertIn("Notes: ~/work/physics/notes.txt", extra)
         self.assertNotIn(target, extra)
         self.ok("new", {"task": "No context please", "cwd": str(W.physics), "shareContext": False})
-        self.assertNotIn("--append-system-prompt", W.actions()[-1]["argv"])
+        self.assertNotIn("notes.txt", " ".join(W.actions()[-1]["argv"]))  # only the note about its keys
         self.ok("message", {"sessionId": S_PHYS, "text": "Next"})
         self.assertIn("--append-system-prompt", W.actions()[-1]["argv"])
 
@@ -1351,7 +1381,45 @@ class Keys(Base):  # which bot may use Chrome, web lookups and each connection
         f = self.flags(W.actions()[-1]["argv"])
         self.assertEqual(f["ask"], ["mcp__calendar"])
         self.assertIn("WebFetch", f["deny"])
+        self.assertIn("Bash(curl:*)", f["deny"])  # not around it with curl either
         self.ok("universal-delete", {"id": uid})
+
+    def test_a_bot_is_told_what_it_lacks_and_how_to_ask(self):
+        self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"mcp:calendar": "on"}})
+        self.ok("message", {"sessionId": S_PHYS, "text": "Next"})
+        argv = W.actions()[-1]["argv"]
+        note = argv[argv.index("--append-system-prompt") + 1]
+        self.assertIn("You have no key for: Chrome, Gmail.", note)
+        self.assertIn("[[key Gmail |", note)
+        self.assertNotIn("calendar", note)
+
+    def test_a_key_given_for_a_while_is_taken_back(self):
+        self.fails("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"chrome": "on"}, "for": "soon"}, "time")
+        self.assertIn("1 h", self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"chrome": "on"}, "for": 3600}))
+        b = W.bots()[S_PHYS]
+        self.assertEqual(b["keys"]["chrome"], "on")
+        self.assertGreater(b["keyUntil"]["chrome"], time.time() * 1000 + 3500 * 1000)
+        c = W.config()
+        c["keyUntil"][S_PHYS]["chrome"] = int(time.time() * 1000) - 1  # its hour is up
+        W.set_config(c)
+        b = W.bots()[S_PHYS]
+        self.assertNotIn("chrome", b["keys"])
+        self.assertEqual(b["keyUntil"], {})
+        self.ok("message", {"sessionId": S_PHYS, "text": "Next"})
+        self.assertIn("--no-chrome", W.actions()[-1]["argv"])
+        # given again without a time: it stays
+        self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"chrome": "on"}})
+        self.assertNotIn(S_PHYS, W.config().get("keyUntil") or {})
+        self.assertEqual(W.bots()[S_PHYS]["keys"]["chrome"], "on")
+
+    def test_a_refusal_shows_in_the_bots_steps(self):
+        self.ok("keys-save", {"scope": "bot", "id": S_PHYS, "keys": {"chrome": "off"}})
+        W.request("POST", "/api/hook", {"hook_event_name": "UserPromptSubmit", "session_id": S_PHYS, "cwd": str(W.physics)})
+        W.request("POST", "/api/hook", {"hook_event_name": "PreToolUse", "session_id": S_PHYS, "cwd": str(W.physics),
+                                        "tool_name": "mcp__claude-in-chrome__navigate", "blip_guard": True})
+        steps = W.bots()[S_PHYS]["now"]["steps"]
+        self.assertEqual((steps[-1]["doing"], steps[-1]["ok"]), ("no key for Chrome", False))
+        W.request("POST", "/api/hook", {"hook_event_name": "SessionEnd", "session_id": S_PHYS, "cwd": str(W.physics)})
 
     def test_guard_only_enforces_keys_someone_chose(self):
         def guard(tool, sid=S_PHYS):

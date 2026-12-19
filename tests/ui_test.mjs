@@ -24,7 +24,7 @@ const home = await new Promise((ok, fail) => {
 const root = path.dirname(home), stateDir = path.join(root, "state");
 const config = () => JSON.parse(fs.readFileSync(path.join(home, ".config/blip/config.json"), "utf8"));
 // Calls to the fake tools. Without the flags that hand out keys (Chrome, web lookups, connections), unless raw.
-const KEY_FLAGS = ["--disallowedTools", "--allowedTools", "--settings"];
+const KEY_FLAGS = ["--disallowedTools", "--allowedTools", "--settings", "--append-system-prompt"];
 const nokeys = argv => { const out = []; let rest = false;
   for (let i = 0; i < argv.length; i++) {
     if (!rest && KEY_FLAGS.includes(argv[i])) { i++; continue; }
@@ -595,7 +595,7 @@ try {
     await page.fill("#task", "Review the latest changes. We use pytest.");
     await page.click("#composer .primary");
     await until(() => calls().some(c => c.argv[0] === "--bg"), "copy not started");
-    const argv = calls().find(c => c.argv[0] === "--bg").argv;
+    const argv = calls(true).find(c => c.argv[0] === "--bg").argv;
     assert(argv.includes("Reviewer") && argv[argv.indexOf("--append-system-prompt") + 1].includes("Look for bugs first."), "argv " + argv.join(" "));
     await until(() => page.locator(`.card[data-id="${S_PHYS}"] .cfrom`).count(), "the card doesn't say it came from Reviewer");
     setState({ next_bg: null });
@@ -621,6 +621,33 @@ try {
     const c = await until(() => calls(true).find(c => c.argv.includes("--resume")), "message not sent");
     assert(c.argv.includes("--chrome") && c.argv[c.argv.indexOf("--settings") + 1].includes("mcp__claude_ai_Google_Calendar"), "argv " + c.argv.join(" "));
     await page.evaluate(id => post("keys-save", { scope: "bot", id, keys: { chrome: "", "mcp:claude_ai_Google_Calendar": "" } }), S_PHYS);
+    fs.unlinkSync(cj);
+    await page.keyboard.press("Escape");
+  });
+
+  await check("keys: a bot asks for a key in its reply; one click gives it for an hour and tells the bot", async () => {
+    const cj = path.join(home, ".claude.json"), phys = path.join(home, "work/physics");
+    fs.writeFileSync(cj, JSON.stringify({ claudeAiMcpEverConnected: ["claude.ai Google Calendar"] }));
+    const tr = fs.readdirSync(path.join(home, ".claude/projects")).map(d => path.join(home, ".claude/projects", d, S_PHYS + ".jsonl")).find(f => fs.existsSync(f));
+    fs.appendFileSync(tr, JSON.stringify({ type: "assistant", cwd: phys, timestamp: new Date().toISOString(), message: { role: "assistant",
+      content: [{ type: "text", text: "I can't see your calendar.\n[[key Google Calendar | to find a free lab slot]]" }] } }) + "\n");
+    await go("#/p/physics"); await page.waitForTimeout(300);
+    await page.evaluate(id => openDrawer(id), S_PHYS);
+    await until(() => page.locator(".keyask [data-keygive]").count(), "no Give button for the key it asked for");
+    assert((await page.locator(".keyask").innerText()).includes("to find a free lab slot"), "the reason is missing");
+    clearCalls();
+    await page.locator(".keyask [data-for='3600']").click();
+    await until(() => ((config().keyUntil || {})[S_PHYS] || {})["mcp:claude_ai_Google_Calendar"] > Date.now() + 3500e3, "not given for an hour");
+    const c = await until(() => calls(true).find(c => c.argv.includes("--resume")), "the bot was not told");
+    assert(c.argv.at(-1).startsWith("You have the Google Calendar key now"), "argv " + c.argv.join(" "));
+    assert(c.argv[c.argv.indexOf("--allowedTools") + 1].includes("mcp__claude_ai_Google_Calendar"), "the key didn't reach the bot");
+    await until(async () => (await page.locator(".keyask").innerText()).includes("has it"), "the card doesn't say it has the key now");
+    await page.click("#dKeys");
+    await until(async () => (await page.locator("#keyPop").innerText()).includes("h left"), "time left not shown");
+    await page.locator("[data-kdur='3600']").click();
+    assert(await page.locator("[data-kdur='3600'].on").count(), "duration not chosen");
+    await page.keyboard.press("Escape");
+    await page.evaluate(id => post("keys-save", { scope: "bot", id, keys: { "mcp:claude_ai_Google_Calendar": "" } }), S_PHYS);
     fs.unlinkSync(cj);
     await page.keyboard.press("Escape");
   });

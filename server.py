@@ -299,6 +299,7 @@ def all_bots(cfg=None):
         eff = effective_keys(own_keys(b["sessionId"], cfg), tpl, proj, catalog)
         b["keys"] = {k: v for k, v in eff.items() if v != "off"}
         b["keyOwn"] = own_keys(b["sessionId"], cfg)
+        b["keyUntil"] = key_until(b["sessionId"], cfg)
     apply_live(bots, live)
     for wf in cfg.get("workflows") or []:  # bots in a workflow carry its name and their role
         for n in wf.get("nodes") or []:
@@ -676,12 +677,40 @@ def _rank(level):
     return KEY_LEVELS.index(level) if level in KEY_LEVELS else 0
 
 
+KEY_MAX_FOR = 7 * 24 * 3600  # the longest a key can be given for, in seconds
+
+
 def own_keys(sid, cfg):
-    """A bot's own keys. Saved by full session id, or by the short id `claude --bg` printed when Blip started it."""
+    """A bot's own keys. Saved by full session id, or by the short id `claude --bg` printed when Blip started it.
+    A key given for a while (config `keyUntil`) counts as taken away ("off") once its time is up."""
     bk = cfg.get("botKeys") or {}
-    if sid in bk:
-        return bk[sid]
-    return next((v for k, v in bk.items() if k and sid and sid.startswith(k)), {})
+    own = bk.get(sid) if sid in bk else next((v for k, v in bk.items() if k and sid and sid.startswith(k)), {})
+    until = key_until(sid, cfg, live_only=False)
+    if not until:
+        return own
+    now = time.time() * 1000
+    return {**own, **{k: "off" for k, t in until.items() if t <= now and k in own}}
+
+
+def key_until(sid, cfg, live_only=True):
+    until = (cfg.get("keyUntil") or {}).get(sid) or {}
+    now = time.time() * 1000
+    return {k: t for k, t in until.items() if not live_only or t > now}
+
+
+def key_note(eff, catalog):
+    """Told to a bot with every message: the tools it has no key for, and how to ask for one."""
+    off = [c["label"] for c in catalog if eff.get(c["id"]) == "off"]
+    if not off:
+        return ""
+    return ("Blip, the user's dashboard, decides which tools you may use. You have no key for: " + ", ".join(off)
+            + ". If your task needs one of these, don't get around it with other tools (no curl or scripts instead of web "
+              "lookups) and don't ask with a question tool: end your reply with a line of its own like "
+              "[[key Gmail | what you need it for]]. The user gives you the key with one click and tells you to go on.")
+
+
+def join_prompt(*parts):
+    return "\n\n".join(p for p in parts if p)
 
 
 def project_by_cwd(cwd, cfg, sid=""):
@@ -705,15 +734,20 @@ def keys_for(sid, cwd, cfg, tpl=None, own=None):
     return effective_keys(own, tpl, project_by_cwd(cwd, cfg, sid), key_catalog(cfg))
 
 
-def _key_tools(k):
-    return ["WebFetch", "WebSearch"] if k == "web" else ["mcp__claude-in-chrome"] if k == "chrome" else ["mcp__" + k[4:]]
+def _key_tools(k, level="on"):
+    # Without the web key the usual shell downloaders are refused too, so a bot doesn't just use curl instead.
+    # Giving the key never approves them, though. (A shell can still reach the network other ways: keys hold
+    # well-behaved bots to your choice, they aren't a sandbox.)
+    if k == "web":
+        return ["WebFetch", "WebSearch", *(["Bash(curl:*)", "Bash(wget:*)"] if level == "off" else [])]
+    return ["mcp__claude-in-chrome"] if k == "chrome" else ["mcp__" + k[4:]]
 
 
 def key_flags(eff):
     """Command-line flags that give a bot exactly these keys."""
     deny, ask, allow = [], [], []
     for k, level in eff.items():
-        (deny if level == "off" else ask if level == "ask" else allow).extend(_key_tools(k))
+        (deny if level == "off" else ask if level == "ask" else allow).extend(_key_tools(k, level))
     flags = ["--chrome" if eff.get("chrome") in ("ask", "on") else "--no-chrome"]
     if deny:
         flags += ["--disallowedTools", ",".join(deny)]
@@ -759,16 +793,30 @@ def keys_save(cfg, data):
     else:
         raise ValueError("Unknown key scope")
     ids = {c["id"] for c in catalog}
+    try:
+        secs = min(int(data.get("for") or 0), KEY_MAX_FOR)
+    except (TypeError, ValueError):
+        raise ValueError("Unknown time for the key")
+    until = cfg.setdefault("keyUntil", {}).setdefault(rid, {}) if scope == "bot" else {}
     for k, v in raw.items():
         if k not in ids:
             continue
+        until.pop(k, None)
         if v in KEY_LEVELS:
             target[k] = v
+            if secs > 0 and v != "off" and scope == "bot":
+                until[k] = int(time.time() * 1000 + secs * 1000)
         elif not v:
             target.pop(k, None)
-    if scope == "bot" and target:
-        cfg["botKeys"][rid] = target
+    if scope == "bot":
+        if target:
+            cfg["botKeys"][rid] = target
+        if not until:
+            cfg["keyUntil"].pop(rid, None)
     save_config(cfg)
+    if scope == "bot" and secs > 0:
+        return f"Key given for {secs // 3600} h. It counts from the bot's next message." if secs >= 3600 else \
+            f"Key given for {max(1, secs // 60)} min. It counts from the bot's next message."
     return "Keys saved. They count from the bot's next message." if scope == "bot" else "Keys saved."
 
 
@@ -790,6 +838,13 @@ def key_guard(data):
     level = min(chosen, key=_rank)
     label = next((c["label"] for c in key_catalog(cfg) if c["id"] == k), k)
     if level == "off":
+        with LIVE_COND:
+            cur = LIVE.get(sid)
+            if cur:  # the hooks already know it (Live on): show the refusal among its steps
+                steps = cur.setdefault("steps", [])
+                steps.append({"t": int(time.time() * 1000), "doing": f"no key for {label}", "ok": False, "id": "", "key": k})
+                del steps[:-STEPS_KEPT]
+                _bump()
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": f"This bot has no key for {label} in Blip. "
                                        "Don't try another way to reach it; tell the user it needs that key."}}
@@ -1344,6 +1399,74 @@ def run(cmd, cwd):
     return out
 
 
+# A background bot keeps the options it was started with (its job's `respawnFlags`) and reuses them each time it
+# continues; `claude --bg --resume` with other options starts a copy instead. So Blip continues it without options
+# when its keys and extra instructions are unchanged, and otherwise removes only its job record (`claude rm`; the
+# conversation stays) and continues it with its old options plus the new ones.
+OUR_FLAGS = {"--disallowedTools": 1, "--allowedTools": 1, "--settings": 1, "--append-system-prompt": 1, "--chrome": 0, "--no-chrome": 0}
+
+
+def job_state(short):
+    if not re.fullmatch(r"[0-9A-Za-z_-]{4,64}", str(short or "")):
+        return None
+    try:
+        d = json.loads((CLAUDE_HOME / "jobs" / short / "state.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) and isinstance(d.get("respawnFlags"), list) else None
+
+
+def split_flags(flags):
+    """(other options, the options Blip sets: keys and extra instructions)."""
+    rest, ours, i = [], [], 0
+    while i < len(flags):
+        n = OUR_FLAGS.get(flags[i])
+        if n is None:
+            rest.append(str(flags[i]))
+            i += 1
+        else:
+            ours += [str(f) for f in flags[i:i + 1 + n]]
+            i += 1 + n
+    return rest, ours
+
+
+def flags_key(flags):
+    """The meaning of Blip's options, ignoring order."""
+    out, i = {}, 0
+    while i < len(flags):
+        f = flags[i]
+        if f in ("--chrome", "--no-chrome"):
+            out["chrome"] = f
+        elif f in ("--disallowedTools", "--allowedTools") and i + 1 < len(flags):
+            out[f] = sorted(set(flags[i + 1].split(",")))
+            i += 1
+        elif f == "--settings" and i + 1 < len(flags):
+            try:
+                out[f] = sorted(set(json.loads(flags[i + 1])["permissions"]["ask"]))
+            except (ValueError, KeyError, TypeError):
+                out[f] = flags[i + 1]
+            i += 1
+        elif f == "--append-system-prompt" and i + 1 < len(flags):
+            out[f] = flags[i + 1]
+            i += 1
+        i += 1
+    return out
+
+
+def pid_alive(pid):
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if PROC.is_dir():
+        return (PROC / str(pid)).exists()
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
 def send_message(sid, bot, live, cwd, data):
     text = (data.get("text") or "").strip()
     if not text:
@@ -1352,22 +1475,32 @@ def send_message(sid, bot, live, cwd, data):
         raise ValueError("This session is open in a terminal. Type there, or close it first.")
     if live.get("kind") == "background" and bot["state"] == "working":
         raise ValueError("This bot is still working. Wait until it is done, or open it in a terminal.")
-    if live.get("kind") == "background" and bot["state"] == "needs-you":
-        # No command types into a waiting background session, so stop it (its conversation is
-        # kept) and continue the same session with the reply. Only continue once it has really
-        # stopped: resuming a running session would start a second copy of it.
+    if live.get("kind") == "background":
+        # No command types into a background session, and one that has finished stays alive (idle):
+        # resuming it would start a second copy. So stop it (its conversation is kept) and continue
+        # the same session with the message, once it has really stopped. That also lets new keys apply.
         run([CLAUDE, "stop", live["id"]], cwd)
         for _ in range(40):
             now = live_sessions().get(sid) or {}
-            if (now.get("status") or "") != "busy" and (now.get("state") or "done") in ("done", "stopped", "exited"):
+            # "stopped" shows a moment before its process exits; continuing it before then starts a copy
+            if not now.get("pid") and (now.get("status") or "") not in ("busy", "idle") and not pid_alive(live.get("pid")):
                 break
             time.sleep(0.5)
         else:
             raise ValueError("The bot didn't stop in time, so the reply wasn't sent. Try again in a moment.")
     cfg = load_config()
-    extra = bot_prompt(cwd, universal_of(sid, cfg))
-    out = run([CLAUDE, "--bg", "--resume", sid, *key_flags(keys_for(sid, cwd, cfg)),
-               *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
+    eff = keys_for(sid, cwd, cfg)
+    extra = join_prompt(bot_prompt(cwd, universal_of(sid, cfg)), key_note(eff, key_catalog(cfg)))
+    want = [*key_flags(eff), *(["--append-system-prompt", extra] if extra else [])]
+    job = job_state(live.get("id")) if live.get("kind") == "background" else None
+    if job:
+        rest, saved = split_flags(job["respawnFlags"])
+        if flags_key(saved) == flags_key(want):
+            want = []  # it keeps its own options
+        else:          # new keys or instructions: forget its saved options, keep its conversation
+            run([CLAUDE, "rm", live["id"]], cwd)
+            want = rest + want + (["-n", str(job["name"])[:60]] if job.get("name") else [])
+    out = run([CLAUDE, "--bg", "--resume", sid, *want, "--", text], cwd)
     if "copy" in out.lower():
         raise ValueError("Claude Code started a copy of this bot instead of continuing it: " + out[-200:])
     return out
@@ -1684,11 +1817,13 @@ def _act(action, data):
                 raise ValueError("That universal bot is gone")
             data = {"mode": tpl.get("mode"), "model": tpl.get("model"), **{k: v for k, v in data.items() if v}}
         own = clean_keys(data.get("keys"), key_catalog(cfg))
-        cmd = [CLAUDE, "--bg", *run_options(data), *key_flags(keys_for("", cwd, cfg, tpl=tpl, own=own))]
+        eff = keys_for("", cwd, cfg, tpl=tpl, own=own)
+        cmd = [CLAUDE, "--bg", *run_options(data), *key_flags(eff)]
         name = (data.get("name") or "").strip() or (tpl["name"] if tpl else "")
         if name:
             cmd += ["-n", name]
-        extra = bot_prompt(cwd, tpl) if data.get("shareContext", True) else (universal_prompt(tpl) if tpl else "")
+        extra = join_prompt(bot_prompt(cwd, tpl) if data.get("shareContext", True) else (universal_prompt(tpl) if tpl else ""),
+                            key_note(eff, key_catalog(cfg)))
         if extra:
             cmd += ["--append-system-prompt", extra]
         out = run(cmd + ["--", task], cwd)
@@ -1724,9 +1859,10 @@ def _act(action, data):
         if not any(SESSIONS_DIR.glob(f"*/{sid}.jsonl")):
             raise ValueError("This bot has no conversation to copy yet")
         name = (bot.get("botName") or bot_name(sid)) + " (another way)"
-        extra = bot_prompt(cwd, universal_of(sid, cfg))
+        eff = keys_for(sid, cwd, cfg)
+        extra = join_prompt(bot_prompt(cwd, universal_of(sid, cfg)), key_note(eff, key_catalog(cfg)))
         out = run([CLAUDE, "--bg", "--resume", sid, "--fork-session", "-n", name, *run_options(data),
-                   *key_flags(keys_for(sid, cwd, cfg)), *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
+                   *key_flags(eff), *(["--append-system-prompt", extra] if extra else []), "--", text], cwd)
         m = re.search(r"claude (?:attach|logs|stop) ([0-9a-f]{6,})", out or "")
         own = own_keys(sid, cfg)
         if m and own:

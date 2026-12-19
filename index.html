@@ -375,6 +375,15 @@
   .kreset { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .85rem; padding: 2px 4px; visibility: hidden; }
   .keyrow.own .kreset { visibility: visible; } .kreset:hover { color: var(--text); }
   .kmore { margin: 4px 10px; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .78rem; text-align: left; }
+  .keydur { display: flex; align-items: center; gap: 8px; padding: 8px 16px 0; font-size: .76rem; color: var(--muted); }
+  .keydur .kseg button.on { background: rgba(250, 204, 21, .2); color: #fde68a; }
+  .keyrow small .left { color: #fde68a; }
+  .keyask { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 10px 12px; border-radius: 14px;
+            background: rgba(250, 204, 21, .07); border: 1px solid rgba(250, 204, 21, .35); white-space: normal; }
+  .keyask .kico { font-size: 1.3rem; } .keyask .what { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .keyask .what small { color: var(--muted); font-size: .74rem; } .keyask .what span { font-size: .86rem; color: #d6daf0; }
+  .keyask .btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .keyask .has { color: #6ee7b7; font-size: .8rem; } .keyask .no { color: var(--muted); font-size: .78rem; }
   .keyfoot { padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; }
   .keychips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .kchip { padding: 3px 9px; border-radius: 99px; font-size: .75rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: inherit; cursor: pointer; }
@@ -2119,7 +2128,11 @@ function keyCtx() {
   const p = proj(s.id); if (!p) return null; p.keys = p.keys || {};
   return { own: p.keys, project: null, cap: true, title: `Keys in ${p.name}`, sub: "The most any bot here may have. On = no limit." };
 }
-function openKeys(scope, id) { keyState = { scope, id, more: false }; paintKeys(); }
+function openKeys(scope, id) { keyState = { scope, id, more: false, dur: keyState?.scope === scope ? keyState.dur : 0 }; paintKeys(); }
+// How long a key you give now lasts: always, an hour, or until midnight.
+const KEY_DURS = [["Always", 0], ["1 hour", 3600], ["Today", -1]];
+const durSecs = d => d === -1 ? Math.max(60, Math.round((new Date().setHours(24, 0, 0, 0) - Date.now()) / 1000)) : d;
+const leftText = t => { const m = Math.round((t - Date.now()) / 60000); return m < 60 ? `${Math.max(1, m)} min left` : `${Math.round(m / 60)} h left`; };
 function closeKeys() { const back = keyState?.scope === "new"; keyState = null; $("#keyPop").hidden = true; if (back) $("#task").focus(); }
 function paintKeys() {
   const c = keyCtx(), el = $("#keyPop"); if (!c) return closeKeys();
@@ -2129,7 +2142,8 @@ function paintKeys() {
   const showMore = keyState.more || more.some(k => c.own[k.id]);
   const row = k => {
     const v = c.cap ? { level: c.own[k.id] || "on", cap: "on", from: c.own[k.id] ? "own" : "default" } : keyCalc(k.id, c.own, c.tpl, c.project);
-    const why = v.from === "tpl" ? ` · <em>from ${esc(c.tpl.name)}</em>` : "";
+    const until = keyState.scope === "bot" ? (bot(keyState.id)?.keyUntil || {})[k.id] : 0;
+    const why = (v.from === "tpl" ? ` · <em>from ${esc(c.tpl.name)}</em>` : "") + (until ? ` · <span class="left">⏱ ${leftText(until)}</span>` : "");
     const capped = !c.cap && v.cap !== "on" ? ` · <em>${esc(c.project.name)} allows ${v.cap === "off" ? "none" : "at most Ask"}</em>` : "";
     return `<div class="keyrow ${v.from === "own" ? "own" : "inh"}"><span class="ki">${k.icon}</span>
       <div><b>${esc(k.label)}</b><small title="${esc(k.where)}">${esc(k.where)}${why}${capped}</small></div>
@@ -2140,6 +2154,8 @@ function paintKeys() {
   el.innerHTML = `<div class="mp-card key-card" role="dialog" aria-label="Keys">
     <div class="mp-head"><span class="mp-ico">${c.av || "🔑"}</span><div><b>🔑 ${esc(c.title)}</b><small>${esc(c.sub)}</small></div>
       <button class="btn ghost" type="button" data-kclose>✕</button></div>
+    ${keyState.scope === "bot" ? `<div class="keydur">Give for <span class="kseg">${KEY_DURS.map(([l, d]) =>
+      `<button type="button" data-kdur="${d}" class="${keyState.dur === d ? "on" : ""}">${l}</button>`).join("")}</span></div>` : ""}
     <div class="mp-list">${main.map(row).join("")}
       ${more.length ? (showMore ? more.map(row).join("") : `<button type="button" class="kmore" data-kmore>＋ ${plural(more.length, "more connection")}</button>`) : ""}</div>
     <div class="keyfoot">🛡 ${c.cap ? "A limit here beats any key a bot holds." : "Off until you give it, except web lookups."} Blip keeps only names, never passwords or tokens.${liveInfo?.on ? "" : " Turn on Live so bots started outside Blip follow your choices too."}</div>
@@ -2149,6 +2165,7 @@ $("#keyPop").addEventListener("click", async e => {
   const t = e.target.closest.bind(e.target);
   if (e.target === $("#keyPop") || t("[data-kclose]")) return closeKeys();
   if (t("[data-kmore]")) { keyState.more = true; return paintKeys(); }
+  if (t("[data-kdur]")) { keyState.dur = +t("[data-kdur]").dataset.kdur; return paintKeys(); }
   const set = t("[data-kset]"), reset = t("[data-kreset]");
   if (!set && !reset) return;
   const c = keyCtx(), id = (set || reset).dataset[set ? "kset" : "kreset"], level = set ? set.dataset.kl : "";
@@ -2156,7 +2173,8 @@ $("#keyPop").addEventListener("click", async e => {
   const before = c.own[id];
   if (level) c.own[id] = level; else delete c.own[id];
   paintKeys();
-  try { await post("keys-save", { scope: keyState.scope, id: keyState.id, keys: { [id]: level } }); load(); }
+  const secs = keyState.scope === "bot" && level && level !== "off" ? durSecs(keyState.dur) : 0;
+  try { const msg = await post("keys-save", { scope: keyState.scope, id: keyState.id, keys: { [id]: level }, for: secs || undefined }); if (secs) toast(msg); load(); }
   catch (err) { if (before) c.own[id] = before; else delete c.own[id]; paintKeys(); toast(err.message, true); }
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && keyState) { e.stopPropagation(); closeKeys(); } }, true);
@@ -2169,9 +2187,40 @@ function paintKeyChip() {
     title="Keys: what the new bot may use. Click to change.">🔑 ${held.length ? esc(held.slice(0, 2).map(k => k.label).join(", ")) + (held.length > 2 ? ` +${held.length - 2}` : "") : "No extra keys"}</button>`);
 }
 // Held keys as chips (non-off), for the rail, a universal bot and a project
-function heldChips(levels, attrs, used = {}) {
-  return keyCatalog.filter(k => levels[k.id] && levels[k.id] !== "off").map(k => keyChip(k.id, levels[k.id], attrs, used[k.id] ? ` <small>${used[k.id]}×</small>` : "")).join("");
+function heldChips(levels, attrs, used = {}, until = {}) {
+  return keyCatalog.filter(k => levels[k.id] && levels[k.id] !== "off").map(k => keyChip(k.id, levels[k.id], attrs,
+    (until[k.id] ? ` <small title="${esc(leftText(until[k.id]))}">⏱</small>` : "") + (used[k.id] ? ` <small>${used[k.id]}×</small>` : ""))).join("");
 }
+// A bot asks for a key in its reply: [[key Gmail | why]]. One click gives it (for an hour, or always) and tells the bot.
+function findKey(name) {
+  const n = String(name).trim().toLowerCase().replace(/^mcp:/, "");
+  return keyCatalog.find(k => k.label.toLowerCase() === n || k.id.toLowerCase() === n || k.id.toLowerCase().replace(/^mcp:(claude_ai_|plugin_)?/, "") === n)
+    || keyCatalog.find(k => k.label.toLowerCase().includes(n) || n.includes(k.label.toLowerCase()));
+}
+function withKeyAsks(html, b) {
+  return html.replace(/\n*\[\[key\s+([^|\]]+?)\s*(?:\|\s*([\s\S]*?))?\]\]\n*/g, (all, name, why) => {
+    const k = findKey(name.replace(/<[^>]+>/g, ""));
+    if (!k) return `<div class="keyask"><span class="kico">🔑</span><div class="what"><small>${esc(botName(b))} asks for a key Blip doesn't know</small><span>${name}${why ? " · " + why : ""}</span></div></div>`;
+    const v = keyCalc(k.id, b.keyOwn || {}, uniOf(b.from), proj(b.project)), has = (b.keys || {})[k.id];
+    const btns = has ? `<span class="has">✓ has it${has === "ask" ? " (asks you each time)" : ""}</span>`
+      : v.cap === "off" ? `<span class="no">${esc(proj(b.project).name)} doesn't allow ${esc(k.label)}</span><button type="button" class="btn ghost" data-keys="project" data-kid="${esc(b.project)}">Limits</button>`
+      : `<button type="button" class="btn" data-keygive="${esc(k.id)}" data-for="3600">For 1 hour</button><button type="button" class="btn primary" data-keygive="${esc(k.id)}" data-for="0">Give</button>`;
+    return `<div class="keyask"><span class="kico">${k.icon}</span><div class="what"><small>🔑 ${esc(botName(b))} asks for a key</small><span><b>${esc(k.label)}</b>${why ? " · " + why : ""}</span></div><div class="btns">${btns}</div></div>`;
+  });
+}
+$("#msgs").addEventListener("click", async e => {
+  const g = e.target.closest("[data-keygive]"); if (!g || !openId) return;
+  const b = bot(openId), k = keyOf(g.dataset.keygive); if (!b || !k) return;
+  const cap = keyCalc(k.id, b.keyOwn || {}, uniOf(b.from), proj(b.project)).cap, level = cap === "ask" ? "ask" : "on";
+  g.disabled = true;
+  try {
+    await post("keys-save", { scope: "bot", id: b.sessionId, keys: { [k.id]: level }, for: +g.dataset.for || undefined });
+    const free = b.state !== "working" && b.live?.kind !== "interactive";
+    if (free) await post("message", { sessionId: b.sessionId, text: `You have the ${k.label} key now${level === "ask" ? " (the user OKs each use)" : ""}. Go on.` });
+    toast(free ? `${botName(b)} has the ${k.label} key and goes on` : `${botName(b)} gets the ${k.label} key with its next message`);
+    await load();
+  } catch (err) { toast(err.message, true); g.disabled = false; }
+});
 // In a project's job box: the universal bots as chips. Picking one fills in its first job, model and mode;
 // what you write is the project's own details.
 function paintUniRow(p) {
@@ -2769,8 +2818,9 @@ async function refreshDrawer(scroll) {
   const id = openId, cached = chatCache.get(id);
   const { messages, version } = await (await fetch("/api/transcript?id=" + encodeURIComponent(id))).json();
   if (id !== openId) return;                      // the user opened another chat meanwhile
-  if (!cached || cached.version !== version) {
-    chatCache.set(id, { version, html: messages.map(m => `<div class="msg ${m.role}">${fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
+  const keySig = JSON.stringify([b.keys, b.project]);
+  if (!cached || cached.version !== version || cached.keySig !== keySig) {
+    chatCache.set(id, { version, keySig, html: messages.map(m => `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
   }
   setHTML(box, chatCache.get(id).html);
   if (scroll || atBottom) box.scrollTop = box.scrollHeight;
@@ -3340,7 +3390,7 @@ function railView(b, k) {
         : `<div class="rempty">No files changed yet.</div>`}</section>
     <section class="rstats"><div><b>${read.length}</b><small>files read</small></div><div><b>${k.commands}</b><small>commands</small></div><div><b>${k.web}</b><small>web lookups</small></div></section>
     <section><h4>Keys <span>${Object.values(k.keysUsed || {}).reduce((a, n) => a + n, 0) ? "used" : ""}</span></h4>
-      <div class="keychips">${heldChips(b.keys || {}, `data-keys="bot"`, k.keysUsed || {}) || `<span class="rempty">No keys.</span>`}
+      <div class="keychips">${heldChips(b.keys || {}, `data-keys="bot"`, k.keysUsed || {}, b.keyUntil || {}) || `<span class="rempty">No keys.</span>`}
         <button type="button" class="kchip add" data-keys="bot" title="Give or take keys">🔑 Change</button></div></section>
     <section><h4>Memory window <span>≈${Math.round(k.tokens / 1000)}k · ${pct}%</span></h4><div class="rbar ${pct >= 75 ? "full" : ""}"><i style="width:${pct}%"></i></div>
       ${pct >= 75 ? `<div class="rnote">Nearly full: older parts of the chat get summarised soon.</div>` : ""}</section>
