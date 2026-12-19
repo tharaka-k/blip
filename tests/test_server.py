@@ -1095,6 +1095,17 @@ class Context(Base):
             {"type": "assistant", "cwd": p, "message": {"role": "assistant", "model": "<synthetic>", "content": [{"type": "text", "text": "No response requested."}]}}])
         msgs = W.get("/api/transcript?id=" + S_PHYS)[1]["messages"]
         self.assertEqual(msgs[-1]["asks"][0]["plan"], "# New plan")
+        W.write_session(S_PHYS, p, [  # newer CLIs send it empty: the newest plan file it wrote
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Plan it"}},
+            use("w1", "Write", file_path=plan, content="# Only plan"), use("e1", "ExitPlanMode")])
+        self.assertEqual(W.get("/api/transcript?id=" + S_PHYS)[1]["messages"][-1]["asks"][0]["plan"], "# Only plan")
+        W.write_session(S_PHYS, p, [
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Plan it"}},
+            use("w1", "Write", file_path=plan, content="# Old plan"), use("w2", "Write", file_path=plan, content="# New plan"),
+            use("e1", "ExitPlanMode", plan="# Old plan", planFilePath=plan),
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "e1", "content": "interrupted", "is_error": True}]}},
+            {"type": "assistant", "cwd": p, "message": {"role": "assistant", "model": "<synthetic>", "content": [{"type": "text", "text": "No response requested."}]}}])
+        msgs = W.get("/api/transcript?id=" + S_PHYS)[1]["messages"]
         self.assertNotIn("answer", msgs[-1]["asks"][0])  # still open: an interrupted call isn't an answer
         self.assertNotIn("No response requested.", json.dumps(msgs))
         k = W.get("/api/knows?id=" + S_PHYS)[1]
@@ -1213,6 +1224,18 @@ class Live(Base):
         self.assertEqual(box["out"]["hookSpecificOutput"]["decision"], {"behavior": "allow"})
         self.assertNotIn("ask", W.bots()[S_BUSY])
         self.fails("ask-answer", {"id": ask["id"], "choice": "allow"}, "already answered")
+
+    def test_an_empty_plan_request_shows_the_plan_file_of_that_bot(self):
+        plans = W.home / ".claude" / "plans"
+        plans.mkdir(parents=True, exist_ok=True)
+        (plans / f"calm-lake-of-{S_BUSY}.md").write_text("# Review the calendar")
+        try:  # newer CLIs send ExitPlanMode with no plan and no file
+            t, box, ask = self.ask_in_thread(S_BUSY, tool_name="ExitPlanMode", tool_input={})
+            self.assertEqual(ask["what"]["plan"], "# Review the calendar")
+            self.ok("ask-answer", {"id": ask["id"], "choice": "deny"})
+            t.join(5)
+        finally:
+            (plans / f"calm-lake-of-{S_BUSY}.md").unlink()
 
     def test_always_passes_the_suggested_rules(self):
         rule = {"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "npm test"}], "behavior": "allow",

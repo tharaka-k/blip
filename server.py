@@ -115,6 +115,7 @@ class SessionFile:
         self.turns, self.msgs, self.mtime = 0, [], 0
         self.ctx, self.model = 0, ""
         self.asks = {}  # AskUserQuestion tool_use id -> the ask dict in msgs (to mark it answered)
+        self.last_plan = None
         self.plans = {}  # plan file -> its text as last written (ExitPlanMode's own copy can be an older one)
         self.days = {}  # local date -> [replies, output tokens], for the activity strip
 
@@ -217,13 +218,16 @@ class SessionFile:
             elif t == "assistant" and c.get("type") == "tool_use" and c.get("name") in ("Write", "Edit") and \
                     "/.claude/plans/" in str((c.get("input") or {}).get("file_path") or ""):
                 inp = c["input"]
+                self.last_plan = inp["file_path"]
                 if c["name"] == "Write":
                     self.plans[inp["file_path"]] = str(inp.get("content") or "")
                 elif inp["file_path"] in self.plans:
                     self.plans[inp["file_path"]] = self.plans[inp["file_path"]].replace(str(inp.get("old_string") or ""), str(inp.get("new_string") or ""), 1)
             elif t == "assistant" and c.get("type") == "tool_use" and c.get("name") == "ExitPlanMode":
                 inp = c.get("input") or {}
-                ask = {"id": str(c.get("id") or ""), "plan": str(self.plans.get(str(inp.get("planFilePath") or "")) or inp.get("plan") or "")[:8000]}
+                # newer CLIs send it empty: then the plan is the newest plan file this session wrote
+                plan = self.plans.get(str(inp.get("planFilePath") or "")) or inp.get("plan") or self.plans.get(self.last_plan) or ""
+                ask = {"id": str(c.get("id") or ""), "plan": str(plan)[:8000]}
                 self.asks[ask["id"]] = ask
                 if self.msgs and self.msgs[-1]["role"] == "assistant":
                     self.msgs[-1].setdefault("asks", []).append(ask)
@@ -2564,7 +2568,7 @@ def tool_phrase(tool, inp):
     return "using " + tool
 
 
-def ask_view(tool, inp, cwd):
+def ask_view(tool, inp, cwd, sid=None):
     """What a permission request wants, in plain words: a verb, the target, and the details to check."""
     inp = inp if isinstance(inp, dict) else {}
     path = str(inp.get("file_path") or inp.get("notebook_path") or "")
@@ -2590,6 +2594,10 @@ def ask_view(tool, inp, cwd):
         return {"verb": "Search the web for", "target": _clip(inp.get("query"), 160), "kind": "web"}
     if tool == "ExitPlanMode":  # plan mode: it shows its plan and waits for an OK before it changes anything
         plan, f = str(inp.get("plan") or ""), Path(str(inp.get("planFilePath") or ""))
+        plans = CLAUDE_HOME / "plans"
+        if not inp.get("planFilePath") and sid and re.fullmatch(r"[\w-]+", sid):  # newer CLIs send it empty
+            found = sorted(plans.glob(f"*{sid}*.md"), key=lambda x: x.stat().st_mtime)
+            f = found[-1] if found else f
         try:  # the plan file is the newest version (only read from Claude Code's own plans folder)
             if f.parent.resolve() == (CLAUDE_HOME / "plans").resolve() and f.suffix == ".md":
                 plan = f.read_text(errors="replace")
@@ -2688,7 +2696,7 @@ def hold_ask(sid, tool, inp, data):
     hold = kind == "background" and watched
     suggest = [s for s in (data.get("permission_suggestions") or []) if isinstance(s, dict)]
     aid = uuid.uuid4().hex[:12]
-    ask = {"id": aid, "sid": sid, "tool": tool, "what": ask_view(tool, inp, data.get("cwd")),
+    ask = {"id": aid, "sid": sid, "tool": tool, "what": ask_view(tool, inp, data.get("cwd"), sid),
            "at": int(time.time() * 1000), "where": "blip" if hold else "terminal" if kind == "interactive" else "elsewhere",
            "until": int(time.time() * 1000 + ASK_HOLD * 1000) if hold else 0,
            "always": bool(suggest),
