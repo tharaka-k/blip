@@ -1733,7 +1733,38 @@ def take_out_of_flow(wf, sid):
     wf["active"] = {k: v for k, v in (wf.get("active") or {}).items() if k not in gone}
 
 
-def delete_bot(sid, bot, live, cwd, remove_from_flows=False):
+def remove_job(short, cwd, name, discard=False):
+    """`claude rm` a background bot. It refuses while its own worktree holds work found nowhere else; then say so
+    plainly, or with discard=True throw that work away the way the CLI allows (its discard token)."""
+    try:
+        return run([CLAUDE, "rm", short], cwd)
+    except ValueError as e:
+        msg = str(e)
+        if "worktree" not in msg.lower():
+            raise
+    tree = re.search(r"worktree is still at [“\"]([^”\"]+)", msg)
+    branch = re.search(r"on [“\"](worktree-[^”\"]+)", msg)
+    token = re.search(r"--discard-unpushed (\S+)", msg)
+    if not discard:
+        what = "commits that were never pushed" if "unpushed" in msg else "changes that were never committed"
+        raise ValueError(f"{name} has work in its own copy{' (' + branch.group(1) + ')' if branch else ''} that isn't saved "
+                         f"anywhere else: {what}. Deleting it loses that work. Open the copy to keep what you need, or delete it with its copy.")
+    if not token and tree and Path(tree.group(1)).is_dir():
+        # Only uncommitted changes: the CLI gives a discard token for commits, so commit them on its own branch first.
+        wt = tree.group(1)
+        subprocess.run(["git", "-C", wt, "add", "-A"], capture_output=True, timeout=30)
+        subprocess.run(["git", "-C", wt, "-c", "user.name=Blip", "-c", "user.email=blip@localhost", "commit", "-q", "--no-verify",
+                        "-m", "Discarded with the bot in Blip"], capture_output=True, timeout=30)
+        try:
+            return run([CLAUDE, "rm", short], cwd)
+        except ValueError as e:
+            token = re.search(r"--discard-unpushed (\S+)", str(e))
+    if not token:
+        raise ValueError(f"Claude Code wouldn't remove {name}'s copy. Open it in a terminal and run: claude rm {short}")
+    return run([CLAUDE, "rm", short, "--discard-unpushed", token.group(1)], cwd)
+
+
+def delete_bot(sid, bot, live, cwd, remove_from_flows=False, discard_copy=False):
     name = f'{bot.get("botName") or bot_name(sid)} ("{bot.get("title") or sid[:8]}")'
     if live.get("kind") == "interactive":
         raise ValueError(f"{name} is open in a terminal. Close it there first, then delete it.")
@@ -1750,7 +1781,7 @@ def delete_bot(sid, bot, live, cwd, remove_from_flows=False):
     if live.get("kind") == "background":
         if bot["state"] != "done":
             run([CLAUDE, "stop", live["id"]], cwd)
-        run([CLAUDE, "rm", live["id"]], cwd)  # refuses (and we stop) if its worktree has unsaved work
+        remove_job(live["id"], cwd, name, discard_copy)  # refuses (and we stop) if its worktree has unsaved work
     for w in used:
         def drop(wf):
             if wf.get("status") in FLOW_LIVE:  # it started meanwhile: leave it alone
@@ -2022,7 +2053,7 @@ def _act(action, data):
         return out
 
     if action == "delete":
-        return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")))
+        return delete_bot(sid, bot, live, cwd, bool(data.get("removeFromFlows")), bool(data.get("discardCopy")))
 
     if action == "message" and held_ask(sid):
         # It is waiting on a permission question Blip holds: the reply is the answer ("no, do this instead").

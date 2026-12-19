@@ -3287,17 +3287,27 @@ $("#dDel").onclick = () => {
   $("#dConfirmWhy").textContent = blocked ? "Pause or stop that workflow first, then you can delete this bot."
     : (delFlows.other.length ? `It's in the workflow ${names(delFlows.other)}: it will be taken out of it, with its arrows. ` : "")
       + "This erases its chat history and everything Claude Code keeps for it on this computer. It can't be undone. Files it made in your project stay.";
-  $("#dDelYes").hidden = blocked;
+  $("#dDelYes").hidden = blocked; $("#dDelYes").textContent = "Delete forever"; delCopy = false;
   $("#dDelFlow").hidden = !blocked;
   $("#dConfirm").hidden = false;
 };
 $("#dDelFlow").onclick = () => { const w = delFlows.running[0]; if (!w) return; $("#dConfirm").hidden = true; closeDrawer(true); location.hash = "#/flow/" + encodeURIComponent(w.id); };
 $("#dDelNo").onclick = () => { $("#dConfirm").hidden = true; };
+let delCopy = false;  // its own git worktree holds work found nowhere else: the second try deletes that copy too
 $("#dDelYes").onclick = async () => {
   const id = openId; if (!id) return;
   $("#dDelYes").disabled = true;
-  try { toast(await post("delete", { sessionId: id, removeFromFlows: delFlows.other.length > 0 })); chatCache.delete(id); closeDrawer(); bots = bots.filter(b => b.sessionId !== id); render(); setTimeout(load, 600); }
-  catch (e) { toast(e.message, true); }
+  try { toast(await post("delete", { sessionId: id, removeFromFlows: delFlows.other.length > 0, discardCopy: delCopy })); chatCache.delete(id); closeDrawer(); bots = bots.filter(b => b.sessionId !== id); render(); setTimeout(load, 600); }
+  catch (e) {
+    $("#dDelYes").disabled = false;
+    if (/in its own copy/.test(e.message) && !delCopy) {  // say what would be lost, and offer to delete it too
+      $("#dConfirmQ").textContent = e.message.split(":")[0] + ".";
+      $("#dConfirmWhy").textContent = e.message.slice(e.message.indexOf(":") + 1).trim();
+      $("#dDelYes").textContent = "Delete with its copy"; delCopy = true;
+      return;
+    }
+    toast(e.message, true);
+  }
   $("#dDelYes").disabled = false; $("#dConfirm").hidden = true;
 };
 $("#dProject").onchange = async e => {

@@ -889,8 +889,18 @@ class DeleteBot(Base):
 
     def test_failed_claude_rm_keeps_everything(self):
         W.set_state(responses={"rm": {"out": "Worktree has unpushed commits", "code": 1}})
-        self.fails("delete", {"sessionId": S_NIGHT}, "unpushed")
+        self.fails("delete", {"sessionId": S_NIGHT}, "never pushed")
         self.assertIn(S_NIGHT, W.bots())
+
+    def test_a_bot_whose_own_copy_holds_work_is_deleted_only_when_asked(self):
+        out = ("kept bg-night — its worktree is still at “/r/.claude/worktrees/x”\n  1 unpushed commit on “worktree-x”: f09d712. "
+               "push it and run 'claude rm bg-night' again, or discard the worktree and its commits: claude rm bg-night --discard-unpushed f09d@abc")
+        W.set_state(responses={"rm": {"out": out, "code": 1}})
+        self.fails("delete", {"sessionId": S_NIGHT}, "in its own copy (worktree-x)")
+        self.assertIn(S_NIGHT, W.bots())
+        W.clear_calls()
+        self.fails("delete", {"sessionId": S_NIGHT, "discardCopy": True}, "")  # the fake keeps refusing
+        self.assertEqual(W.actions()[-1]["argv"], ["rm", "bg-night", "--discard-unpushed", "f09d@abc"])
 
     def test_lead_and_unknown_sessions_cannot_be_deleted(self):
         self.fails("delete", {"sessionId": S_MASTER}, "not found")
