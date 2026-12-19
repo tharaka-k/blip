@@ -1037,6 +1037,45 @@ class Context(Base):
         self.assertEqual(W.get("/api/knows?id=../../x")[0], 404)
 
 
+    def test_knows_what_fills_the_memory_window(self):
+        p = str(W.physics)
+        call = lambda mid, total, *uses: {"type": "assistant", "cwd": p, "message": {"id": mid, "role": "assistant", "content": [
+            {"type": "tool_use", "id": f"t{mid}{i}", "name": n, "input": inp} for i, (n, inp) in enumerate(uses)] or [{"type": "text", "text": "ok"}],
+            "usage": {"input_tokens": 0, "cache_read_input_tokens": total}}}
+        W.write_session(S_PHYS, p, [
+            {"type": "attachment", "cwd": p, "attachment": {"type": "skill_listing", "content": "s" * 8000, "skillCount": 12}},
+            {"type": "attachment", "cwd": p, "attachment": {"type": "instructions", "files": [{"path": p + "/CLAUDE.md", "content": "n" * 4000}]}},
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Mark the papers"}},
+            call("a", 20000, ("Read", {"file_path": p + "/paper.pdf"})),
+            call("b", 32000, ("Bash", {"command": "ls"})),
+            call("c", 33000)])
+        f = W.get("/api/knows?id=" + S_PHYS)[1]["fill"]
+        self.assertEqual(f["start"], 20000)
+        self.assertEqual(f["setup"], [{"what": "Claude Code's own instructions and tools", "tokens": 17000},
+                                      {"what": "12 skills it can use", "tokens": 2000}, {"what": "Notes (CLAUDE.md)", "tokens": 1000}])
+        self.assertEqual(f["steps"], [{"what": "Read paper.pdf", "tokens": 12000}, {"what": "Bash ls", "tokens": 1000}])
+        self.assertEqual(f["rest"], 0)
+
+    def test_chat_shows_a_question_with_options_and_its_answer(self):
+        p = str(W.physics)
+        ask = {"type": "tool_use", "id": "q1", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which week?", "header": "Week",
+               "multiSelect": False, "options": [{"label": "This week", "description": "Mon to Sun"}, {"label": "Next week"}]}]}}
+        W.write_session(S_PHYS, p, [
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Plan my week"}},
+            {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [{"type": "text", "text": "Let me ask."}]}},
+            {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [ask]}}])
+        msgs = W.get("/api/transcript?id=" + S_PHYS)[1]["messages"]
+        self.assertEqual(msgs[-1]["text"], "Let me ask.")
+        a = msgs[-1]["asks"][0]
+        self.assertEqual((a["id"], a["questions"][0]["header"], [o["label"] for o in a["questions"][0]["options"]]), ("q1", "Week", ["This week", "Next week"]))
+        self.assertNotIn("answer", a)  # still open
+        W.write_session(S_PHYS, p, [
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Plan my week"}},
+            {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [ask]}},
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "q1", "content": "This week"}]}}])
+        self.assertEqual(W.get("/api/transcript?id=" + S_PHYS)[1]["messages"][-1]["asks"][0]["answer"], "This week")
+
+
 # ---------------------------------------------------------------- live updates (Claude Code hooks)
 class Live(Base):
     SIDS = (S_PHYS, S_SUB, S_WAIT, S_BUSY, S_NIGHT)

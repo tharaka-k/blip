@@ -114,6 +114,7 @@ class SessionFile:
         self.titles, self.cwd, self.first_user, self.last_user, self.last_reply = {}, None, None, None, None
         self.turns, self.msgs, self.mtime = 0, [], 0
         self.ctx, self.model = 0, ""
+        self.asks = {}  # AskUserQuestion tool_use id -> the ask dict in msgs (to mark it answered)
         self.days = {}  # local date -> [replies, output tokens], for the activity strip
 
     def refresh(self):
@@ -169,9 +170,13 @@ class SessionFile:
                     cell = self.days.setdefault(day, [0, 0])
                     cell[0] += 1
                     cell[1] += int(u.get("output_tokens") or 0)
+            self._asks(t, m.get("content"), d.get("timestamp"))
             text = _text_of(m.get("content"))
             if _is_noise(text):
                 return
+            if t == "user":
+                for a in self.asks.values():  # a message after a question closes it, answered or not
+                    a.setdefault("answer", "")
             if t == "user":
                 self.turns += 1
                 self.first_user = self.first_user or text
@@ -179,11 +184,39 @@ class SessionFile:
             else:
                 self.last_reply = text
             if self.msgs and self.msgs[-1]["role"] == t == "assistant":
-                self.msgs[-1]["text"] += "\n\n" + text
+                self.msgs[-1]["text"] += ("\n\n" if self.msgs[-1]["text"] else "") + text
             else:
                 self.msgs.append({"role": t, "text": text, "time": d.get("timestamp")})
                 if len(self.msgs) > self.KEEP:
                     del self.msgs[:-self.KEEP]
+
+    def _asks(self, t, content, stamp):
+        """A question the bot asks with its question tool (options to pick), and its answer."""
+        if not isinstance(content, list):
+            return
+        for c in content:
+            if not isinstance(c, dict):
+                continue
+            if t == "assistant" and c.get("type") == "tool_use" and c.get("name") == "AskUserQuestion":
+                qs = []
+                for q in ((c.get("input") or {}).get("questions") or [])[:4]:
+                    if isinstance(q, dict) and q.get("question"):
+                        qs.append({"question": str(q["question"])[:600], "header": str(q.get("header") or "")[:40],
+                                   "multi": bool(q.get("multiSelect")),
+                                   "options": [{"label": str(o.get("label") or "")[:120], "description": str(o.get("description") or "")[:300]}
+                                               for o in (q.get("options") or [])[:6] if isinstance(o, dict) and o.get("label")]})
+                if not qs:
+                    continue
+                ask = {"id": str(c.get("id") or ""), "questions": qs}
+                self.asks[ask["id"]] = ask
+                if self.msgs and self.msgs[-1]["role"] == "assistant":
+                    self.msgs[-1].setdefault("asks", []).append(ask)
+                else:
+                    self.msgs.append({"role": "assistant", "text": "", "time": stamp, "asks": [ask]})
+            elif t == "user" and c.get("type") == "tool_result" and c.get("tool_use_id") in self.asks:
+                r = c.get("content")
+                r = r if isinstance(r, str) else _text_of(r)
+                self.asks[c["tool_use_id"]]["answer"] = "" if c.get("is_error") else str(r)[:600]
 
     def summary(self):
         if not self.first_user:
@@ -876,6 +909,9 @@ def knows(sid):
         raise ValueError("Session not found")
     loaded, read, changed, task, cwd, start, tokens, commands, web = {}, {}, {}, "", "", "", 0, 0, 0
     used = {}
+    # What fills its memory window: the first call's size is what it starts with (Claude Code's instructions,
+    # tools, notes); after that, each growth is put down to the steps whose results came in between.
+    base, prev, msg_id, pending, parts, setup = None, 0, None, [], [], {}
     with open(files[0], errors="replace") as fh:
         for line in fh:
             try:
@@ -891,7 +927,23 @@ def knows(sid):
                 for f in a.get("files") or []:
                     if isinstance(f, dict) and f.get("path"):
                         loaded[f["path"]] = f.get("type") or ""
+                        if base is None:
+                            setup["notes"] = setup.get("notes", 0) + len(str(f.get("content") or "")) // 4
+            if d.get("type") == "attachment" and base is None:  # what Claude Code adds at the start, roughly in tokens
+                at = a.get("type")
+                if at == "skill_listing":
+                    setup["skills"] = len(str(a.get("content") or "")) // 4
+                    setup["skillCount"] = a.get("skillCount") or 0
+                elif at == "agent_listing_delta":
+                    setup["helpers"] = len("\n".join(map(str, a.get("addedLines") or []))) // 4
+                elif at == "mcp_instructions_delta":
+                    setup["connections"] = len(json.dumps(a.get("addedBlocks") or "")) // 4
+            if d.get("type") == "system" and d.get("subtype") == "compact_boundary":
+                base, prev, pending, parts = None, 0, [], []  # summarised: it starts again from here
+                continue
             m = d.get("message") or {}
+            if d.get("type") == "user" and not _is_noise(_text_of(m.get("content"))):
+                pending.append("your message")
             if d.get("type") == "user" and not task:
                 t = _text_of(m.get("content"))
                 if t and not t.lstrip().startswith("<"):
@@ -899,8 +951,16 @@ def knows(sid):
             if d.get("type") != "assistant":
                 continue
             u = m.get("usage") or {}
-            if u:
+            if u and m.get("model") != "<synthetic>":
                 tokens = sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+                if m.get("id") != msg_id:  # one reply is written as several lines with the same usage
+                    msg_id = m.get("id")
+                    if base is None:
+                        base = tokens
+                    elif tokens > prev and pending:
+                        parts.append({"what": pending, "tokens": tokens - prev})
+                    pending = []
+                    prev = tokens
             for c in m.get("content") or []:
                 if not isinstance(c, dict) or c.get("type") != "tool_use":
                     continue
@@ -909,6 +969,7 @@ def knows(sid):
                 if k:
                     used[k] = used.get(k, 0) + 1
                 target = inp.get("file_path") or inp.get("notebook_path") or (inp.get("path") if name in ("Glob", "Grep") else None)
+                pending.append(step_label(name, inp))
                 if name == "Bash":
                     commands += 1
                 elif name in ("WebFetch", "WebSearch"):
@@ -937,7 +998,41 @@ def knows(sid):
             r["before"] = "new" if v["backup"] is None else "saved"
     return {"cwd": cwd, "start": start, "task": task, "loaded": [{"path": k, "type": v} for k, v in loaded.items()],
             "read": rows(read), "changed": changed_rows, "commands": commands, "web": web, "tokens": tokens,
-            "keysUsed": used}
+            "keysUsed": used, "fill": memory_fill(base, parts, tokens, setup)}
+
+
+def step_label(name, inp):
+    """A short name for one tool call, for the memory window's breakdown."""
+    t = inp.get("file_path") or inp.get("notebook_path") or inp.get("url") or inp.get("query") or inp.get("pattern") or inp.get("command") or inp.get("description") or ""
+    t = str(t).strip().splitlines()[0] if str(t).strip() else ""
+    if inp.get("file_path") or inp.get("notebook_path"):
+        t = os.path.basename(t)
+    nice = name.split("__")[-1].replace("_", " ") if name.startswith("mcp__") else name
+    return f"{nice} {t[:48]}".strip()
+
+
+def memory_fill(base, parts, tokens, setup):
+    """The biggest things in the memory window now: what it started with, the biggest steps, the rest."""
+    if not base or not tokens:
+        return None
+    merged = {}
+    for p in parts:
+        names = list(dict.fromkeys(p["what"]))
+        label = names[0] if len(names) == 1 else f"{names[0]} + {len(names) - 1} more"
+        merged[label] = merged.get(label, 0) + p["tokens"]
+    big = sorted(merged.items(), key=lambda kv: -kv[1])[:5]
+    big = [{"what": k, "tokens": v} for k, v in big if v >= max(500, tokens // 50)]
+    start = min(base, tokens)
+    pieces = [(f"{setup.get('skillCount') or ''} skills it can use".strip(), setup.get("skills", 0)),
+              ("Helper types it can start", setup.get("helpers", 0)),
+              ("Connections' instructions", setup.get("connections", 0)),
+              ("Notes (CLAUDE.md)", setup.get("notes", 0))]
+    pieces = [{"what": w, "tokens": t} for w, t in pieces if t >= 200]
+    own = start - sum(p["tokens"] for p in pieces)
+    if own < 0:  # an estimate went over: leave the pieces out rather than show nonsense
+        pieces, own = [], start
+    return {"start": start, "setup": [{"what": "Claude Code's own instructions and tools", "tokens": own}] + pieces,
+            "steps": big, "rest": max(0, tokens - start - sum(x["tokens"] for x in big))}
 
 
 def file_versions(sid):
@@ -2589,7 +2684,7 @@ def apply_live(bots_by_id, live):
                         if cur.get(k) is not None}
             if b["state"] == "working" and cur.get("busy") is False and now - cur["at"] < 120000:
                 b["state"] = "done" if (b.get("live") or {}).get("kind") == "background" else "awake"
-            elif cur.get("busy") and now - cur["at"] < 120000 and (b.get("live") or b["state"] == "sleeping"):
+            elif cur.get("busy") and now - cur["at"] < 120000 and b["state"] != "needs-you" and (b.get("live") or b["state"] == "sleeping"):
                 b["state"] = "working"
         for a in ASKS.values():
             if now - a["at"] > 3600 * 1000 and a["where"] != "blip":

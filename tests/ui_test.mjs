@@ -664,6 +664,23 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  await check("a bot's question with options shows as buttons; one click answers it", async () => {
+    const phys = path.join(home, "work/physics");
+    const tr = fs.readdirSync(path.join(home, ".claude/projects")).map(d => path.join(home, ".claude/projects", d, S_PHYS + ".jsonl")).find(f => fs.existsSync(f));
+    fs.appendFileSync(tr, JSON.stringify({ type: "assistant", cwd: phys, timestamp: new Date().toISOString(), message: { role: "assistant",
+      content: [{ type: "tool_use", id: "toolu_q1", name: "AskUserQuestion", input: { questions: [{ question: "Which paper first?", header: "Paper",
+        multiSelect: false, options: [{ label: "Paper 1", description: "The MCQs" }, { label: "Paper 2" }] }] } }] } }) + "\n");
+    await go("#/p/physics"); await page.waitForTimeout(300);
+    await page.evaluate(id => openDrawer(id), S_PHYS);
+    await until(() => page.locator(".qask [data-qask]").count(), "no option buttons");
+    assert((await page.locator(".qask").innerText()).includes("Which paper first?"), "question missing");
+    clearCalls();
+    await page.locator(".qask [data-o='1']").click();
+    const c = await until(() => calls(true).find(c => c.argv.includes("--resume")), "the answer was not sent");
+    assert(c.argv.at(-1) === "My answer: Paper 2", "argv " + c.argv.join(" "));
+    await page.keyboard.press("Escape");
+  });
+
   await check("a bot's mind: see what it changed in a file and put the file back", async () => {
     const phys = path.join(home, "work/physics"), target = path.join(phys, "notes.md");
     fs.writeFileSync(target, "line one\nline TWO\n");

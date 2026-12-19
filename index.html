@@ -384,6 +384,23 @@
   .keyask .what small { color: var(--muted); font-size: .74rem; } .keyask .what span { font-size: .86rem; color: #d6daf0; }
   .keyask .btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .keyask .has { color: #6ee7b7; font-size: .8rem; } .keyask .no { color: var(--muted); font-size: .78rem; }
+  .qask { margin: 10px 0 2px; padding: 12px 14px; border-radius: 14px; background: rgba(124, 140, 255, .08); border: 1px solid rgba(124, 140, 255, .4); white-space: normal; }
+  .qask.done { opacity: .75; border-color: var(--line); background: rgba(255, 255, 255, .03); }
+  .qask small { color: var(--muted); font-size: .74rem; } .qask .qh { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 99px; font-size: .7rem; background: rgba(124, 140, 255, .2); color: #c7ceff; }
+  .qask .qq { margin: 4px 0 8px; font-size: .9rem; color: #e3e6f5; }
+  .qask .qopts { display: grid; gap: 6px; }
+  .qask .qopt { display: grid; gap: 1px; text-align: left; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+  .qask .qopt b { font-weight: 600; font-size: .86rem; } .qask .qopt span { color: var(--muted); font-size: .76rem; }
+  .qask .qopt:hover:not(:disabled), .qask .qopt.on { border-color: var(--awake); background: rgba(124, 140, 255, .14); }
+  .qask .qopt:disabled { cursor: default; }
+  .qask .qfoot { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .qask .qfoot .btn { margin-left: auto; }
+  .qask .qans { margin-top: 6px; color: #6ee7b7; font-size: .8rem; }
+  .rfill { margin-top: 8px; font-size: .78rem; } .rfill summary { cursor: pointer; color: var(--muted); list-style: none; } .rfill summary::before { content: "▸ "; } .rfill[open] summary::before { content: "▾ "; }
+  .rfill ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+  .rfill li { display: flex; gap: 8px; justify-content: space-between; } .rfill li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #cfd3ea; }
+  .rfill li b { font: .72rem var(--mono); color: var(--muted); font-weight: normal; flex: none; }
+  .rfill li.g { margin-top: 5px; } .rfill li.g span { color: var(--muted); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; }
+  .rfill li.sub span { padding-left: 10px; }
   .keyfoot { padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; }
   .keychips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .kchip { padding: 3px 9px; border-radius: 99px; font-size: .75rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); color: inherit; cursor: pointer; }
@@ -2217,6 +2234,39 @@ function withKeyAsks(html, b) {
     return `<div class="keyask"><span class="kico">${k.icon}</span><div class="what"><small>🔑 ${esc(botName(b))} asks for a key</small><span><b>${esc(k.label)}</b>${why ? " · " + why : ""}</span></div><div class="btns">${btns}</div></div>`;
   });
 }
+// The bot asks with its question tool (options to pick): show the question and its options as buttons.
+// Picking answers it with a message; "type your own" is the box below.
+const chatAsks = new Map(), qPicks = {};
+function askCards(m, b) {
+  return (m.asks || []).map(a => {
+    chatAsks.set(a.id, a);
+    const open = a.answer === undefined && b.live?.kind !== "interactive", picks = qPicks[a.id] || {};
+    const one = a.questions.length === 1 && !a.questions[0].multi;
+    return a.questions.map((q, qi) => `<div class="qask ${open ? "" : "done"}"><small>${q.header ? `<span class="qh">${esc(q.header)}</span>` : ""}${open ? `${esc(botName(b))} asks you` : "It asked"}</small>
+      <div class="qq">${esc(q.question)}</div>
+      <div class="qopts">${q.options.map((o, oi) => `<button type="button" class="qopt ${(picks[qi] || []).includes(oi) ? "on" : ""}" ${open ? `data-qask="${esc(a.id)}" data-q="${qi}" data-o="${oi}"` : "disabled"}><b>${esc(o.label)}</b>${o.description ? `<span>${esc(o.description)}</span>` : ""}</button>`).join("")}</div>
+      ${open && qi === a.questions.length - 1 ? `<div class="qfoot"><small>${q.multi ? "Pick one or more. " : ""}Or type your own answer below.</small>${one ? "" : `<button type="button" class="btn primary" data-qsend="${esc(a.id)}">Send answer</button>`}</div>` : ""}
+      ${!open && a.answer ? `<div class="qans">✓ ${esc(a.answer.replace(/^User has answered your questions?:\s*/i, "").slice(0, 200))}</div>` : ""}</div>`).join("");
+  }).join("");
+}
+async function sendAsk(id) {
+  const a = chatAsks.get(id), b = bot(openId); if (!a || !b) return;
+  const picks = qPicks[id] || {}, lines = a.questions.map((q, qi) => [q, (picks[qi] || []).map(i => q.options[i].label)]).filter(([, l]) => l.length);
+  if (!lines.length) return toast("Pick an answer first", true);
+  const text = lines.length === 1 && a.questions.length === 1 ? `My answer: ${lines[0][1].join(", ")}` : lines.map(([q, l]) => `${q.header || q.question}: ${l.join(", ")}`).join("\n");
+  try { await post("message", { sessionId: b.sessionId, text }); delete qPicks[id]; toast(`Answered ${botName(b)}`); await load(); }
+  catch (err) { toast(err.message, true); }
+}
+$("#msgs").addEventListener("click", e => {
+  const o = e.target.closest("[data-qask]"), s = e.target.closest("[data-qsend]");
+  if (s) return sendAsk(s.dataset.qsend);
+  if (!o) return;
+  const a = chatAsks.get(o.dataset.qask); if (!a) return;
+  const qi = +o.dataset.q, oi = +o.dataset.o, q = a.questions[qi], picks = qPicks[a.id] ||= {}, cur = picks[qi] || [];
+  picks[qi] = q.multi ? (cur.includes(oi) ? cur.filter(x => x !== oi) : [...cur, oi]) : [oi];
+  if (a.questions.length === 1 && !q.multi) return sendAsk(a.id);
+  o.parentElement.querySelectorAll(".qopt").forEach((x, i) => x.classList.toggle("on", picks[qi].includes(i)));
+});
 $("#msgs").addEventListener("click", async e => {
   const g = e.target.closest("[data-keygive]"); if (!g || !openId) return;
   const b = bot(openId), k = keyOf(g.dataset.keygive); if (!b || !k) return;
@@ -2827,9 +2877,9 @@ async function refreshDrawer(scroll) {
   const id = openId, cached = chatCache.get(id);
   const { messages, version } = await (await fetch("/api/transcript?id=" + encodeURIComponent(id))).json();
   if (id !== openId) return;                      // the user opened another chat meanwhile
-  const keySig = JSON.stringify([b.keys, b.project]);
+  const keySig = JSON.stringify([b.keys, b.project, b.live?.kind, qPicks]);
   if (!cached || cached.version !== version || cached.keySig !== keySig) {
-    chatCache.set(id, { version, keySig, html: messages.map(m => `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
+    chatCache.set(id, { version, keySig, html: messages.map(m => `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) + askCards(m, b) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
   }
   setHTML(box, chatCache.get(id).html);
   if (scroll || atBottom) box.scrollTop = box.scrollHeight;
@@ -3147,7 +3197,7 @@ function mindView(b, k) {
       <div class="mtask"><small>Started with</small><b>${esc(k.task || b.title)}</b>
         <small class="mwhere">in ${esc(short(k.start || k.cwd))}${k.start && k.cwd && k.start !== k.cwd ? ` → now ${esc(short(k.cwd))}` : ""}</small></div>
       <div class="mfill" title="Its memory window holds about ${Math.round(k.tokens / 1000)}k tokens of this chat. When it fills up, Claude Code summarises older parts.">
-        <small>memory window</small><div class="bar"><i style="width:${pct}%"></i></div><b>≈${Math.round(k.tokens / 1000)}k</b></div>
+        <small>memory window</small><div class="bar"><i style="width:${pct}%"></i></div><b>≈${Math.round(k.tokens / 1000)}k</b>${memFill(k)}</div>
     </div>
     <div class="msky">
       <div class="mring"></div>
@@ -3384,6 +3434,18 @@ async function paintRail(b) {
   } catch (e) { if (openId === b.sessionId) setHTML($("#dRail"), `<div class="rempty">Couldn't read what it did: ${esc(e.message)}</div>`); return; }
   if (openId === b.sessionId) setHTML($("#dRail"), railView(b, railData.k));
 }
+// What fills the memory window: what it started with (Claude Code's own part, skills, notes…), its biggest steps, the rest.
+let fillOpen = false;
+const kTok = n => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
+function memFill(k) {
+  const f = k.fill; if (!f) return "";
+  const row = (x, cls = "") => `<li class="${cls}" title="${esc(x.what)}"><span>${esc(x.what)}</span><b>≈${kTok(x.tokens)}</b></li>`;
+  return `<details class="rfill" ${fillOpen ? "open" : ""}><summary>What fills it</summary><ul>
+    <li class="g"><span>When it started</span><b>≈${kTok(f.start)}</b></li>${f.setup.map(x => row(x, "sub")).join("")}
+    ${f.steps.length ? `<li class="g"><span>Its biggest steps</span></li>${f.steps.map(x => row(x, "sub")).join("")}` : ""}
+    ${f.rest ? `<li class="g"><span>The rest of the chat</span><b>≈${kTok(f.rest)}</b></li>` : ""}</ul></details>`;
+}
+document.addEventListener("toggle", e => { if (e.target.classList?.contains("rfill")) fillOpen = e.target.open; }, true);
 function railView(b, k) {
   const real = l => l.filter(f => f.where !== "scratch");
   const changed = real(k.changed), changedSet = new Set(changed.map(f => f.path)), read = real(k.read).filter(f => !changedSet.has(f.path));
@@ -3402,7 +3464,7 @@ function railView(b, k) {
       <div class="keychips">${heldChips(b.keys || {}, `data-keys="bot"`, k.keysUsed || {}, b.keyUntil || {}) || `<span class="rempty">No keys.</span>`}
         <button type="button" class="kchip add" data-keys="bot" title="Give or take keys">🔑 Change</button></div></section>
     <section><h4>Memory window <span>≈${Math.round(k.tokens / 1000)}k · ${pct}%</span></h4><div class="rbar ${pct >= 75 ? "full" : ""}"><i style="width:${pct}%"></i></div>
-      ${pct >= 75 ? `<div class="rnote">Nearly full: older parts of the chat get summarised soon.</div>` : ""}</section>
+      ${pct >= 75 ? `<div class="rnote">Nearly full: older parts of the chat get summarised soon.</div>` : ""}${memFill(k)}</section>
     <button type="button" class="btn ghost" data-railmind>🧠 Open its mind</button>`;
 }
 $("#dRail").addEventListener("click", async e => {
@@ -3415,13 +3477,13 @@ $("#dRail").addEventListener("click", async e => {
 // Live steps: while a bot works, its chat shows each step as it happens (from the hooks).
 let stepsOpen = false;
 function paintSteps(b) {
-  const el = $("#dSteps"), st = b.now?.steps || [], working = b.state === "working";
-  if (!st.length || (!working && !stepsOpen && !(b.now?.finished && Date.now() - b.now.finished < 120000))) { el.hidden = true; el._html = null; el.innerHTML = ""; return; }
+  const el = $("#dSteps"), st = b.now?.steps || [], working = b.state === "working", waits = b.state === "needs-you";
+  if (!st.length || (!working && !waits && !stepsOpen && !(b.now?.finished && Date.now() - b.now.finished < 120000))) { el.hidden = true; el._html = null; el.innerHTML = ""; return; }
   el.hidden = false;
   const show = stepsOpen ? st : st.slice(-5), hiddenN = st.length - show.length;
   const took = st.length > 1 ? Math.round(((working ? Date.now() : (b.now.finished || st.at(-1).t)) - st[0].t) / 1000) : 0;
   const dur = s => s < 60 ? s + "s" : Math.round(s / 60) + " min";
-  setHTML(el, `<button type="button" class="st-head" data-steps>${working ? `<i class="st-live"></i>Working` : "Done"} · ${plural(st.length - 1, "step")}${took ? " · " + dur(took) : ""}
+  setHTML(el, `<button type="button" class="st-head" data-steps>${working ? `<i class="st-live"></i>Working` : waits ? "Waiting for you" : "Done"} · ${plural(st.length - 1, "step")}${took ? " · " + dur(took) : ""}
       <span>${stepsOpen ? "show fewer" : hiddenN ? `+${hiddenN} earlier` : ""}</span></button>
     <ol>${show.map((x, i) => { const last = working && i === show.length - 1;
       return `<li class="${x.ok === false ? "bad" : last ? "now" : x.memory ? "mem" : ""}"><i></i><span>${esc(x.doing)}</span>${x.ok === false ? "<em>failed</em>" : x.ms > 4000 ? `<em>${dur(Math.round(x.ms / 1000))}</em>` : ""}</li>`; }).join("")}</ol>`);
