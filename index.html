@@ -683,27 +683,54 @@
   .omore:hover { color: var(--text); border-style: solid; }
   /* universal bots: defined once, used in any project */
   .conn { padding: 34px 0 10px; }
-  .conn .cbar { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 4px 0 18px; font-size: .8rem; color: var(--muted); }
-  .clist { width: min(820px, 100%); margin: 0 auto; display: grid; gap: 8px; }
-  .clist h3 { margin: 18px 4px 2px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-  .crow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
-  .crow.s-signin, .crow.s-failed { border-color: rgba(251, 191, 36, .45); }
-  .crow .ci { font-size: 1.4rem; width: 32px; text-align: center; flex: none; }
-  .crow .cm { flex: 1; min-width: 0; } .crow .cm b { display: block; } .crow .cm small { color: var(--muted); font-size: .76rem; }
-  .cquiet { display: grid; gap: 8px; } .cquiet .btn.primary { background: none; border: 1px solid var(--line); color: var(--text); }
-  .keyfoot a { color: #a5b4fc; white-space: nowrap; }
+  .conn .cbar { display: flex; gap: 10px; justify-content: center; align-items: center; margin: -8px 0 4px; font-size: .78rem; color: var(--muted); }
+  .csky { position: relative; margin: 0 auto; }
+  .csky svg { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .csky .cring { fill: none; stroke: rgba(255, 255, 255, .07); stroke-dasharray: 2 7; }
+  .cbeam { stroke: var(--cc); stroke-opacity: .22; stroke-width: 1.6; }
+  .cbeam.flow { stroke-opacity: .7; stroke-dasharray: 5 9; animation: orbflow 1.1s linear infinite; }
+  .cbeam.s-signin, .cbeam.s-failed { stroke-dasharray: 3 6; stroke-opacity: .55; }
+  .cbeam.add { stroke: #fff; stroke-opacity: .08; stroke-dasharray: 2 6; }
+  .cpos { position: absolute; transform: translate(-50%, -50px); }  /* the bot itself sits where the beams meet */
+  .ccore { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .ccore .bot { --sz: 96px; } .ccore b { font-size: 1rem; } .ccore small { color: var(--muted); font-size: .76rem; } .ccore em { color: #fcd34d; font-style: normal; }
+  .csky.loading { display: grid; place-items: center; min-height: 380px; } .csky.loading .bot { animation: pulse 1.6s infinite; }
+  .corb { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px; width: 120px;
+          background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; padding: 0; }
+  .corb .cplanet { position: relative; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px; transition: transform .25s;
+          background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cc) 45%, #fff 10%), color-mix(in srgb, var(--cc) 22%, #0b1024) 70%);
+          box-shadow: 0 0 0 1px color-mix(in srgb, var(--cc) 55%, transparent), 0 0 34px -6px var(--cc); }
+  .corb .cplanet i { font-style: normal; font-size: 1.6rem; }
+  .corb:hover .cplanet { transform: scale(1.1); }
+  .corb b { font-size: .84rem; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .corb small { font-size: .68rem; color: var(--cc); }
+  .corb.s-signin .cplanet::after, .corb.s-failed .cplanet::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--cc); animation: ping 1.8s ease-out infinite; }
+  .corb.add .cplanet { background: none; box-shadow: none; border: 1.5px dashed rgba(255, 255, 255, .25); } .corb.add .cplanet i { color: var(--muted); }
+  .corb.add small { color: var(--muted); } .corb.add:hover .cplanet { border-color: #a5b4fc; }
+  .moon { position: absolute; width: 24px; height: 24px; display: grid; place-items: center; }
+  .moon .bot { --sz: 22px; } .moon.m0 { right: -16px; top: -6px; } .moon.m1 { right: -20px; top: 22px; } .moon.m2 { left: -18px; top: -2px; }
+  .moon.m3 { left: -20px; top: 26px; font-size: .62rem; color: var(--muted); }
+  .csky.narrow .cgrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 4px; margin-top: 22px; }
+  .csky.narrow .corb { position: static; transform: none; width: 104px; }
+  .cleg { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; font-size: .74rem; color: var(--muted); margin-top: 6px; }
+  .cleg span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--cc); box-shadow: 0 0 8px var(--cc); }
+  .cleg span.mo::before { display: none; }
+  .cquiet { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; margin: 26px auto 0; max-width: 820px; }
+  .cquiet small { flex-basis: 100%; text-align: center; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .cchip { font: inherit; font-size: .8rem; padding: 6px 12px; border-radius: 99px; cursor: pointer; color: var(--text); background: rgba(255, 255, 255, .04); border: 1px dashed var(--line); }
+  .cchip em { font-style: normal; color: var(--muted); font-size: .72rem; } .cchip:hover { border-color: #a5b4fc; } .cchip.more { color: var(--muted); }
+  .cdetail { display: grid; gap: 14px; } .cdetail h4 { margin: 6px 0 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .cstatus { display: flex; gap: 10px; align-items: center; font-size: .9rem; }
+  .cacts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .cacts:empty { display: none; } .cacts .grow { flex: 1; font-size: .84rem; color: #f3c2cc; } .cacts .meta { font-size: .8rem; margin: 0; text-align: left; }
   .cstat { font-family: var(--font); font-size: .72rem; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
   .cstat.ok { background: rgba(52, 211, 153, .14); color: #6ee7b7; } .cstat.warn { background: rgba(251, 191, 36, .16); color: #fcd34d; }
   .cstat.bad { background: rgba(248, 113, 113, .16); color: #fca5a5; } .cstat.off { background: rgba(255, 255, 255, .06); color: var(--muted); }
-  .ckeys { font: inherit; font-size: .76rem; padding: 4px 10px; border-radius: 99px; cursor: pointer; color: var(--text); background: rgba(255, 255, 255, .05); border: 1px solid var(--line); white-space: nowrap; }
-  .ckeys:hover { border-color: #fbbf24; }
-  .cmore { justify-self: center; background: none; border: 1px dashed var(--line); color: var(--muted); border-radius: 99px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: .8rem; }
-  .cempty { text-align: center; color: var(--muted); padding: 30px 0; }
   .connform { display: grid; gap: 12px; } .connform label { display: grid; gap: 5px; font-size: .82rem; color: var(--muted); }
   .connform input, .connform select { font: inherit; color: var(--text); background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
   .connform .hint, .csteps { font-size: .8rem; color: var(--muted); line-height: 1.5; } .connform .row { display: flex; justify-content: flex-end; gap: 8px; }
   .csteps ol { margin: 6px 0; padding-left: 20px; } .csteps li { margin: 4px 0; }
   .cholders { display: flex; gap: 10px; flex-wrap: wrap; }
+  .keyfoot a { color: #a5b4fc; white-space: nowrap; }
   .keyrow .kwarn { color: #fcd34d; }
   .uni { padding: 34px 0 10px; }
   .ugrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 8px; }
@@ -2113,7 +2140,7 @@ function tagNow(team) {
   return w ? `<small>${esc(botName(w))} · ${esc(w.now.doing)}</small>` : "";
 }
 let mapResize;
-addEventListener("resize", () => { clearTimeout(mapResize); mapResize = setTimeout(() => { if (route().page === "map") renderMap(); }, 120); });
+addEventListener("resize", () => { clearTimeout(mapResize); mapResize = setTimeout(() => { if (route().page === "map") renderMap(); if (route().page === "connections") renderConnections(); }, 120); });
 
 // ----- universal bots: a bot defined once (like a class) that any project can start a copy of (an object) -----
 const uniOf = id => id ? universal.find(t => t.id === id) : null;
@@ -2169,42 +2196,84 @@ function connWhere(c) {
     home: "Only bots started in your home folder", local: `Only ${pn} · just for you`, other: "Set up outside Blip · every project", project: `Only ${pn} · in its .mcp.json` }[c.scope] || "";
   return w + (c.host && c.scope !== "plugin" ? ` · ${c.host}` : "");
 }
+// "binance-mcp-server" → "Binance": a name to read, not to type
+const niceConn = l => { const t = String(l).replace(/[-_]+/g, " ").replace(/\b(mcp|server)\b/gi, "").replace(/\s+/g, " ").trim() || String(l);
+  return t === t.toLowerCase() ? t.replace(/\b\w/g, ch => ch.toUpperCase()) : t; };
 const keyHolders = kid => bots.filter(b => ["on", "ask"].includes((b.keys || {})[kid]));
 function connStatusOf(kid) { return connData?.list.find(c => c.id === kid)?.status || (kid === "chrome" ? connData?.chrome.status : null); }
+// The connections sky: your Claude Code in the middle, each connection a planet around it (green: ready, amber:
+// sign in, red: can't reach it), the bots holding its key as little moons. A planet opens its details in the sheet.
+let connItems = [];
+const CONN_COLOR = { ok: "#34d399", signin: "#fbbf24", failed: "#f87171", unset: "#7c8299", other: "#a5b4fc" };
 function renderConnections() {
   const d = connData;
   if (!d && !connBusy) loadConns();
-  const row = (c, icon, label, where, extra = "") => {
-    const [st, cls] = CONN_STATE[c.status] || CONN_STATE.other, n = keyHolders(c.id).length;
-    const rmKey = `${c.name}|${c.project || ""}`, removable = ["user", "local", "project", "home"].includes(c.scope) && c.scope !== "home";
-    return `<div class="crow s-${c.status}"><span class="ci">${icon}</span><div class="cm"><b>${esc(label)}</b><small>${esc(where)}</small></div>
-      <span class="cstat ${cls}" title="${esc(c.said || "")}">${st}</span>
-      <button type="button" class="ckeys" data-connkeys="${esc(c.id)}" data-label="${esc(label)}" title="Which bots may use it">🔑 ${n ? plural(n, "bot") : "no bot yet"}</button>
-      ${extra}${c.status === "signin" || c.status === "failed" ? `<button type="button" class="btn primary" data-connsignin="${esc(label)}" data-project="${esc(c.project || "")}">Sign in</button>` : ""}
-      ${removable ? (connRm === rmKey ? `<button type="button" class="btn danger" data-connrmyes="${esc(c.name)}" data-project="${esc(c.project || "")}">Remove it</button><button type="button" class="btn ghost" data-connrmno>Keep</button>`
-        : `<button type="button" class="btn ghost" data-connrm="${esc(rmKey)}" title="Remove this connection">🗑</button>`) : ""}</div>`;
-  };
+  connItems = [];
+  const item = (c, icon, label, where) => (connItems.push({ c, icon, label, where }), connItems.length - 1);
   let body;
-  if (!d) body = `<p class="cempty">Checking your connections… this takes a few seconds.</p>`;
+  if (!d) body = `<div class="csky loading"><div class="ccore">${masterAvatar()}<b>Looking around…</b><small>checking each connection takes a few seconds</small></div></div>`;
   else {
-    const chrome = row({ ...d.chrome, scope: "" }, "🧭", "Chrome", d.chrome.status === "ok" ? "Your own browser, signed in as you · every project" : "Needs the Claude in Chrome extension",
-      d.chrome.status === "ok" ? "" : `<button type="button" class="btn" data-connchrome>How to set up</button>`);
-    const item = c => row(c, c.icon, c.label, connWhere(c));
-    // Needs you: what a bot has a key for, or what you set up yourself. Plugins nobody uses yet wait below.
+    const chrome = { ...d.chrome, scope: "", said: "" };
+    const chromeWhere = d.chrome.status === "ok" ? "Your own browser, signed in as you · every project" : "Needs the Claude in Chrome extension";
     const bad = c => ["signin", "failed"].includes(c.status), wanted = c => c.scope !== "plugin" || keyHolders(c.id).length;
-    const need = d.list.filter(c => bad(c) && wanted(c)), ready = d.list.filter(c => ["ok", "other"].includes(c.status));
-    const unset = d.list.filter(c => c.status === "unset" || (bad(c) && !wanted(c)));
-    body = `${need.length ? `<h3>Needs you</h3>${need.map(item).join("")}` : ""}
-      <h3>Ready</h3>${d.chrome.status === "ok" ? chrome : ""}${ready.map(item).join("")}
-      ${d.chrome.status !== "ok" || unset.length ? `<h3>You could also connect</h3>${d.chrome.status !== "ok" ? chrome : ""}${connMore ? `<div class="cquiet">${unset.map(item).join("")}</div>` : unset.length ? `<button type="button" class="cmore" data-connmore>＋ ${unset.length} more, not signed in or not set up</button>` : ""}` : ""}`;
+    const sky = [...(d.chrome.status === "ok" ? [item(chrome, "🧭", "Chrome", chromeWhere)] : []),
+      ...d.list.filter(c => (bad(c) && wanted(c)) || ["ok", "other"].includes(c.status)).map(c => item(c, c.icon, niceConn(c.label), connWhere(c)))];
+    const quiet = [...(d.chrome.status === "ok" ? [] : [item(chrome, "🧭", "Chrome", chromeWhere)]),
+      ...d.list.filter(c => c.status === "unset" || (bad(c) && !wanted(c))).map(c => item(c, c.icon, niceConn(c.label), connWhere(c)))];
+    const ready = sky.filter(i => connItems[i].c.status === "ok").length, need = sky.length - ready;
+    const W = Math.min(($("#view").clientWidth || 900) - 8, 1000);
+    const moons = c => { const who = keyHolders(c.id); return who.slice(0, 3).map((b, j) => `<span class="moon m${j}" title="${esc(botName(b))} may use it">${avatar(b)}</span>`).join("")
+      + (who.length > 3 ? `<span class="moon m3 more">+${who.length - 3}</span>` : ""); };
+    const planet = (i, pos = "") => { const { c, icon, label } = connItems[i], [st] = CONN_STATE[c.status] || CONN_STATE.other;
+      return `<button type="button" class="corb s-${c.status}" data-conn="${i}" style="${pos}--cc:${CONN_COLOR[c.status] || CONN_COLOR.other}" title="${esc(label)}: ${st}">
+        <span class="cplanet"><i>${icon}</i>${moons(c)}</span><b>${esc(label)}</b><small>${st}${c.project ? ` · ${esc(proj(c.project).name)} only` : c.scope === "home" ? " · home folder" : ""}</small></button>`; };
+    const core = `<div class="ccore">${masterAvatar()}<b>Your Claude Code</b><small>${ready} ready${need ? ` · <em>${need} need${need === 1 ? "s" : ""} you</em>` : ""}</small></div>`;
+    const add = pos => `<button type="button" class="corb add" data-connadd style="${pos}" title="Add a connection"><span class="cplanet"><i>＋</i></span><b>Add one</b><small>web or a program</small></button>`;
+    if (W < 640) body = `<div class="csky narrow">${core}<div class="cgrid">${sky.map(i => planet(i)).join("")}${add("")}</div></div>`;
+    else {
+      const n = sky.length + 1, H = Math.max(480, 260 + n * 22), cx = W / 2, cy = H / 2, rx = W / 2 - 90, ry = H / 2 - 78;
+      const at = k => { const a = -Math.PI / 2 + k * 2 * Math.PI / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; };
+      const lines = sky.map((i, k) => { const [x, y] = at(k), c = connItems[i].c, used = keyHolders(c.id).length;
+        return `<line class="cbeam s-${c.status} ${c.status === "ok" && used ? "flow" : ""}" style="--cc:${CONN_COLOR[c.status] || CONN_COLOR.other}" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`; }).join("");
+      const [ax, ay] = at(n - 1);
+      body = `<div class="csky" style="width:${W}px;height:${H}px">
+        <svg width="${W}" height="${H}"><ellipse class="cring" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>${lines}
+          <line class="cbeam add" x1="${cx}" y1="${cy}" x2="${ax}" y2="${ay}"/></svg>
+        <div class="cpos" style="left:${cx}px;top:${cy}px">${core}</div>
+        ${sky.map((i, k) => { const [x, y] = at(k); return planet(i, `left:${x}px;top:${y}px;`); }).join("")}
+        ${add(`left:${ax}px;top:${ay}px;`)}</div>`;
+    }
+    body += `<div class="cleg"><span style="--cc:${CONN_COLOR.ok}">ready</span><span style="--cc:${CONN_COLOR.signin}">sign in needed</span><span style="--cc:${CONN_COLOR.failed}">can't reach it</span><span class="mo">🤖 moons: bots holding its key</span></div>`;
+    if (quiet.length) body += `<div class="cquiet"><small>You could also connect</small>${connMore ? quiet.map(i => { const { c, icon, label } = connItems[i];
+      return `<button type="button" class="cchip" data-conn="${i}">${icon} ${esc(label)} <em>${(CONN_STATE[c.status] || CONN_STATE.other)[0].toLowerCase()}</em></button>`; }).join("")
+      : `<button type="button" class="cchip more" data-connmore>＋ ${quiet.length} more, not signed in or not set up</button>`}</div>`;
   }
   setHTML($("#view"), `<section class="conn">
     <div class="map-head"><h1>Your <span class="gtext">connections</span></h1>
       <p>Set up once, here for every bot. Then 🔑 keys decide which bots may use each one.</p></div>
-    <div class="cbar"><button type="button" class="btn primary" data-connadd>＋ Add a connection</button>
-      <button type="button" class="btn ghost" data-connfresh ${connBusy ? "disabled" : ""}>${connBusy ? "Checking…" : "↻ Check again"}</button>
+    <div class="cbar"><button type="button" class="btn ghost" data-connfresh ${connBusy ? "disabled" : ""}>${connBusy ? "Checking…" : "↻ Check again"}</button>
       ${d ? `<span>checked ${ago(d.checked)}</span>` : ""}</div>
-    <div class="clist">${body}</div></section>`);
+    ${body}</section>`);
+}
+// One connection, up close: what it is, what to do, and which bots may use it.
+let connOpen = null;
+function openConn(i) {
+  connOpen = i; connRm = null;
+  const it = connItems[i]; if (!it) return;
+  const { c, icon, label, where } = it, [st, cls] = CONN_STATE[c.status] || CONN_STATE.other, who = keyHolders(c.id);
+  const say = { ok: "It works. Bots can use it once you give them its key.", signin: "It is set up, but you need to sign in once before any bot can use it.",
+    failed: "Claude Code couldn't reach it. Sign in again, or check that it is running.", unset: "It isn't set up yet.", other: c.said || "" }[c.status] || "";
+  const removable = ["user", "local", "project"].includes(c.scope);
+  const acts = [c.id === "chrome" && c.status !== "ok" ? `<button type="button" class="btn primary" data-connchrome>How to set up</button>` : "",
+    c.id !== "chrome" && c.status !== "ok" ? `<button type="button" class="btn primary" data-connsignin="${esc(label)}" data-project="${esc(c.project || "")}">Sign in</button>` : "",
+    removable ? `<button type="button" class="btn ghost" data-connrm="${i}">🗑 Remove</button>` : "",
+    c.scope === "account" ? `<span class="meta">Added and removed on claude.ai, under Connectors.</span>` : c.scope === "plugin" ? `<span class="meta">Comes with a plugin: manage it with <code>/plugin</code>.</span>` : ""].join("");
+  openSheet(icon, label, esc(where), `<div class="cdetail" style="--cc:${CONN_COLOR[c.status] || CONN_COLOR.other}">
+    <div class="cstatus"><span class="cstat ${cls}">${st}</span><span>${esc(say)}</span></div>
+    <div class="cacts" id="connActs">${acts}</div>
+    <h4>🔑 Who may use it</h4>
+    ${who.length ? `<div class="cholders ucopies">${who.map(x => `<button type="button" class="member" data-id="${x.sessionId}" data-connopen title="${esc(x.title)}">${avatar(x)}<small>${esc(botName(x))}</small><small>${(x.keys || {})[c.id] === "ask" ? "asks you first" : esc(proj(x.project).name)}</small></button>`).join("")}</div>`
+      : `<p class="meta">No bot yet. Open a bot's chat and press 🔑 to give it this key, or set it on a universal bot so every copy gets it.</p>`}</div>`);
 }
 function openConnAdd() {
   openSheet("🔌", "Add a connection", "A server bots can use: on the web, or a program on this computer",
@@ -2223,20 +2292,24 @@ $("#sheetPop").addEventListener("submit", async e => {
   btn.disabled = true;
   try {
     toast(await post("conn-add", { name: f.elements.name.value.trim(), project: f.elements.project.value, ...(/^https?:\/\//.test(target) ? { url: target } : { command: target }) }));
-    closeSheet(); connData = null; await load(); loadConns(true);
+    closeSheet(); await load(); loadConns(true);
   } catch (err) { btn.disabled = false; toast(err.message, true); }
 });
-$("#view").addEventListener("click", async e => {
-  if (route().page !== "connections") return;
+async function connClick(e) {
   const g = sel => e.target.closest(sel);
   if (g("[data-connadd]")) return openConnAdd();
   if (g("[data-connfresh]")) return loadConns(true);
   if (g("[data-connmore]")) { connMore = true; return renderConnections(); }
-  if (g("[data-connrm]")) { connRm = g("[data-connrm]").dataset.connrm; return renderConnections(); }
-  if (g("[data-connrmno]")) { connRm = null; return renderConnections(); }
+  if (g("[data-conn]")) return openConn(+g("[data-conn]").dataset.conn);
+  if (g("[data-connrm]")) {
+    const { c, label } = connItems[+g("[data-connrm]").dataset.connrm];
+    return setHTML($("#connActs"), `<span class="grow">Remove ${esc(label)}? Bots lose it from their next start.</span>
+      <button type="button" class="btn danger" data-connrmyes="${esc(c.name)}" data-project="${esc(c.project || "")}">Remove it</button><button type="button" class="btn ghost" data-connrmno>Keep</button>`);
+  }
+  if (g("[data-connrmno]")) return openConn(connOpen);
   if (g("[data-connrmyes]")) {
     const b = g("[data-connrmyes]"); b.disabled = true;
-    try { toast(await post("conn-remove", { name: b.dataset.connrmyes, project: b.dataset.project })); connRm = null; await load(); loadConns(true); }
+    try { toast(await post("conn-remove", { name: b.dataset.connrmyes, project: b.dataset.project })); closeSheet(); await load(); loadConns(true); }
     catch (err) { b.disabled = false; toast(err.message, true); }
     return;
   }
@@ -2251,13 +2324,9 @@ $("#view").addEventListener("click", async e => {
       <li>Open a terminal, run <code>claude</code> and type <code>/chrome</code> once, so Claude Code links to it.</li>
       <li>Come back here and press ↻ Check again.</li></ol>
       Then give the 🧭 Chrome key only to bots that need it: they act in your browser as you.</div>`);
-  if (g("[data-connkeys]")) {
-    const b = g("[data-connkeys]"), who = keyHolders(b.dataset.connkeys);
-    return openSheet("🔑", `Who may use ${b.dataset.label}`, "Change it on each bot's 🔑, on a universal bot, or as a project limit",
-      who.length ? `<div class="cholders ucopies">${who.map(x => `<button type="button" class="member" data-id="${x.sessionId}" data-connopen title="${esc(x.title)}">${avatar(x)}<small>${esc(botName(x))}</small><small>${(x.keys || {})[b.dataset.connkeys] === "ask" ? "asks you first" : esc(proj(x.project).name)}</small></button>`).join("")}</div>`
-        : `<p class="csteps">No bot has this key yet. Open a bot's chat and press 🔑 to give it.</p>`);
-  }
-});
+}
+$("#view").addEventListener("click", e => { if (route().page === "connections") connClick(e); });
+$("#sheetPop").addEventListener("click", e => { if (e.target.closest(".cdetail, .csteps")) connClick(e); });
 $("#sheetPop").addEventListener("click", e => { const m = e.target.closest("[data-connopen]"); if (m) { closeSheet(); openDrawer(m.dataset.id); } });
 function openUniEditor(t = {}) {
   const f = $("#uniForm");
