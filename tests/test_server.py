@@ -327,6 +327,13 @@ class BotActions(Base):
         self.ok("message", {"sessionId": S_WAIT, "text": "yes"})
         self.assertEqual([nokeys(c["argv"]) for c in W.actions()], [["stop", "bg-wait"], ["--bg", "--resume", S_WAIT, "--", "yes"]])
 
+    def test_message_paused_bot_without_a_process_goes_on(self):
+        # A bot paused on "needs you" has no process; the CLI can't confirm stopping it, which is fine.
+        W.set_state(responses={"stop": {"out": "couldn't confirm bg-wait was stopped", "code": 1}},
+                    agents=[{"sessionId": S_WAIT, "id": "bg-wait", "kind": "background", "status": "waiting", "state": "blocked", "cwd": str(W.misc)}])
+        self.ok("message", {"sessionId": S_WAIT, "text": "go on"})
+        self.assertEqual([nokeys(c["argv"]) for c in W.actions()], [["stop", "bg-wait"], ["--bg", "--resume", S_WAIT, "--", "go on"]])
+
     def test_message_waiting_bot_that_wont_stop_is_not_resumed(self):
         W.set_state(responses={"stop": {"out": "ok"}})  # says ok but stays in the list
         W.set_state(agents=[{"sessionId": S_WAIT, "id": "bg-wait", "kind": "background", "status": "busy", "cwd": str(W.misc)}])

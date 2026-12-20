@@ -1621,7 +1621,11 @@ def send_message(sid, bot, live, cwd, data):
         # No command types into a background session, and one that has finished stays alive (idle):
         # resuming it would start a second copy. So stop it (its conversation is kept) and continue
         # the same session with the message, once it has really stopped. That also lets new keys apply.
-        run([CLAUDE, "stop", live["id"]], cwd)
+        try:
+            run([CLAUDE, "stop", live["id"]], cwd)
+        except ValueError:  # a paused bot (blocked, waiting for you) has no process: the CLI can't confirm a stop
+            if pid_alive(live.get("pid")):
+                raise
         for _ in range(40):
             now = live_sessions().get(sid) or {}
             # "stopped" shows a moment before its process exits; continuing it before then starts a copy
