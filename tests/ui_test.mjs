@@ -184,29 +184,27 @@ try {
     setState({ responses: {} });
   });
 
-  await check("connections page: status, sign in, add, who holds the key", async () => {
+  await check("connections page: each connection with its status, sign in, add", async () => {
     setState({ responses: { mcp: { out: "claude.ai Google Calendar: https://c.example/mcp - ✔ Connected\nnotes: https://n.example (HTTP) - ! Needs authentication\nplugin:eng:slack: https://s.example (HTTP) - ! Needs authentication" } } }); clearCalls();
     await go("#/c");
-    await until(async () => (await page.locator(".corb").count()) >= 3, "no planets in the sky");
-    const notes = page.locator(".corb", { hasText: "notes" });
-    assert(await notes.evaluate(el => el.classList.contains("s-signin")), "notes should glow as sign-in needed");
-    assert(!(await page.locator(".csky").innerText()).includes("slack"), "a plugin nobody uses should wait below the sky");
+    await until(async () => (await page.locator(".ctile[data-conn]").count()) >= 2, "no connection tiles");
+    const notes = page.locator(".ctile", { hasText: "Notes" });
+    assert(await notes.locator(".cbadge").count() === 1, "notes should carry a needs-you badge");
+    assert((await page.locator(".capps").first().innerText()).indexOf("Notes") < (await page.locator(".capps").first().innerText()).indexOf("Google Calendar"), "what needs you comes first");
+    assert(!(await page.locator(".capps").first().innerText()).includes("Slack"), "a plugin not signed in waits under 'more'");
+    assert(!(await page.locator(".conn").innerText()).includes("Nimbus"), "this page shows connections, not bots");
     await notes.click();
     assert((await page.locator("#sheetPop").innerText()).includes("sign in once"), "detail should say to sign in");
     await page.click("#sheetPop [data-connsignin]");
     const t = await until(() => calls().find(c => c.tool === "gnome-terminal"), "sign in opened no terminal");
     assert(t.argv.at(-1) === "/mcp", "terminal should open /mcp: " + JSON.stringify(t.argv));
     await page.keyboard.press("Escape");
-    await page.click(".corb.add");
+    await page.click(".ctile.add");
     await page.fill("#connAddForm [name=name]", "github");
     await page.fill("#connAddForm [name=target]", "https://api.example.com/mcp");
     await page.click("#connAddForm .btn.primary");
     await until(() => calls().find(c => c.argv[0] === "mcp" && c.argv[1] === "add"), "add didn't run");
     assert(await page.locator("#sheetPop").isHidden(), "add sheet should close");
-    await until(async () => !(await page.evaluate(() => connBusy)) && (await page.locator(".corb", { hasText: "Google Calendar" }).count()) === 1, "calendar planet missing");
-    await page.locator(".corb", { hasText: "Google Calendar" }).click();
-    assert((await page.locator("#sheetPop").innerText()).toLowerCase().includes("who may use it"), "holders missing");
-    await page.keyboard.press("Escape");
     setState({ responses: {} });
   });
 
