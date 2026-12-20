@@ -745,6 +745,174 @@ def key_catalog(cfg=None):
     return out
 
 
+# Connections: what Claude Code can reach (claude.ai connectors, plugins, servers you added, Chrome), set up once for
+# every bot; keys then decide which bots may use each one. Status comes from `claude mcp list` (it checks each one,
+# which takes a while, so it is kept CONN_TTL s). Blip shows names, hosts and status only: never addresses' paths,
+# commands' arguments or tokens.
+CONN_TTL = float(os.environ.get("BLIP_CONN_TTL", "180"))
+_conn_cache = {}  # folder -> (time, entries)
+_conn_lock = threading.Lock()
+CONN_STATUS = (("needs auth", "signin"), ("connected", "ok"), ("not configured", "unset"), ("failed", "failed"))
+CHROME_HOSTS = [HOME / ".config" / b / "NativeMessagingHosts" / "com.anthropic.claude_code_browser_extension.json"
+                for b in ("google-chrome", "chromium", "BraveSoftware/Brave-Browser", "microsoft-edge")] + \
+               [HOME / "Library/Application Support" / b / "NativeMessagingHosts" / "com.anthropic.claude_code_browser_extension.json"
+                for b in ("Google/Chrome", "Chromium", "BraveSoftware/Brave-Browser", "Microsoft Edge")]
+
+
+def _mcp_list(folder, fresh=False):
+    """`claude mcp list` run in a folder: [{name, target, status}] (servers of that folder included)."""
+    key = str(folder)
+    with _conn_lock:
+        hit = _conn_cache.get(key)
+        if hit and not fresh and time.time() - hit[0] < CONN_TTL:
+            return hit[1]
+    try:
+        r = subprocess.run([CLAUDE, "mcp", "list"], cwd=folder, capture_output=True, text=True, timeout=120)
+        lines = (r.stdout or "").splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        lines = []
+    out = []
+    for line in lines:
+        name, sep, rest = line.strip().partition(": ")
+        if not sep or " - " not in rest:
+            continue
+        target, _, status = rest.rpartition(" - ")
+        status = re.sub(r"^\W+\s*", "", status).strip()
+        out.append({"name": name.strip(), "target": target.strip(),
+                    "status": next((v for k, v in CONN_STATUS if k in status.lower()), "other"), "said": status[:80]})
+    with _conn_lock:
+        _conn_cache[key] = (time.time(), out)
+    return out
+
+
+def _conn_where(target):
+    """Only the kind and host of a server: never the path, query or command arguments (they can hold secrets)."""
+    m = re.match(r"(https?)://([^/\s?#]+)", target)
+    if m:
+        return "web", m.group(2).rsplit("@", 1)[-1]
+    word = target.split()[0] if target.split() else ""
+    return "program", Path(word).name if word else ""
+
+
+def _own_servers(cj, folder):
+    """Servers you added, by scope: user (every project), local (one folder, only you), project (its .mcp.json)."""
+    out = {}
+    for n in (cj.get("mcpServers") or {}):
+        out[n] = "user"
+    if folder:
+        pv = (cj.get("projects") or {}).get(str(folder)) or {}
+        for n in (pv.get("mcpServers") or {}) if isinstance(pv, dict) else {}:
+            out[n] = "local"
+        try:
+            for n in (json.loads((Path(folder) / ".mcp.json").read_text()).get("mcpServers") or {}):
+                out.setdefault(n, "project")
+        except (OSError, ValueError, AttributeError):
+            pass
+    return out
+
+
+def connections_view(cfg, fresh=False):
+    try:
+        cj = json.loads(CLAUDE_JSON.read_text()) if CLAUDE_JSON.exists() else {}
+    except (OSError, ValueError):
+        cj = {}
+    cj = cj if isinstance(cj, dict) else {}
+    folders = {}  # projects that have servers of their own
+    for p in projects_view(cfg):
+        try:
+            mine = {n: sc for n, sc in _own_servers(cj, Path(p["path"]).resolve()).items() if sc != "user"}
+        except OSError:
+            continue
+        if mine and Path(p["path"]).is_dir():
+            folders[p["id"]] = (p, mine)
+    lists = {}
+    jobs = [("", HOME)] + [(pid, p["path"]) for pid, (p, _) in folders.items()]
+    threads = [threading.Thread(target=lambda k=k, f=f: lists.__setitem__(k, _mcp_list(f, fresh))) for k, f in jobs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    user, home = _own_servers(cj, None), _own_servers(cj, HOME.resolve())
+    out = []
+
+    def add(e, scope, project=None):
+        kind, host = _conn_where(e["target"])
+        if e["name"].startswith("claude.ai "):
+            scope, label, host = "account", e["name"][len("claude.ai "):], ""
+        elif e["name"].startswith("plugin:"):
+            parts = e["name"].split(":")
+            scope, label, host = "plugin", parts[-1], ""
+            e = {**e, "plugin": parts[1] if len(parts) > 2 else ""}
+        else:
+            label = e["name"]
+        kid = "mcp:" + mcp_id(e["name"])
+        out.append({"id": kid, "name": e["name"], "label": label, "icon": key_icon(mcp_id(e["name"])), "scope": scope,
+                    "project": project, "kind": kind, "host": host, "status": e["status"], "said": e["said"], "plugin": e.get("plugin", "")})
+
+    for e in lists.get("", []):
+        if e["name"] not in home and any(e["name"] in mine for _, mine in folders.values()):
+            continue  # one project's own: listed with that project below
+        # set up elsewhere (managed settings, say): listed, but not removable here
+        add(e, "home" if home.get(e["name"]) in ("local", "project") else "user" if e["name"] in home else "other")
+    for pid, (p, mine) in folders.items():
+        for e in lists.get(pid, []):
+            if e["name"] in mine:
+                add(e, mine[e["name"]], pid)
+    chrome = any(h.exists() for h in CHROME_HOSTS)
+    order = {"signin": 0, "failed": 1, "ok": 2, "other": 3, "unset": 4}
+    out.sort(key=lambda c: (order.get(c["status"], 3), c["scope"] == "plugin", c["label"].lower()))
+    return {"chrome": {"id": "chrome", "status": "ok" if chrome else "unset"}, "list": out,
+            "checked": int(time.time() * 1000)}
+
+
+CONN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,59}")
+
+
+def conn_act(action, data, cfg):
+    pid = str(data.get("project") or "")
+    p = next((p for p in projects_view(cfg) if p["id"] == pid), None) if pid else None
+    if pid and not p:
+        raise ValueError("Unknown project")
+    folder = safe_dir(p["path"]) if p else HOME
+    name = str(data.get("name") or "").strip()
+    if action == "conn-signin":  # signing in needs a browser and you: a terminal with the CLI's connections panel
+        open_terminal(folder, ["/mcp"])
+        return "Opened a terminal. Pick the connection in the list, sign in in your browser, then close that terminal."
+    if not CONN_NAME.fullmatch(name):
+        raise ValueError("Use a short name: letters, numbers, - _ or .")
+    if action == "conn-add":
+        url, command = str(data.get("url") or "").strip(), str(data.get("command") or "").strip()
+        scope = "local" if p else "user"
+        if url:
+            if not re.fullmatch(r"https?://[^\s]+", url):
+                raise ValueError("The address must start with https://")
+            cmd = [CLAUDE, "mcp", "add", "--transport", "http", "-s", scope, name, url]
+        elif command:
+            try:
+                words = shlex.split(command)
+            except ValueError:
+                raise ValueError("That command has an unclosed quote")
+            cmd = [CLAUDE, "mcp", "add", "-s", scope, name, "--", *words]
+        else:
+            raise ValueError("Give its address (https://...) or the command that runs it")
+        run(cmd, folder)
+        msg = f"Added {name} for " + (f"{p['name']} only" if p else "every project")
+    else:  # conn-remove: only servers you added; claude.ai connectors and plugins are managed where they come from
+        try:
+            cj = json.loads(CLAUDE_JSON.read_text()) if CLAUDE_JSON.exists() else {}
+        except (OSError, ValueError):
+            cj = {}
+        scope = _own_servers(cj if isinstance(cj, dict) else {}, folder if p else None).get(name)
+        if not scope or (p and scope == "user") or (not p and scope != "user"):
+            raise ValueError(f"{name} isn't one you added here. claude.ai connectors are removed on claude.ai, plugins with /plugin.")
+        run([CLAUDE, "mcp", "remove", "-s", scope, name], folder)
+        msg = f"Removed {name}. Bots that are running keep it until they stop."
+    with _conn_lock:
+        _conn_cache.clear()
+    _key_cache.update(list=None)
+    return msg
+
+
 def _rank(level):
     return KEY_LEVELS.index(level) if level in KEY_LEVELS else 0
 
@@ -1853,6 +2021,7 @@ def slugify(name, taken):
 
 SETTINGS_ACTIONS = {"master-new", "project-save", "project-delete", "assign", "bot-name", "context-share", "universal-save", "universal-delete", "keys-save"}
 CONTEXT_ACTIONS = {"context-note", "memory-forget", "reach-save"}
+CONN_ACTIONS = {"conn-signin", "conn-add", "conn-remove"}
 FLOW_ACTIONS = {"flow-new", "flow-save", "flow-run", "flow-pause", "flow-resume", "flow-stop", "flow-delete"}
 BOT_ACTIONS = {"message", "terminal", "stop", "logs", "delete", "fork", "block-ok", "undo-file"}
 RUN_MODES = {"auto", "manual", "acceptEdits", "plan"}  # never bypassPermissions from a web page
@@ -1874,10 +2043,12 @@ def run_options(data):
 
 
 def act(action, data):
-    if action not in SETTINGS_ACTIONS | BOT_ACTIONS | FLOW_ACTIONS | CONTEXT_ACTIONS | {"ask", "project-terminal", "open", "new", "ask-answer", "live-set"}:
+    if action not in SETTINGS_ACTIONS | BOT_ACTIONS | FLOW_ACTIONS | CONTEXT_ACTIONS | CONN_ACTIONS | {"ask", "project-terminal", "open", "new", "ask-answer", "live-set"}:
         raise ValueError("Unknown action")
     if action in CONTEXT_ACTIONS:
         return context_act(action, data)
+    if action in CONN_ACTIONS:
+        return conn_act(action, data, load_config())
     if action in FLOW_ACTIONS:
         return flow_act(action, data)
     if action == "ask-answer":
@@ -2940,6 +3111,9 @@ class Handler(BaseHTTPRequestHandler):
                                     "keyCatalog": key_catalog(cfg),
                                     "flows": [flow_view(w) for w in cfg.get("workflows") or []],
                                     "home": str(HOME), "platform": sys.platform, "now": int(time.time() * 1000)})
+        if url.path == "/api/connections":
+            fresh = (parse_qs(url.query).get("fresh") or [""])[0] == "1"
+            return self._send(200, connections_view(load_config(), fresh))
         if url.path == "/api/master":
             key = (parse_qs(url.query).get("project") or ["master"])[0]
             cfg = load_config()

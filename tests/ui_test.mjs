@@ -184,6 +184,29 @@ try {
     setState({ responses: {} });
   });
 
+  await check("connections page: status, sign in, add, who holds the key", async () => {
+    setState({ responses: { mcp: { out: "claude.ai Google Calendar: https://c.example/mcp - ✔ Connected\nnotes: https://n.example (HTTP) - ! Needs authentication\nplugin:eng:slack: https://s.example (HTTP) - ! Needs authentication" } } }); clearCalls();
+    await go("#/c");
+    await until(async () => (await page.locator(".crow").count()) >= 3, "no connections listed");
+    const text = await page.locator(".conn").innerText();
+    assert(text.indexOf("Needs you") < text.indexOf("notes") && text.indexOf("notes") < text.indexOf("Ready"), "sign-in ones should come first");
+    assert(!text.includes("slack"), "a plugin nobody uses should wait under 'more'");
+    assert(text.includes("Google Calendar") && text.includes("Your claude.ai account"), "calendar missing: " + text.slice(0, 300));
+    await page.click("[data-connsignin]");
+    const t = await until(() => calls().find(c => c.tool === "gnome-terminal"), "sign in opened no terminal");
+    assert(t.argv.at(-1) === "/mcp", "terminal should open /mcp: " + JSON.stringify(t.argv));
+    await page.click("[data-connadd]");
+    await page.fill("#connAddForm [name=name]", "github");
+    await page.fill("#connAddForm [name=target]", "https://api.example.com/mcp");
+    await page.click("#connAddForm .btn.primary");
+    await until(() => calls().find(c => c.argv[0] === "mcp" && c.argv[1] === "add"), "add didn't run");
+    assert(await page.locator("#sheetPop").isHidden(), "add sheet should close");
+    await page.locator('[data-connkeys="mcp:claude_ai_Google_Calendar"]').click();
+    assert((await page.locator("#sheetPop").innerText()).includes("Who may use Google Calendar"), "holders sheet missing");
+    await page.keyboard.press("Escape");
+    setState({ responses: {} });
+  });
+
   await check("Terminal button opens a terminal resuming the bot", async () => {
     await go("#/p/physics");
     await act(page.locator(`.card[data-id="${S_PHYS}"]`), "terminal");

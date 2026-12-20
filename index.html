@@ -57,6 +57,7 @@
   .page-project #intro, .page-project #dive, .page-project #void { display: none; }
   .page-flow #intro, .page-flow #crumb, .page-flow #hero, .page-flow #composer, .page-flow #lead, .page-flow #flows, .page-flow #dive, .page-flow #void { display: none; }
   .page-map #intro, .page-map #crumb, .page-map #hero, .page-map #composer, .page-map #lead, .page-map #dive, .page-map #void { display: none; }
+  .page-connections #intro, .page-connections #crumb, .page-connections #hero, .page-connections #composer, .page-connections #lead, .page-connections #dive, .page-connections #void, .page-connections #flows, .page-connections #pctx { display: none; }
   .page-universal #intro, .page-universal #crumb, .page-universal #hero, .page-universal #composer, .page-universal #lead, .page-universal #dive, .page-universal #void, .page-universal #flows { display: none; }
   .page-ask #intro, .page-ask #crumb, .page-ask #hero, .page-ask #composer, .page-ask #view, .page-ask #dive { display: none; }
 
@@ -681,6 +682,29 @@
            border: 1px dashed color-mix(in srgb, var(--pc) 55%, transparent); background: var(--bg); z-index: 2; }
   .omore:hover { color: var(--text); border-style: solid; }
   /* universal bots: defined once, used in any project */
+  .conn { padding: 34px 0 10px; }
+  .conn .cbar { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 4px 0 18px; font-size: .8rem; color: var(--muted); }
+  .clist { width: min(820px, 100%); margin: 0 auto; display: grid; gap: 8px; }
+  .clist h3 { margin: 18px 4px 2px; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .crow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+  .crow.s-signin, .crow.s-failed { border-color: rgba(251, 191, 36, .45); }
+  .crow .ci { font-size: 1.4rem; width: 32px; text-align: center; flex: none; }
+  .crow .cm { flex: 1; min-width: 0; } .crow .cm b { display: block; } .crow .cm small { color: var(--muted); font-size: .76rem; }
+  .cquiet { display: grid; gap: 8px; } .cquiet .btn.primary { background: none; border: 1px solid var(--line); color: var(--text); }
+  .keyfoot a { color: #a5b4fc; white-space: nowrap; }
+  .cstat { font-family: var(--font); font-size: .72rem; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+  .cstat.ok { background: rgba(52, 211, 153, .14); color: #6ee7b7; } .cstat.warn { background: rgba(251, 191, 36, .16); color: #fcd34d; }
+  .cstat.bad { background: rgba(248, 113, 113, .16); color: #fca5a5; } .cstat.off { background: rgba(255, 255, 255, .06); color: var(--muted); }
+  .ckeys { font: inherit; font-size: .76rem; padding: 4px 10px; border-radius: 99px; cursor: pointer; color: var(--text); background: rgba(255, 255, 255, .05); border: 1px solid var(--line); white-space: nowrap; }
+  .ckeys:hover { border-color: #fbbf24; }
+  .cmore { justify-self: center; background: none; border: 1px dashed var(--line); color: var(--muted); border-radius: 99px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: .8rem; }
+  .cempty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .connform { display: grid; gap: 12px; } .connform label { display: grid; gap: 5px; font-size: .82rem; color: var(--muted); }
+  .connform input, .connform select { font: inherit; color: var(--text); background: rgba(0, 0, 0, .25); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+  .connform .hint, .csteps { font-size: .8rem; color: var(--muted); line-height: 1.5; } .connform .row { display: flex; justify-content: flex-end; gap: 8px; }
+  .csteps ol { margin: 6px 0; padding-left: 20px; } .csteps li { margin: 4px 0; }
+  .cholders { display: flex; gap: 10px; flex-wrap: wrap; }
+  .keyrow .kwarn { color: #fcd34d; }
   .uni { padding: 34px 0 10px; }
   .ugrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 8px; }
   .utile { position: relative; width: 132px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px 12px; border-radius: 22px; cursor: pointer;
@@ -1155,9 +1179,10 @@
 <header class="top">
   <a class="brand" href="#/"><span id="logo"></span>Blip</a>
   <nav class="tnav">
-    <a href="#/" data-nav="home">Projects</a>
-    <a href="#/map" data-nav="map">Map</a>
+    <a href="#/" data-nav="home"><span class="wide">Projects</span><span class="narrow" aria-label="Projects">🏠</span></a>
+    <a href="#/map" data-nav="map"><span class="wide">Map</span><span class="narrow" aria-label="Map">🗺</span></a>
     <a href="#/u" data-nav="universal" title="Universal bots: make once, use in any project"><span class="wide">Universal</span><span class="narrow" aria-label="Universal">🧬</span></a>
+    <a href="#/c" data-nav="connections" title="Connections: what bots can reach, set up once (keys say which bots may use them)"><span class="wide">Connections</span><span class="narrow" aria-label="Connections">🔌</span></a>
     <a href="#/ask" data-nav="ask" class="ask">Ask Blip</a>
   </nav>
   <button class="livechip" id="liveChip" type="button" title="Live updates"><i></i><span>Live</span></button>
@@ -1353,6 +1378,7 @@ function route() {
   if (h === "ask") return { page: "ask" };
   if (h === "map") return { page: "map" };
   if (h === "u") return { page: "universal" };
+  if (h === "c") return { page: "connections" };
   if (h.startsWith("flow/")) return { page: "flow", id: h.slice(5) };
   if (h.startsWith("p/")) return { page: "project", id: h.slice(2) };
   if (h && h !== "home") return { page: "project", id: h };
@@ -1486,7 +1512,7 @@ function render() {
   const r = route();
   document.body.className = "page-" + r.page + (r.page === "project" ? " ptab-" + ptabOf(proj(r.id)) : "")
     + (document.body.classList.contains("lockon") ? " lockon" : "") + (openId ? " drawer-open" : "");
-  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (["ask", "map", "universal"].includes(r.page) ? r.page : "home")));
+  document.querySelectorAll(".tnav a").forEach(a => a.classList.toggle("on", a.dataset.nav === (["ask", "map", "universal", "connections"].includes(r.page) ? r.page : "home")));
   setHTML($("#logo"), masterAvatar());
 
   const pOpts = allProjects().map(p => `<option value="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)}</option>`).join("");
@@ -1496,6 +1522,7 @@ function render() {
   if (r.page === "home") renderHome();
   if (r.page === "map") renderMap();
   if (r.page === "universal") renderUniversal();
+  if (r.page === "connections") renderConnections();
   if (r.page === "flow") renderFlowPage(r.id); else if (fx) fx = null;
   if (r.page === "project") renderProject(proj(r.id));
   renderLead(r.page === "project" && r.id !== "other" ? proj(r.id) : null);
@@ -2124,6 +2151,114 @@ function renderUniversal() {
       <button type="button" class="utile new" data-uninew><span>＋</span><b>New universal bot</b><small>or 🧬 on any bot's chat</small></button></div>
     ${detail}</section>`);
 }
+// Connections: what bots can reach, set up once for every bot. Keys then say which bots may use each one.
+// Checking them takes a while (the CLI tries each one), so the server keeps the answer a few minutes.
+let connData = null, connBusy = false, connMore = false, connRm = null;
+async function loadConns(fresh) {
+  if (connBusy) return; connBusy = true;
+  if (route().page === "connections") renderConnections();
+  try { const r = await fetch("/api/connections" + (fresh ? "?fresh=1" : "")); if (r.ok) connData = await r.json(); }
+  catch { } finally { connBusy = false; }
+  if (route().page === "connections") renderConnections();
+  if (keyState) paintKeys();
+}
+const CONN_STATE = { ok: ["Ready", "ok"], signin: ["Sign in needed", "warn"], failed: ["Can't reach it", "bad"], unset: ["Not set up", "off"], other: ["Unknown", "off"] };
+function connWhere(c) {
+  const pn = c.project ? proj(c.project).name : "";
+  const w = { account: "Your claude.ai account · every project", plugin: `From the ${c.plugin || "a"} plugin · every project`, user: "Every project",
+    home: "Only bots started in your home folder", local: `Only ${pn} · just for you`, other: "Set up outside Blip · every project", project: `Only ${pn} · in its .mcp.json` }[c.scope] || "";
+  return w + (c.host && c.scope !== "plugin" ? ` · ${c.host}` : "");
+}
+const keyHolders = kid => bots.filter(b => ["on", "ask"].includes((b.keys || {})[kid]));
+function connStatusOf(kid) { return connData?.list.find(c => c.id === kid)?.status || (kid === "chrome" ? connData?.chrome.status : null); }
+function renderConnections() {
+  const d = connData;
+  if (!d && !connBusy) loadConns();
+  const row = (c, icon, label, where, extra = "") => {
+    const [st, cls] = CONN_STATE[c.status] || CONN_STATE.other, n = keyHolders(c.id).length;
+    const rmKey = `${c.name}|${c.project || ""}`, removable = ["user", "local", "project", "home"].includes(c.scope) && c.scope !== "home";
+    return `<div class="crow s-${c.status}"><span class="ci">${icon}</span><div class="cm"><b>${esc(label)}</b><small>${esc(where)}</small></div>
+      <span class="cstat ${cls}" title="${esc(c.said || "")}">${st}</span>
+      <button type="button" class="ckeys" data-connkeys="${esc(c.id)}" data-label="${esc(label)}" title="Which bots may use it">🔑 ${n ? plural(n, "bot") : "no bot yet"}</button>
+      ${extra}${c.status === "signin" || c.status === "failed" ? `<button type="button" class="btn primary" data-connsignin="${esc(label)}" data-project="${esc(c.project || "")}">Sign in</button>` : ""}
+      ${removable ? (connRm === rmKey ? `<button type="button" class="btn danger" data-connrmyes="${esc(c.name)}" data-project="${esc(c.project || "")}">Remove it</button><button type="button" class="btn ghost" data-connrmno>Keep</button>`
+        : `<button type="button" class="btn ghost" data-connrm="${esc(rmKey)}" title="Remove this connection">🗑</button>`) : ""}</div>`;
+  };
+  let body;
+  if (!d) body = `<p class="cempty">Checking your connections… this takes a few seconds.</p>`;
+  else {
+    const chrome = row({ ...d.chrome, scope: "" }, "🧭", "Chrome", d.chrome.status === "ok" ? "Your own browser, signed in as you · every project" : "Needs the Claude in Chrome extension",
+      d.chrome.status === "ok" ? "" : `<button type="button" class="btn" data-connchrome>How to set up</button>`);
+    const item = c => row(c, c.icon, c.label, connWhere(c));
+    // Needs you: what a bot has a key for, or what you set up yourself. Plugins nobody uses yet wait below.
+    const bad = c => ["signin", "failed"].includes(c.status), wanted = c => c.scope !== "plugin" || keyHolders(c.id).length;
+    const need = d.list.filter(c => bad(c) && wanted(c)), ready = d.list.filter(c => ["ok", "other"].includes(c.status));
+    const unset = d.list.filter(c => c.status === "unset" || (bad(c) && !wanted(c)));
+    body = `${need.length ? `<h3>Needs you</h3>${need.map(item).join("")}` : ""}
+      <h3>Ready</h3>${d.chrome.status === "ok" ? chrome : ""}${ready.map(item).join("")}
+      ${d.chrome.status !== "ok" || unset.length ? `<h3>You could also connect</h3>${d.chrome.status !== "ok" ? chrome : ""}${connMore ? `<div class="cquiet">${unset.map(item).join("")}</div>` : unset.length ? `<button type="button" class="cmore" data-connmore>＋ ${unset.length} more, not signed in or not set up</button>` : ""}` : ""}`;
+  }
+  setHTML($("#view"), `<section class="conn">
+    <div class="map-head"><h1>Your <span class="gtext">connections</span></h1>
+      <p>Set up once, here for every bot. Then 🔑 keys decide which bots may use each one.</p></div>
+    <div class="cbar"><button type="button" class="btn primary" data-connadd>＋ Add a connection</button>
+      <button type="button" class="btn ghost" data-connfresh ${connBusy ? "disabled" : ""}>${connBusy ? "Checking…" : "↻ Check again"}</button>
+      ${d ? `<span>checked ${ago(d.checked)}</span>` : ""}</div>
+    <div class="clist">${body}</div></section>`);
+}
+function openConnAdd() {
+  openSheet("🔌", "Add a connection", "A server bots can use: on the web, or a program on this computer",
+    `<form class="connform" id="connAddForm">
+      <label>Name<input name="name" required maxlength="60" pattern="[A-Za-z0-9][A-Za-z0-9_.\\-]*" placeholder="e.g. github"></label>
+      <label>Its address, or the command that runs it<input name="target" required class="mono" placeholder="https://mcp.example.com/mcp   or   npx -y some-mcp-server"></label>
+      <label>For<select name="project"><option value="">Every project</option>${allProjects().filter(p => p.id !== "other").map(p => `<option value="${esc(p.id)}">${esc(p.icon)} ${esc(p.name)} only</option>`).join("")}</select></label>
+      <p class="hint">🛡 If it needs a password or token, add it in a terminal (<code>claude mcp add</code>) so the secret never passes through Blip. If it asks you to sign in, Sign in appears next to it here.<br>New bots get it off: give its 🔑 key to the bots that need it.</p>
+      <div class="row"><button type="button" class="btn ghost" data-sheetclose>Cancel</button><button class="btn primary">Add</button></div></form>`);
+  $("#connAddForm [name=name]").focus();
+}
+$("#sheetPop").addEventListener("submit", async e => {
+  if (e.target.id !== "connAddForm") return;
+  e.preventDefault();
+  const f = e.target, target = f.elements.target.value.trim(), btn = f.querySelector(".btn.primary");
+  btn.disabled = true;
+  try {
+    toast(await post("conn-add", { name: f.elements.name.value.trim(), project: f.elements.project.value, ...(/^https?:\/\//.test(target) ? { url: target } : { command: target }) }));
+    closeSheet(); connData = null; await load(); loadConns(true);
+  } catch (err) { btn.disabled = false; toast(err.message, true); }
+});
+$("#view").addEventListener("click", async e => {
+  if (route().page !== "connections") return;
+  const g = sel => e.target.closest(sel);
+  if (g("[data-connadd]")) return openConnAdd();
+  if (g("[data-connfresh]")) return loadConns(true);
+  if (g("[data-connmore]")) { connMore = true; return renderConnections(); }
+  if (g("[data-connrm]")) { connRm = g("[data-connrm]").dataset.connrm; return renderConnections(); }
+  if (g("[data-connrmno]")) { connRm = null; return renderConnections(); }
+  if (g("[data-connrmyes]")) {
+    const b = g("[data-connrmyes]"); b.disabled = true;
+    try { toast(await post("conn-remove", { name: b.dataset.connrmyes, project: b.dataset.project })); connRm = null; await load(); loadConns(true); }
+    catch (err) { b.disabled = false; toast(err.message, true); }
+    return;
+  }
+  if (g("[data-connsignin]")) {
+    const b = g("[data-connsignin]");
+    try { await post("conn-signin", { project: b.dataset.project }); toast(`A terminal opened. Pick ${b.dataset.connsignin} in the list, sign in in your browser, then close it and press ↻ Check again.`); }
+    catch (err) { toast(err.message, true); }
+    return;
+  }
+  if (g("[data-connchrome]")) return openSheet("🧭", "Set up Chrome", "Bots can then use your own browser, signed in as you",
+    `<div class="csteps"><ol><li>In Chrome, install the <b>Claude in Chrome</b> extension from the Chrome Web Store and sign in to it.</li>
+      <li>Open a terminal, run <code>claude</code> and type <code>/chrome</code> once, so Claude Code links to it.</li>
+      <li>Come back here and press ↻ Check again.</li></ol>
+      Then give the 🧭 Chrome key only to bots that need it: they act in your browser as you.</div>`);
+  if (g("[data-connkeys]")) {
+    const b = g("[data-connkeys]"), who = keyHolders(b.dataset.connkeys);
+    return openSheet("🔑", `Who may use ${b.dataset.label}`, "Change it on each bot's 🔑, on a universal bot, or as a project limit",
+      who.length ? `<div class="cholders ucopies">${who.map(x => `<button type="button" class="member" data-id="${x.sessionId}" data-connopen title="${esc(x.title)}">${avatar(x)}<small>${esc(botName(x))}</small><small>${(x.keys || {})[b.dataset.connkeys] === "ask" ? "asks you first" : esc(proj(x.project).name)}</small></button>`).join("")}</div>`
+        : `<p class="csteps">No bot has this key yet. Open a bot's chat and press 🔑 to give it.</p>`);
+  }
+});
+$("#sheetPop").addEventListener("click", e => { const m = e.target.closest("[data-connopen]"); if (m) { closeSheet(); openDrawer(m.dataset.id); } });
 function openUniEditor(t = {}) {
   const f = $("#uniForm");
   f.dataset.id = t.id || "";
@@ -2185,7 +2320,7 @@ function keyCtx() {
   const p = proj(s.id); if (!p) return null; p.keys = p.keys || {};
   return { own: p.keys, project: null, cap: true, title: `Keys in ${p.name}`, sub: "The most any bot here may have. On = no limit." };
 }
-function openKeys(scope, id) { keyState = { scope, id, more: false, dur: keyState?.scope === scope ? keyState.dur : 0 }; paintKeys(); }
+function openKeys(scope, id) { keyState = { scope, id, more: false, dur: keyState?.scope === scope ? keyState.dur : 0 }; paintKeys(); if (!connData) loadConns(); }
 // How long a key you give now lasts: always, an hour, or until midnight.
 const KEY_DURS = [["Always", 0], ["1 hour", 3600], ["Today", -1]];
 const durSecs = d => d === -1 ? Math.max(60, Math.round((new Date().setHours(24, 0, 0, 0) - Date.now()) / 1000)) : d;
@@ -2203,7 +2338,7 @@ function paintKeys() {
     const why = (v.from === "tpl" ? ` · <em>from ${esc(c.tpl.name)}</em>` : "") + (until ? ` · <span class="left">⏱ ${leftText(until)}</span>` : "");
     const capped = !c.cap && v.cap !== "on" ? ` · <em>${esc(c.project.name)} allows ${v.cap === "off" ? "none" : "at most Ask"}</em>` : "";
     return `<div class="keyrow ${v.from === "own" ? "own" : "inh"}"><span class="ki">${k.icon}</span>
-      <div><b>${esc(k.label)}</b><small title="${esc(k.where)}">${esc(k.where)}${why}${capped}</small></div>
+      <div><b>${esc(k.label)}</b><small title="${esc(k.where)}">${esc(k.where)}${why}${capped}${["signin", "failed", "unset"].includes(connStatusOf(k.id)) ? ` · <a class="kwarn" href="#/c" data-kclose>${connStatusOf(k.id) === "unset" ? "not set up" : "sign in first"}</a>` : ""}</small></div>
       <span class="kseg">${["off", "ask", "on"].map(l => `<button type="button" data-kl="${l}" data-kset="${esc(k.id)}" class="${v.level === l ? "on" : ""}"
         ${!c.cap && KEY_RANK[l] > KEY_RANK[v.cap] ? `disabled title="${esc(c.project.name)} doesn't allow more"` : ""}>${KEY_WORD[l]}</button>`).join("")}</span>
       <button type="button" class="kreset" data-kreset="${esc(k.id)}" title="Back to ${c.cap ? "no limit" : v.from === "own" && c.tpl?.keys?.[k.id] ? c.tpl.name + "'s choice" : "the default"}">↺</button></div>`;
@@ -2215,11 +2350,12 @@ function paintKeys() {
       `<button type="button" data-kdur="${d}" class="${keyState.dur === d ? "on" : ""}">${l}</button>`).join("")}</span></div>` : ""}
     <div class="mp-list">${main.map(row).join("")}
       ${more.length ? (showMore ? more.map(row).join("") : `<button type="button" class="kmore" data-kmore>＋ ${plural(more.length, "more connection")}</button>`) : ""}</div>
-    <div class="keyfoot">🛡 ${c.cap ? "A limit here beats any key a bot holds." : "Off until you give it, except web lookups."} Blip keeps only names, never passwords or tokens.${liveInfo?.on ? "" : " Turn on Live so bots started outside Blip follow your choices too."}</div>
+    <div class="keyfoot">🛡 ${c.cap ? "A limit here beats any key a bot holds." : "Off until you give it, except web lookups."} Blip keeps only names, never passwords or tokens.${liveInfo?.on ? "" : " Turn on Live so bots started outside Blip follow your choices too."} <a href="#/c" data-kclose>🔌 Set up connections</a></div>
   </div>`;
 }
 $("#keyPop").addEventListener("click", async e => {
   const t = e.target.closest.bind(e.target);
+  if (t("a[href='#/c']") && openId) closeDrawer(true);  // the chat is over everything: leave it to see connections
   if (e.target === $("#keyPop") || t("[data-kclose]")) return closeKeys();
   if (t("[data-kmore]")) { keyState.more = true; return paintKeys(); }
   if (t("[data-kdur]")) { keyState.dur = +t("[data-kdur]").dataset.kdur; return paintKeys(); }

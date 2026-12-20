@@ -1437,6 +1437,68 @@ class Universal(Base):  # universal bots: defined once, a copy started in any pr
         self.fails("new", {"task": "x", "cwd": str(W.misc), "universal": uid}, "gone")
 
 
+class Connections(Base):  # what bots can reach, set up once; keys say who may use each
+    LIST = "\n".join(["Checking MCP server health…", "",
+        "claude.ai Google Calendar: https://calendarmcp.example/mcp - ✔ Connected",
+        "plugin:engineering:slack: https://mcp.slack.example/mcp?token=abc (HTTP) - ! Needs authentication",
+        "plugin:engineering:gmail:  (HTTP) - - Not configured",
+        "notes: npx -y notes-mcp --api-key SECRET - ✔ Connected",
+        "physnotes: https://user:pw@phys.example/mcp?k=1 (HTTP) - ✘ Failed to connect"])
+
+    def setUp(self):
+        super().setUp()
+        (W.home / ".claude.json").write_text(json.dumps({
+            "mcpServers": {"notes": {"command": "npx"}},
+            "projects": {str(W.physics.resolve()): {"mcpServers": {"physnotes": {"url": "x"}}}}}))
+        W.set_state(responses={"mcp": {"out": self.LIST}})
+
+    def tearDown(self):
+        (W.home / ".claude.json").unlink(missing_ok=True)
+
+    def test_lists_each_connection_with_its_status_and_no_secrets(self):
+        d = W.get("/api/connections")[1]
+        by = {(c["name"], c["project"]): c for c in d["list"]}
+        cal = by[("claude.ai Google Calendar", None)]
+        self.assertEqual((cal["id"], cal["scope"], cal["status"], cal["label"]), ("mcp:claude_ai_Google_Calendar", "account", "ok", "Google Calendar"))
+        slack = by[("plugin:engineering:slack", None)]
+        self.assertEqual((slack["status"], slack["scope"], slack["plugin"], slack["id"]), ("signin", "plugin", "engineering", "mcp:plugin_engineering_slack"))
+        self.assertEqual(by[("plugin:engineering:gmail", None)]["status"], "unset")
+        notes = by[("notes", None)]
+        self.assertEqual((notes["scope"], notes["kind"], notes["host"]), ("user", "program", "npx"))
+        phys = by[("physnotes", "physics")]  # its own project's server, checked in that folder
+        self.assertEqual((phys["scope"], phys["status"], phys["host"]), ("local", "failed", "phys.example"))
+        self.assertNotIn(("physnotes", None), by)
+        self.assertEqual(d["list"][0]["status"], "signin")  # what needs you comes first
+        for secret in ("SECRET", "token=abc", "pw@", "k=1", "calendarmcp"):
+            self.assertNotIn(secret, json.dumps(d))
+        self.assertEqual(set(d["chrome"]), {"id", "status"})
+
+    def test_add_uses_the_clis_own_command_for_all_or_one_project(self):
+        self.ok("conn-add", {"name": "github", "url": "https://api.example.com/mcp"})
+        self.ok("conn-add", {"name": "files", "command": "npx -y 'files mcp'", "project": "physics"})
+        [a, b] = [c for c in W.actions() if c["argv"][:2] == ["mcp", "add"]]
+        self.assertEqual(a["argv"], ["mcp", "add", "--transport", "http", "-s", "user", "github", "https://api.example.com/mcp"])
+        self.assertEqual(b["argv"], ["mcp", "add", "-s", "local", "files", "--", "npx", "-y", "files mcp"])
+        self.assertEqual(Path(b["cwd"]).resolve(), W.physics.resolve())
+        self.fails("conn-add", {"name": "bad name", "url": "https://x"}, "short name")
+        self.fails("conn-add", {"name": "x", "url": "ftp://x"}, "")
+        self.fails("conn-add", {"name": "x"}, "address")
+        self.fails("conn-add", {"name": "x", "url": "https://x", "project": "nope"}, "unknown project")
+
+    def test_remove_only_what_you_added_there(self):
+        self.ok("conn-remove", {"name": "notes"})
+        self.ok("conn-remove", {"name": "physnotes", "project": "physics"})
+        rm = [c["argv"] for c in W.actions() if c["argv"][:2] == ["mcp", "remove"]]
+        self.assertEqual(rm, [["mcp", "remove", "-s", "user", "notes"], ["mcp", "remove", "-s", "local", "physnotes"]])
+        self.fails("conn-remove", {"name": "physnotes"}, "isn't one you added")
+        self.fails("conn-remove", {"name": "claude.ai Gmail"}, "short name")
+
+    def test_sign_in_opens_the_clis_connections_panel_in_a_terminal(self):
+        self.ok("conn-signin", {"project": "physics"})
+        [c] = W.calls("gnome-terminal")
+        self.assertEqual(c["argv"][-2:], [W.env()["BLIP_CLAUDE"], "/mcp"])
+
+
 class Keys(Base):  # which bot may use Chrome, web lookups and each connection
     def setUp(self):
         super().setUp()
