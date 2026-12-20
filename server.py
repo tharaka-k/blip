@@ -160,6 +160,8 @@ class SessionFile:
             self.titles["ai"] = d.get("aiTitle")
         elif t == "summary":
             self.titles.setdefault("summary", d.get("summary"))
+        elif t == "system" and d.get("subtype") == "local_command" and not d.get("isSidechain"):
+            self._command(str(d.get("content") or ""), d.get("timestamp"))
         elif t in ("user", "assistant") and not d.get("isSidechain"):
             self.cwd = self.cwd or d.get("cwd")
             m = d.get("message") or {}
@@ -191,6 +193,22 @@ class SessionFile:
                 self.msgs.append({"role": t, "text": text, "time": d.get("timestamp")})
                 if len(self.msgs) > self.KEEP:
                     del self.msgs[:-self.KEEP]
+
+    def _command(self, content, stamp):
+        """A slash command typed to the bot (/mcp, /model ...) and the CLI's own answer to it."""
+        name = re.search(r"<command-name>(.*?)</command-name>", content, re.S)
+        out = re.search(r"<local-command-(?:stdout|stderr)>(.*?)</local-command-(?:stdout|stderr)>", content, re.S)
+        if name:
+            args = re.search(r"<command-args>(.*?)</command-args>", content, re.S)
+            text = (name.group(1).strip() + " " + (args.group(1).strip() if args else "")).strip()
+            self.msgs.append({"role": "user", "text": text[:2000], "time": stamp})
+        elif out and out.group(1).strip():
+            text = re.sub(r"\x1b\[[0-9;]*m", "", out.group(1)).strip()  # no terminal colours
+            self.msgs.append({"role": "cli", "text": text[:4000], "time": stamp})
+        else:
+            return
+        if len(self.msgs) > self.KEEP:
+            del self.msgs[:-self.KEEP]
 
     def _asks(self, t, content, stamp):
         """A question the bot asks with its question tool (options to pick), and its answer."""

@@ -1091,6 +1091,16 @@ class Context(Base):
         self.assertEqual(f["steps"], [{"what": "Read paper.pdf", "tokens": 12000}, {"what": "Bash ls", "tokens": 1000}])
         self.assertEqual(f["rest"], 0)
 
+    def test_chat_shows_slash_commands_and_the_clis_answer(self):
+        p = str(W.physics)
+        W.write_session(S_PHYS, p, [
+            {"type": "user", "cwd": p, "message": {"role": "user", "content": "Hi"}},
+            {"type": "system", "subtype": "local_command", "cwd": p, "content": "<command-name>/mcp</command-name>\n<command-message>mcp</command-message>\n<command-args></command-args>"},
+            {"type": "system", "subtype": "local_command", "cwd": p, "content": "<local-command-stdout>Can't open MCP settings while no terminal is attached.</local-command-stdout>"}])
+        msgs = W.get("/api/transcript?id=" + S_PHYS)[1]["messages"]
+        self.assertEqual([(m["role"], m["text"]) for m in msgs[-2:]],
+                         [("user", "/mcp"), ("cli", "Can't open MCP settings while no terminal is attached.")])
+
     def test_chat_shows_the_newest_plan_and_hides_the_clis_filler(self):
         p, plan = str(W.physics), str(W.home / ".claude" / "plans" / "x.md")
         use = lambda i, name, **inp: {"type": "assistant", "cwd": p, "message": {"role": "assistant", "content": [{"type": "tool_use", "id": i, "name": name, "input": inp}]}}

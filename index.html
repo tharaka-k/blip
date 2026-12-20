@@ -993,6 +993,9 @@
   .msg { padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; word-wrap: break-word; max-width: 92%; font-size: .92rem; }
   .msg.user { align-self: flex-end; background: rgba(124, 140, 255, .18); border: 1px solid rgba(124, 140, 255, .35); }
   .msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--line); }
+  .msg.cli { align-self: center; max-width: 80%; background: transparent; border: 1px dashed var(--line); color: var(--muted, #aab); font-size: .85rem; }
+  .msg.cli small { display: block; font-size: .72rem; letter-spacing: .04em; opacity: .8; margin-bottom: 3px; }
+  .msg.cli .clia { display: flex; gap: 10px; align-items: center; margin-top: 8px; white-space: normal; }
   .msg code { background: #0006; padding: 1px 5px; border-radius: 5px; }
   table.md { border-collapse: collapse; margin: 6px 0; white-space: normal; }
   table.md th, table.md td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
@@ -2262,6 +2265,11 @@ function withKeyAsks(html, b) {
     return `<div class="keyask"><span class="kico">${k.icon}</span><div class="what"><small>🔑 ${esc(botName(b))} asks for a key</small><span><b>${esc(k.label)}</b>${why ? " · " + why : ""}</span></div><div class="btns">${btns}</div></div>`;
   });
 }
+// The CLI's own answer to a slash command (/mcp, /model ...). Some need a terminal: offer one.
+function cliNote(m, b) {
+  const term = /terminal is attached|in a terminal|interactive/i.test(m.text);
+  return `<div class="msg cli"><small>⌨ Claude Code says</small>${fmt(m.text)}${term ? `<div class="clia"><button type="button" class="btn" data-askterm="${esc(b.sessionId)}">Open in a terminal</button><span>and type it there</span></div>` : ""}</div>`;
+}
 // The bot asks with its question tool (options to pick): show the question and its options as buttons.
 // Picking answers it with a message; "type your own" is the box below.
 const chatAsks = new Map(), qPicks = {};
@@ -2927,7 +2935,7 @@ async function refreshDrawer(scroll) {
   if (id !== openId) return;                      // the user opened another chat meanwhile
   const keySig = JSON.stringify([b.keys, b.project, b.live?.kind, b.state === "working", b.ask?.tool, qPicks]);
   if (!cached || cached.version !== version || cached.keySig !== keySig) {
-    chatCache.set(id, { version, keySig, html: messages.map((m, i) => `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) + askCards(m, b, i === messages.length - 1) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
+    chatCache.set(id, { version, keySig, html: messages.map((m, i) => m.role === "cli" ? cliNote(m, b) : `<div class="msg ${m.role}">${m.role === "assistant" ? withKeyAsks(fmt(m.text), b) + askCards(m, b, i === messages.length - 1) : fmt(m.text)}</div>`).join("") || `<div class="meta">No messages yet.</div>` });
   }
   setHTML(box, chatCache.get(id).html);
   if (scroll || atBottom) box.scrollTop = box.scrollHeight;
